@@ -128,3 +128,8 @@ Press Ctrl+F5 first.
 - [ ] After a run-through the measures are coloured green, yellow or red. Stop shows advice with "Set it up".
 - [ ] Three clean run-throughs in a row mark the section learned and offer Refine at a suggested speed.
 - [ ] Untick "Wait for the right note": it moves on with you.
+
+## 11. New home screen
+- [ ] The app opens on free play: keyboard along the bottom (not stretched), BPM and metronome above its left, note names in the middle, notation above its right.
+- [ ] Shift+R starts and stops a recording.
+- [ ] ☰ opens the other modes and saved recordings; ⚙ has Statistics, Connect piano and the other settings.

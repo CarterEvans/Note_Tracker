@@ -12,7 +12,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 /* laptop and desktop screens */
 @media (min-width:900px){body{max-width:min(1500px,calc(100vw - 48px))!important}#home{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:0 14px}#home[hidden]{display:none}#home h1,#home #homeConnect,#home #homeStatus,#home #midiCheck{grid-column:1/-1}
 #interval,#statspage,#improvpage,#lib,#free{max-width:1100px;margin:0 auto}#free[hidden],#interval[hidden],#statspage[hidden],#sightpage[hidden],#improvpage[hidden],#lib[hidden]{display:none}
-#free{--ph:46vh}#free #freePiano #scroll{position:fixed;left:0;right:0;bottom:0;margin:0;overflow:hidden}#free #freePiano #piano{min-width:0;width:100%;height:var(--ph)}#play{padding-bottom:var(--ph)}
+
 }
 .stage{--ph:25vh;position:fixed;inset:0;z-index:5;background:#14161c;display:flex;flex-direction:column}.stage[hidden],.panel[hidden]{display:none}
 .stageBar{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:4px 8px}.stageBar h3{flex:1;min-width:120px;margin:4px 0;font-size:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tools{display:flex;gap:12px;align-items:center;font-size:14px}.tools input[type=number]{font:inherit;width:64px;padding:5px}
@@ -27,14 +27,26 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 #filterBox .cards input[type=date]{font:inherit;padding:4px}#filterBox th{cursor:pointer;white-space:nowrap}#filterBox td{white-space:nowrap}@media(min-width:900px){#statspage{max-width:1300px!important}}
 .gwrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:10px;grid-column:1/-1}.gwrap .gwrap,.gwrap h4{grid-column:1/-1}.graph{background:#1b1f2a;border-radius:10px;padding:8px;text-align:left;min-width:0}.graph svg{width:100%;display:block}.graph text{fill:#aab;font-size:10px}.graph small{color:#9fc3ff}.key{font-size:12px;display:flex;gap:12px;flex-wrap:wrap}.key i{display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:2px}details{margin:8px 0}
 .myGraph{max-width:800px;margin:10px auto}
+/* home: free play */
+#play{position:fixed;inset:0;display:flex;flex-direction:column;background:#14161c}#play[hidden],.drop[hidden]{display:none}
+#topBar{display:flex;align-items:center;gap:8px;padding:6px 10px;flex-wrap:wrap}#topBar b{margin-right:auto;font-size:20px}#homeStatus{font-size:13px;color:#aaa}#topBar .icon{font-size:22px;padding:4px 14px}
+.drop{position:absolute;right:10px;top:58px;z-index:4;background:#1e222d;border:1px solid #555;border-radius:12px;padding:10px;width:min(300px,calc(100% - 20px));max-height:70vh;overflow:auto;box-shadow:0 8px 30px #000a}.drop button{display:block;width:100%;margin:6px 0}.drop #midiCheck,.drop #status{font-size:13px;color:#aaa}
+#space{flex:1;min-height:0}#dock{display:flex;align-items:flex-end;gap:12px;padding:0 10px 8px;flex-wrap:wrap}#rc{text-align:left;margin:0}#names{flex:1;min-width:160px}#sheet{width:min(42%,620px);max-height:48vh;overflow:auto}
+#free #freePiano #scroll{margin:0;overflow-x:auto}#free #freePiano #piano,.pianoSlot #piano{width:100%;min-width:0;height:auto}
+@media (max-width:700px){#sheet{width:100%;order:-1}#free #freePiano #piano,.pianoSlot #piano{min-width:900px}}
+#notation{max-width:1100px;margin:0 auto}
 </style></head><body>
-<section id="home"><h1>Piano Practice</h1><button id="goFree">Free practice</button><button id="goIv">Interval practice</button><button id="goMusic">Music practice</button><button id="goSight">Sight reading</button><button id="goImprov">Jazz improv</button><button id="goStats">Statistics</button><button id="homeConnect">Connect piano</button><div id="homeStatus">Not connected.</div><div id="midiCheck"></div></section>
-<div id="free" hidden><button class="back">‹ Home</button><nav><button data-tab="play" class="sel">Play</button><button data-tab="notation">Notation</button><button data-tab="settings">Settings</button></nav>
-<section id="play"><div id="chord">–</div><div id="rc"><label>BPM <input id="bpm" type="number" min="40" max="200" value="80"></label><label>Time <select id="sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><label><input id="click" type="checkbox" checked> Click</label><br><button id="rec">● Record</button><div id="beat"></div></div><div id="freePiano"><div id="scroll"><svg id="piano" viewBox="0 0 1040 120" preserveAspectRatio="none"></svg></div></div></section>
-<section id="notation" hidden><div id="tm"><label>Timing adjust (ms) <input id="adj" type="number" value="0" step="10"></label></div>
-<h3>Saved recordings</h3><div id="saveNote"></div><div id="sheets"></div><h3>Free</h3><div id="sheet"><svg id="staff"></svg></div><div id="notes"></div>
+<div id="free"><section id="play">
+<div id="topBar"><b>Piano Practice</b><span id="homeStatus">Not connected.</span><button id="homeConnect">Connect piano</button><button id="menuBtn" class="icon" aria-label="Menu" title="Menu">☰</button><button id="gearBtn" class="icon" aria-label="Settings" title="Settings">⚙</button></div>
+<div id="menu" class="drop" hidden><button id="goIv">Interval practice</button><button id="goMusic">Music practice</button><button id="goSight">Sight reading</button><button id="goImprov">Jazz improv</button><button id="goRec">Saved recordings</button></div>
+<div id="settings" class="drop" hidden><button id="goStats">📊 Statistics</button><button id="connect">Connect piano</button><div id="status">Not connected.</div><div id="midiCheck"></div><div id="tm"><label>Timing adjust (ms) <input id="adj" type="number" value="0" step="10"></label></div><button id="csv">Export CSV</button><button id="clear">Clear</button><button id="ped">Pedal: up</button></div>
+<div id="space"></div>
+<div id="dock"><div id="rc"><label>BPM <input id="bpm" type="number" min="40" max="200" value="80"></label><label>Time <select id="sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><br><label><input id="click" type="checkbox" checked> Metronome</label><br><button id="rec" title="Shift+R">● Record</button> <small>Shift+R</small><div id="beat"></div></div>
+<div id="names"><div id="chord">–</div><div id="notes"></div></div>
+<div id="sheet"><svg id="staff"></svg></div></div>
+<div id="freePiano"><div id="scroll"><svg id="piano" viewBox="0 0 1040 120" preserveAspectRatio="none"></svg></div></div></section>
+<section id="notation" hidden><button id="recBack">‹ Home</button><h3>Saved recordings</h3><div id="saveNote"></div><div id="sheets"></div><h3>Note log</h3>
 <table><thead><tr><th>Time (s)</th><th>Event</th><th>Name</th><th>Held (s)</th></tr></thead><tbody id="log"></tbody></table></section>
-<section id="settings" hidden><button id="connect">Connect piano</button><div id="status">Not connected.</div><button id="csv">Export CSV</button><button id="clear">Clear</button><button id="ped">Pedal: up</button></section>
 </div>
 <div id="interval" hidden><button class="back">‹ Home</button>
 <label class="mic"><input type="checkbox" id="iv-mic"> 🎤 Voice answers</label><div id="iv-heard"></div>
@@ -89,7 +101,7 @@ function settle(){clearTimeout(pending);if(mode!=="free")return;pending=setTimeo
   if(chordEv&&chordEv.name===c)return;
   endChord();if(c&&cols.length){cols[cols.length-1].title=c;drawScore()}if(c){chordEv={t:now(),type:"chord",name:c,d:null};events.push(chordEv);}render();},80);}
 function release(n){const e=held.get(n);if(e){e.d=now()-e.t;held.delete(n);}}
-let mode="home",ready=false;
+let mode="free",ready=false;
 const timed=(()=>{
 let on_=false,t0=0,e8=375,beats=4,rc=null,audio,loop,nextClick=0,a0=0,pendingTake=null,takes=[],count=0,open=null,pl=null;
 const KEY="pianoTakes";
@@ -113,7 +125,7 @@ function stop(){if(!on_)return;const t=Math.max(0,rel());for(const x of rc.notes
 function noteOn(n,v){if(!on_)return;off(n);let t=rel();if(t<-e8/2)return;t=Math.max(0,t);const x={n,v,s:Math.round(t/e8),end:null};rc.notes.push(x);rc.ev.push([t,1,n,v])}
 function off(n){if(!on_)return;const t=Math.max(0,rel());for(const x of rc.notes)if(x.n===n&&x.end==null)close(x,t)}
 function pedalMark(v){if(!on_)return;const t=Math.max(0,rel());rc.ev.push([t,2,v?1:0]);rc.peds.push({k:Math.round(t/e8),s:v?"Ped.":"✱"})}
-$("saveYes").onclick=()=>{count++;takes.unshift({...pendingTake,id:Date.now()+"-"+count,name:$("saveName").value.trim()||"Recording "+count});pendingTake=null;$("saveBox").hidden=true;const ok=persist();$("beat").textContent=ok?"Saved. See the Notation tab.":"Kept for now. See the Notation tab.";open=takes[0].id;list()};
+$("saveYes").onclick=()=>{count++;takes.unshift({...pendingTake,id:Date.now()+"-"+count,name:$("saveName").value.trim()||"Recording "+count});pendingTake=null;$("saveBox").hidden=true;const ok=persist();$("beat").textContent=ok?"Saved. See ☰ → Saved recordings.":"Kept for now. See ☰ → Saved recordings.";open=takes[0].id;list()};
 $("saveNo").onclick=()=>{pendingTake=null;$("saveBox").hidden=true;$("beat").textContent="Recording discarded."};
 function split(pos,len,bar,rest){const out=[];while(len>0){const at=pos%bar;let d;if(rest&&at===0&&len>=bar){d=bar;out.push({pos,d,full:true})}else{d=at%2?1:[8,6,4,3,2,1].find(v=>v<=Math.min(len,bar-at)&&!(rest&&(v===6||v===3)));out.push({pos,d})}pos+=d;len-=d}return out}
 function voice(list,total,bar){const starts=[...new Set(list.map(x=>x.s))].sort((a,b)=>a-b),out=[];let at=0;
@@ -166,7 +178,7 @@ function paintPlay(){render_();if(!pl||!pl.playing)return;const ns=[...pl.keys,.
   if(x<sc.scrollLeft||x>sc.scrollLeft+sc.clientWidth-3*w)sc.scrollLeft=x-sc.clientWidth/3}
 const render_=()=>render();
 function load(pos){const s=stateAt(pl.tk,pos);pl.pos=pos;pl.i=s.i;pl.keys=new Set(s.keys.keys());pl.sus=new Set(s.sus.keys());pl.ped=s.ped;return s}
-function resume(){const out=output();if(!out){pl.ui.msg.textContent="Connect your piano to play this: Settings → Connect piano.";return}
+function resume(){const out=output();if(!out){pl.ui.msg.textContent="Connect your piano to play this: ⚙ → Connect piano.";return}
   pl.ui.msg.textContent="";pl.out=out;const s=load(pl.pos>=pl.tk.len?0:pl.pos);pl.playing=true;
   let ok=true;if(s.sus.size){ok=send([176,64,127]);for(const[n,v]of s.sus){send([144,n,v]);send([128,n,0])}}else ok=send([176,64,s.ped?127:0]);
   for(const[n,v]of s.keys)ok=send([144,n,v])&&ok;
@@ -181,7 +193,7 @@ function step_(){const t=performance.now()-pl.base,ev=pl.tk.ev;let changed=false
 function pause(){if(!pl||!pl.playing)return;silence();clearInterval(pl.timer);pl.playing=false;paintPlay();show()}
 function seek(pos){if(!pl)return;const was=pl.playing;if(was){silence();clearInterval(pl.timer);pl.playing=false}load(Math.max(0,Math.min(pos,pl.tk.len)));if(was&&pl.pos<pl.tk.len)resume();else{paintPlay();show()}}
 function drop(){pause();pl=null;$("freePiano").appendChild($("scroll"));render()}
-function list(){drop();const box=$("sheets");box.innerHTML="";if(!takes.length){box.textContent="No saved recordings yet. Record from the Play tab.";return}
+function list(){drop();const box=$("sheets");box.innerHTML="";if(!takes.length){box.textContent="No saved recordings yet. Record from the home screen.";return}
   for(const tk of takes){const d=document.createElement("div");d.className="take";const isOpen=open===tk.id;
     d.innerHTML=`<button class="head"><b></b><span>${fmt(tk.len)} · ${tk.bpm} BPM · ${tk.beats}/4</span></button>`+(isOpen?`<div class="body"><div class="tsheet"><svg></svg></div><div class="pianoSlot"></div><div class="player"><button class="pp">▶</button><input class="bar" type="range" min="0" max="${tk.len}" value="0" aria-label="Playback position"><span class="tm"></span></div><div class="pmsg"></div><button class="ren">Rename</button><button class="del">Delete</button></div>`:"");
     d.querySelector("b").textContent=(isOpen?"▾ ":"▸ ")+tk.name;d.querySelector(".head").onclick=()=>{open=isOpen?null:tk.id;list()};box.appendChild(d);
@@ -251,7 +263,7 @@ $("ped").onclick=()=>sustain(!pedal);
 $("clear").onclick=()=>{timed.clear();pedal=false;marks=[];dropped=0;$("ped").textContent="Pedal: up";clearTimeout(pending);down.clear();held.clear();events=[];chordEv=null;start=null;cols=[];drawScore();render()};
 $("csv").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["time_s,event,name,held_s\n"+events.map(e=>[e.t.toFixed(3),e.type,'"'+e.name+'"',e.d==null?"":e.d.toFixed(3)].join()).join("\n")],{type:"text/csv"}));a.download="session.csv";a.click()};
 let midi=null;
-const setStatus=t=>{$("status").textContent=t;$("homeStatus").textContent=t};
+const setStatus=t=>{$("status").textContent=t;$("homeStatus").textContent=t;$("homeConnect").hidden=t.startsWith("Connected")};
 $("connect").onclick=async()=>{
   if(!navigator.requestMIDIAccess){setStatus("No MIDI support. Use Chrome or Edge.");return}
   try{const m=await navigator.requestMIDIAccess();midi=m;const hook=()=>{const l=[];for(const i of m.inputs.values()){if(i.state!=="connected")continue;l.push(i.name);
@@ -351,14 +363,21 @@ q("wrong").onclick=()=>{if(!running||paused)return;if(waiting){if(!replay&&!befo
 setInterval(()=>{if(running&&!paused&&!waiting)q("time").textContent=((elapsed+performance.now()-t0)/1000).toFixed(1)},100);
 return{play,reset,enter:micStart,parse,build,SETS,ALL,WHITE}})();
 const center=()=>$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
-function go(m){clearTimeout(pending);timed.stop();if(mode==="free")endChord();down.clear();held.clear();trainer.reset();timed.leaveTab();if(mode==="music"&&window.music)music.leave();if(mode==="sight"&&window.sight)sight.leave();if(mode==="improv"&&window.improv)improv.leave();mode=m;
-  for(const id of ["home","free","interval","music","statspage","sightpage","improvpage"])$(id).hidden=id!==({stats:"statspage",sight:"sightpage",improv:"improvpage"}[m]||m);
+function go(m){if(m==="home")m="free";menus();if(m==="free")tab("play");clearTimeout(pending);timed.stop();if(mode==="free")endChord();down.clear();held.clear();trainer.reset();timed.leaveTab();if(mode==="music"&&window.music)music.leave();if(mode==="sight"&&window.sight)sight.leave();if(mode==="improv"&&window.improv)improv.leave();mode=m;
+  for(const id of ["free","interval","music","statspage","sightpage","improvpage"])$(id).hidden=id!==({stats:"statspage",sight:"sightpage",improv:"improvpage"}[m]||m);
   const slot={free:"freePiano",interval:"ivPiano",music:"musicPiano",sight:"sightPiano",improv:"improvPiano"}[m];if(slot)$(slot).appendChild($("scroll"));
   render();if(m==="free"){drawScore();if(!$("notation").hidden)timed.refresh()}if(m!=="home")center();if(m==="interval")trainer.enter();if(m==="music"&&window.music)music.enter();if(m==="stats"&&window.stats)stats.show();if(m==="sight"&&window.sight){sight.enter();center()}if(m==="improv"&&window.improv){improv.enter();center()}}
-$("goMusic").onclick=()=>go("music");$("goStats").onclick=()=>go("stats");$("goImprov").onclick=()=>go("improv");$("goSight").onclick=()=>go("sight");$("goFree").onclick=()=>go("free");$("goIv").onclick=()=>go("interval");
+$("goMusic").onclick=()=>go("music");$("goStats").onclick=()=>go("stats");$("goImprov").onclick=()=>go("improv");$("goSight").onclick=()=>go("sight");$("goIv").onclick=()=>go("interval");
 document.querySelectorAll(".back").forEach(b=>b.onclick=()=>go("home"));
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("sel",x===b));for(const id of ["play","notation","settings"])$(id).hidden=id!==b.dataset.tab;if(b.dataset.tab==="notation"){drawScore();timed.refresh()}else timed.leaveTab();if(b.dataset.tab==="play")center()});
-render();drawScore();$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
+function tab(t){for(const id of ["play","notation"])$(id).hidden=id!==t;if(t==="notation")timed.refresh();else{timed.leaveTab();drawScore();center()}}
+function menus(open){for(const id of ["menu","settings"])$(id).hidden=id!==open}
+$("menuBtn").onclick=()=>menus($("menu").hidden?"menu":null);$("gearBtn").onclick=()=>menus($("settings").hidden?"settings":null);
+$("space").onclick=()=>menus();
+$("goRec").onclick=()=>{menus();tab("notation")};$("recBack").onclick=()=>tab("play");
+/* Shift+R starts and stops a recording on the home screen */
+addEventListener("keydown",e=>{if(e.code!=="KeyR"||!e.shiftKey||e.ctrlKey||e.metaKey||e.altKey||e.repeat||mode!=="free"||e.target.type==="text"||!$("saveBox").hidden)return;e.preventDefault();if($("play").hidden)tab("play");$("rec").click()});
+addEventListener("resize",()=>{if(mode==="free"&&!$("play").hidden)drawScore()});
+render();drawScore();center();
 </script>
 <script src="filter.js"></script><script src="patterns.js"></script><script src="weak.js"></script><script src="graphs.js"></script><script src="stats.js"></script>
 <script src="metrics.js"></script><script src="analysis.js"></script>
