@@ -51,12 +51,14 @@ You confirmed that the piano playback worked and the sheet music appears.
 - [ ] 4.5 Play a wrong note, skip one and add one. Compare with the results.
 - [ ] 4.6 Playing carefully on the click should score as on time. If not, adjust timing (+50/+100 if marked late).
 - [ ] 4.7 Left hand and both hands.
-- [ ] 4.8 **Loop this section**, **Follow repeat signs**, metronome off, **Live feedback** off.
-- [ ] 4.8a Click a first and last measure on the sheet. The orange shading and the Measure boxes match, and the loop stays in that range.
-- [ ] 4.8b The sheet scrolls by itself as you move down the piece.
-- [ ] 4.8c The spoken count-in says "one, two, ready, go" ("one, ready, go" in 3/4) and finishes before the first note.
-- [ ] 4.8d On your laptop, settings, sheet music and piano fit on screen together.
-- [ ] 4.9 **P-225 plays the other hand**. Stopping leaves no stuck notes.
+- [ ] 4.8 Metronome off, **Live feedback** off, **Follow repeat signs** on.
+- [ ] 4.8a Drag across the sheet to highlight a loop (or click first and last measure). The shading matches the measures you meant.
+- [ ] 4.8b **Loop** tab: try "go straight back", "count in again" and "pause". Straight back should not lose the beat.
+- [ ] 4.8c The sheet follows you with no visible scroll bars. Try each **Sheet size**.
+- [ ] 4.8d **Full screen** and **☰ Settings** work, and the sheet redraws to fit.
+- [ ] 4.8e The piano pictures in free and music practice fill the bottom of your laptop screen.
+- [ ] 4.8f The spoken count-in finishes before the first note.
+- [ ] 4.9 **Audio** tab: have the P-225 play the whole piece, left only, right only, and nothing. Change volume. Stopping leaves no stuck notes.
 - [ ] 4.10 Tap a trouble measure in the results to practice it.
 
 ## 5. Sight reading (about 10 min)

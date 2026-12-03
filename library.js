@@ -132,6 +132,14 @@ async function showSheet(box,xml,score,{names=false}={}){
   }
   return view;
 }
+/* "fit" shrinks the music until the whole piece fits its window (down to a readable limit), otherwise a fixed zoom */
+function sizeSheet(view,size){
+  if(!view||!view.osmd)return;const o=view.osmd,box=view.box;
+  const draw=z=>{o.zoom=z;o.render()};
+  if(size!=="fit"){draw(+size||1);return}
+  let z=1.2;draw(z);
+  for(let i=0;i<5&&box.clientHeight&&view.holder.offsetHeight>box.clientHeight&&z>.55;i++){z=Math.max(.55,z*Math.max(.75,Math.sqrt(box.clientHeight/view.holder.offsetHeight)*.97));draw(z)}
+}
 /* position of a written measure inside the rendered sheet, in pixels */
 function measureBox(view,i){
   try{const list=view.osmd.GraphicSheet.MeasureList[i].filter(Boolean),z=10*view.osmd.zoom,a=list[0].PositionAndShape,b=list[list.length-1].PositionAndShape;

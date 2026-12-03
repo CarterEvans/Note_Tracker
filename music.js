@@ -21,8 +21,12 @@ const music=(()=>{
     window.practice&&practice.open(p,score,view);center();
   }
   $("toLib").onclick=showList;
-  let resizeTimer,width=innerWidth;
-  addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(Math.abs(innerWidth-width)<40||mode!=="music"||!current||practice.running())return;width=innerWidth;practice.rerender(showSheet($("sheetBox"),current.xml,parseScore(current.xml)))},400)});
+  $("toHome").onclick=()=>document.querySelector("#music > .back").click();
+  $("sideBtn").onclick=()=>{$("song").classList.toggle("noside");setTimeout(()=>practice.refit(),50)};
+  $("fsBtn").onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else{$("song").classList.add("noside");const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch(()=>{});setTimeout(()=>practice.refit(),300)}};
+  document.addEventListener("fullscreenchange",()=>{const on=!!document.fullscreenElement;$("fsBtn").textContent=on?"✕ Exit full screen":"⛶ Full screen";if(!on)$("song").classList.remove("noside")});
+  let resizeTimer;
+  addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(mode==="music"&&current&&!practice.running())practice.refit()},400)});
   $("libFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("libMsg").textContent="Reading…";
     try{const p=await library.add(f);$("libMsg").textContent="Added "+p.name}catch(x){$("libMsg").textContent=x.message}e.target.value="";showList()};
   return{enter,showList,leave(){window.practice&&practice.stop()}};
