@@ -51,7 +51,11 @@ You confirmed that the piano playback worked and the sheet music appears.
 - [ ] 4.5 Play a wrong note, skip one and add one. Compare with the results.
 - [ ] 4.6 Playing carefully on the click should score as on time. If not, adjust timing (+50/+100 if marked late).
 - [ ] 4.7 Left hand and both hands.
-- [ ] 4.8 **Loop**, **Play repeats**, metronome off, **Live feedback** off.
+- [ ] 4.8 **Loop this section**, **Follow repeat signs**, metronome off, **Live feedback** off.
+- [ ] 4.8a Click a first and last measure on the sheet. The orange shading and the Measure boxes match, and the loop stays in that range.
+- [ ] 4.8b The sheet scrolls by itself as you move down the piece.
+- [ ] 4.8c The spoken count-in says "one, two, ready, go" ("one, ready, go" in 3/4) and finishes before the first note.
+- [ ] 4.8d On your laptop, settings, sheet music and piano fit on screen together.
 - [ ] 4.9 **P-225 plays the other hand**. Stopping leaves no stuck notes.
 - [ ] 4.10 Tap a trouble measure in the results to practice it.
 

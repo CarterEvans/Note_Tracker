@@ -21,6 +21,8 @@ const music=(()=>{
     window.practice&&practice.open(p,score,view);center();
   }
   $("toLib").onclick=showList;
+  let resizeTimer,width=innerWidth;
+  addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(Math.abs(innerWidth-width)<40||mode!=="music"||!current||practice.running())return;width=innerWidth;practice.rerender(showSheet($("sheetBox"),current.xml,parseScore(current.xml)))},400)});
   $("libFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("libMsg").textContent="Reading…";
     try{const p=await library.add(f);$("libMsg").textContent="Added "+p.name}catch(x){$("libMsg").textContent=x.message}e.target.value="";showList()};
   return{enter,showList,leave(){window.practice&&practice.stop()}};

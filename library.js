@@ -2,6 +2,10 @@
 const OSMD_URL="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
+/* spoken count-in: "one, two, ready, go" (shorter bars drop numbers) */
+function countWord(i,n){const left=n-i;if(left===1)return"go";if(left===2&&n>1)return"ready";return["one","two","three","four","five","six"][i]||String(i+1)}
+function sayCount(word){try{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(word);u.lang="en-US";u.rate=1.4;speechSynthesis.speak(u)}catch(e){}}
+
 const db={
   open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open("pianoLibrary",1);r.onupgradeneeded=()=>r.result.createObjectStore("pieces",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
   async run(mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction("pieces",mode),r=fn(t.objectStore("pieces"));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})},
@@ -118,7 +122,7 @@ async function showSheet(box,xml,score,{names=false}={}){
     box.innerHTML="";const holder=document.createElement("div");box.appendChild(holder);
     const osmd=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(holder,{autoResize:false,backend:"svg",drawTitle:false,drawComposer:false,drawPartNames:false,drawingParameters:"compacttight"});
     await osmd.load(xml);if(box._token!==token)return view;
-    osmd.zoom=box.clientWidth<600?.65:.85;osmd.render();view.osmd=osmd;view.holder=holder;
+    osmd.zoom=box.clientWidth<600?.65:box.clientWidth<1100?.85:1;osmd.render();view.osmd=osmd;view.holder=holder;
   }catch(e){
     if(box._token!==token)return view;
     const N_=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"],nm=n=>N_[n%12]+(Math.floor(n/12)-1);
@@ -128,20 +132,35 @@ async function showSheet(box,xml,score,{names=false}={}){
   }
   return view;
 }
-/* highlight the measure being played, and colour noteheads where the library allows it */
+/* position of a written measure inside the rendered sheet, in pixels */
+function measureBox(view,i){
+  try{const list=view.osmd.GraphicSheet.MeasureList[i].filter(Boolean),z=10*view.osmd.zoom,a=list[0].PositionAndShape,b=list[list.length-1].PositionAndShape;
+    const left=a.AbsolutePosition.x*z,top=a.AbsolutePosition.y*z-8;return{left,top,width:a.Size.width*z,height:(b.AbsolutePosition.y+4)*z+8-top}}catch(e){return null}
+}
+/* keep the current line near the top of the sheet window, so the next line is visible too */
+function follow(view,top,height){const box=view.box,seen=box.scrollTop;if(top<seen+4||top+height>seen+box.clientHeight*.7)box.scrollTop=Math.max(0,top-24)}
+/* highlight the measure being played and scroll to it */
 function markMeasure(view,i){
   if(!view||!view.box)return;
-  view.box.querySelectorAll(".pm").forEach(e=>{const on=+e.dataset.m===i;e.classList.toggle("now",on);if(on&&view.last!==i)e.scrollIntoView({block:"nearest"})});
-  if(view.osmd)try{
-    const list=view.osmd.GraphicSheet.MeasureList[i].filter(Boolean),z=10*view.osmd.zoom;
-    const a=list[0].PositionAndShape,b=list[list.length-1].PositionAndShape;
-    let hl=view.hl;if(!hl){hl=view.hl=document.createElement("div");hl.className="hl"}
+  view.box.querySelectorAll(".pm").forEach(e=>{const on=+e.dataset.m===i;e.classList.toggle("now",on);if(on)follow(view,e.offsetTop,e.offsetHeight)});
+  if(view.osmd){const r=measureBox(view,i);if(r){let hl=view.hl;if(!hl){hl=view.hl=document.createElement("div");hl.className="hl"}
     if(!hl.isConnected)view.holder.appendChild(hl);
-    const top=a.AbsolutePosition.y*z,bottom=(b.AbsolutePosition.y+4)*z;
-    Object.assign(hl.style,{left:a.AbsolutePosition.x*z+"px",top:top-8+"px",width:a.Size.width*z+"px",height:bottom-top+16+"px"});
-    if(view.last!==i)view.box.scrollTop=Math.max(0,top-40);
-  }catch(e){}
-  view.last=i;
+    for(const k in r)hl.style[k]=r[k]+"px";follow(view,view.holder.offsetTop+r.top,r.height)}}
+}
+/* shade the chosen measures */
+function shadeMeasures(view,from,to){
+  if(!view||!view.box)return;
+  view.box.querySelectorAll(".pm").forEach(e=>e.classList.toggle("sel",+e.dataset.m>=from&&+e.dataset.m<=to));
+  if(view.osmd){view.holder.querySelectorAll(".range").forEach(e=>e.remove());
+    for(let i=from;i<=to;i++){const r=measureBox(view,i);if(!r)continue;const d=document.createElement("div");d.className="range";for(const k in r)d.style[k]=r[k]+"px";view.holder.appendChild(d)}}
+}
+/* which written measure was clicked */
+function measureAt(view,event){
+  const plain=event.target.closest&&event.target.closest(".pm");if(plain)return+plain.dataset.m;
+  if(!view||!view.osmd)return null;
+  const h=view.holder.getBoundingClientRect(),x=event.clientX-h.left,y=event.clientY-h.top;
+  for(let i=0;i<view.osmd.GraphicSheet.MeasureList.length;i++){const r=measureBox(view,i);if(r&&x>=r.left&&x<=r.left+r.width&&y>=r.top-14&&y<=r.top+r.height+14)return i}
+  return null;
 }
 function colorNote(view,note,color){
   if(!view||!view.osmd)return;

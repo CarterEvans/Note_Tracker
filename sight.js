@@ -43,7 +43,7 @@ const sight=(()=>{
     let left=+q("look").value;
     const go=()=>{clearInterval(looking);looking=null;
       run=tempoRun({tl:buildTimeline(ex.score),bpm:Math.min(160,Math.max(30,+q("bpm").value||60)),metronome:()=>q("metro").checked,otherHand:false,adjust:+q("adj").value||0,
-        onBeat:c=>q("msg").textContent=c.count?"Count-in: "+c.n:"Measure "+(c.m+1)+", beat "+c.n,onMeasure:m=>markMeasure(view,m),
+        onBeat:c=>q("msg").textContent=c.count?"Count-in: "+countWord(c.n-1,ex.beats):"Measure "+(c.m+1)+", beat "+c.n,onMeasure:m=>markMeasure(view,m),
         onJudge:(kind,n)=>{if(!q("live").checked)return;if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}if(n.rel!==undefined){colorNote(view,n,kind==="ok"?"#1a9c58":"#d92d35");painted.push(n)}},
         onEnd:r=>{run=null;idle();marks.clear();paint([...held.keys()]);q("msg").textContent="Press Start to retry, or New exercise for a real sight read.";
           if(!r.expected){q("review").innerHTML="";return}

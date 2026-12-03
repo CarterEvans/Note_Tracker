@@ -34,7 +34,7 @@ function tempoRun({tl,bpm,metronome,otherHand,adjust,onBeat,onMeasure,onJudge,on
   const timer=setInterval(()=>{
     const el=performance.now()-t0;
     while(ci<clicks.length&&clicks[ci].q*msq<=el+120){const c=clicks[ci++];if(c.count||metronome())beep(c)}
-    while(bi<clicks.length&&clicks[bi].q*msq<=el){const c=clicks[bi++];onBeat&&onBeat(c)}
+    while(bi<clicks.length&&clicks[bi].q*msq<=el){const c=clicks[bi++];if(c.count)sayCount(countWord(c.n-1,countBeats));onBeat&&onBeat(c)}
     let m=null;for(const b of tl.bars)if(el>=b.at*msq)m=b.i;if(m!==null&&m!==measure){measure=m;onMeasure&&onMeasure(m)}
     try{while(oi<other.length&&other[oi][0]<=el){const[,s,n,v]=other[oi++];out.send([s,n,v])}}catch(e){oi=other.length}
     expected.forEach((e,i)=>{if(!taken.has(i)&&!shown.has(i)&&el-adjust>e.ms+HIT){shown.add(i);onJudge&&onJudge("missed",e)}});
@@ -63,9 +63,9 @@ const practice=(()=>{
   function build(){
     const n=score.measures.length;
     $("prSetup").innerHTML=`<div class="opts"><label>Hands <select id="pr-hand"><option value="both">Both</option><option value="right">Right</option><option value="left">Left</option></select></label><br>
-    <label>Measures <input id="pr-from" type="number" min="1" max="${n}" value="1"> to <input id="pr-to" type="number" min="1" max="${n}" value="${n}"></label><br>
+    <fieldset><legend>Section to play and loop</legend><label>Measure <input id="pr-from" type="number" min="1" max="${n}" value="1"> to <input id="pr-to" type="number" min="1" max="${n}" value="${n}"></label><br><label><input type="checkbox" id="pr-loop"> Loop this section</label> <button type="button" id="pr-all">Whole piece</button><small>Or click a first and last measure on the sheet music.</small></fieldset>
     <label>Speed <input id="pr-speed" type="range" min="25" max="120" step="5" value="60"> <b id="pr-bpm"></b></label><br>
-    <label><input type="checkbox" id="pr-metro" checked> Metronome</label><label><input type="checkbox" id="pr-rep"> Play repeats</label><label><input type="checkbox" id="pr-loop"> Loop</label><br>
+    <label><input type="checkbox" id="pr-metro" checked> Metronome</label><label title="Play sections twice where the score has repeat signs"><input type="checkbox" id="pr-rep"> Follow repeat signs</label><br>
     <label><input type="checkbox" id="pr-other"> P-225 plays the other hand</label><label><input type="checkbox" id="pr-live" checked> Live feedback</label><br>
     <label>Timing adjust (ms) <input id="pr-adj" type="number" step="10" value="0"></label></div><button id="pr-go" class="big">▶ Start</button>`;
     $("prRun").innerHTML=`<div id="pr-beat"></div><div id="pr-live-msg"></div>`;
@@ -73,8 +73,17 @@ const practice=(()=>{
     for(const[id,k]of[["speed","value"],["metro","checked"],["live","checked"],["adj","value"]])if(pref[id]!==undefined)q(id)[k]=pref[id];
     const bpm=()=>q("bpm").textContent=q("speed").value+"% ("+Math.round(score.tempo*q("speed").value/100)+" BPM)";q("speed").oninput=bpm;bpm();
     q("go").onclick=()=>run||loopTimer?stop():start();
+    anchor=null;q("from").oninput=q("to").oninput=shade;q("all").onclick=()=>{if(run||loopTimer)return;q("from").value=1;q("to").value=n;q("loop").checked=false;anchor=null;shade()};
     $("prSetup").onchange=()=>{try{localStorage.setItem("prPrefs",JSON.stringify({speed:q("speed").value,metro:q("metro").checked,live:q("live").checked,adj:q("adj").value}))}catch(e){}};
   }
+  let anchor=null;
+  function shade(){if(!view)return;const n=score.measures.length,a=+q("from").value||1,b=+q("to").value||n;if(a===1&&b===n)shadeMeasures(view,1,0);else shadeMeasures(view,Math.min(a,b)-1,Math.max(a,b)-1)}
+  /* first click starts a selection, second click ends it; both turn looping on */
+  function pickMeasure(e){if(run||loopTimer||!view)return;const m=measureAt(view,e);if(m===null)return;
+    if(anchor===null){anchor=m;q("from").value=q("to").value=m+1;q("live-msg").textContent="Looping measure "+(m+1)+". Click another measure to extend."}
+    else{q("from").value=Math.min(anchor,m)+1;q("to").value=Math.max(anchor,m)+1;anchor=null;q("live-msg").textContent="Looping measures "+q("from").value+" to "+q("to").value+"."}
+    q("loop").checked=true;shade()}
+  $("sheetBox").addEventListener("click",pickMeasure);
   const lock=v=>$("prSetup").querySelectorAll("select,input").forEach(e=>{if(!["pr-metro","pr-loop","pr-live"].includes(e.id))e.disabled=v});
   function settings(){const n=score.measures.length,clamp=v=>Math.min(n,Math.max(1,Math.round(+v)||1));let a=clamp(q("from").value),b=clamp(q("to").value);if(a>b)[a,b]=[b,a];q("from").value=a;q("to").value=b;
     return{mode:"tempo",hand:q("hand").value,from:a,to:b,speed:+q("speed").value,repeats:q("rep").checked,metronome:q("metro").checked,whole:a===1&&b===n}}
@@ -84,9 +93,9 @@ const practice=(()=>{
     if(!tl.notes.length){q("live-msg").textContent="There are no notes for that hand in those measures.";return}
     const other=q("other").checked&&s.hand!=="both";
     if(!midi){q("live-msg").textContent="Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";}else q("live-msg").textContent=other&&!midiOut()?"No piano output found, so the other hand won't play.":"";
-    clearTimeout(loopTimer);loopTimer=null;clearMarks();$("prReview").innerHTML="";q("go").textContent="■ Stop";lock(true);
+    clearTimeout(loopTimer);loopTimer=null;clearMarks();anchor=null;shade();markMeasure(view,tl.bars[0].i);$("songMain").scrollIntoView({block:"start",behavior:"smooth"});$("prReview").innerHTML="";q("go").textContent="■ Stop";lock(true);
     run=tempoRun({tl,bpm:score.tempo*s.speed/100,metronome:()=>q("metro").checked,otherHand:other,adjust:+q("adj").value||0,
-      onBeat:c=>q("beat").textContent=c.count?"Count-in: "+c.n:"Measure "+(c.m+1)+", beat "+c.n,
+      onBeat:c=>q("beat").textContent=c.count?"Count-in: "+countWord(c.n-1,tl.bars[0].beats):"Measure "+(c.m+1)+", beat "+c.n,
       onMeasure:m=>markMeasure(view,m),
       onJudge:(kind,n,diff)=>{if(!q("live").checked)return;
         if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}
@@ -100,12 +109,14 @@ const practice=(()=>{
     const info=window.stats?stats.addSong(piece,s,r):null;
     const bad=Object.entries(r.bad).sort((a,b)=>b[1]-a[1]).slice(0,5);
     $("prReview").innerHTML=resultHTML(r)+(bad.length?"<p>Trouble measures: "+bad.map(([m,c])=>`<button data-m="${+m+1}">${+m+1} (${c})</button>`).join("")+"</p>":"<p>No note mistakes.</p>")+(info?info.html:"");
-    $("prReview").querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{if(run)return;q("from").value=q("to").value=b.dataset.m;q("loop").checked=true;$("prSetup").scrollIntoView()});
+    $("prReview").querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{if(run)return;q("from").value=q("to").value=b.dataset.m;q("loop").checked=true;anchor=null;shade();$("prSetup").scrollIntoView()});
     if(info&&info.praise)stats.cheer(info.praise);
   }
   function stop(){clearTimeout(loopTimer);const waiting=loopTimer;loopTimer=null;if(run){run.stop()}else if(waiting){q("go").textContent="▶ Start";q("beat").textContent="";lock(false)}}
   return{
-    open(p,s,v){stop();piece=p;score=s;view=null;const t=++token;build();v.then(x=>{if(t===token)view=x})},
+    open(p,s,v){stop();piece=p;score=s;view=null;const t=++token;build();v.then(x=>{if(t===token){view=x;shade()}})},
+    rerender(v){const t=++token;v.then(x=>{if(t===token){view=x;painted=[];shade()}})},
+    running:()=>!!(run||loopTimer),
     close(){stop();token++;marks.clear()},stop,
     refresh(){},
     play(n){run&&run.note(n)},
