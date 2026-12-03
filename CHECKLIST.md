@@ -37,6 +37,7 @@ You confirmed that the piano playback worked and the sheet music appears.
 - [ ] 3.5 10 first-try answers in a row shows "Good job!".
 ### With a good mic
 - [ ] 3.6 Choose the real mic (not the piano) as input. Turn on **Voice answers** before Start and check "Heard:".
+- [ ] 3.6a Say the interval and play straight away. The notes count once the words are heard. If they get dropped, raise **Voice delay allowance**.
 - [ ] 3.7 Say the interval, then play it. Try major/minor 2nds, 3rds, 6ths, 7ths, 4th, 5th and tritone.
 - [ ] 3.8 Say "pause", "resume", "repeat" and "skip".
 - [ ] 3.9 Write down any word it often mishears.
