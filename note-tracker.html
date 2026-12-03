@@ -24,6 +24,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;margin-bottom:8px}.tabs button.sel{background:#3b5fa8}button.pick{display:block;width:100%;text-align:left}button.pick small{display:block;color:#aaa}#statsBody td,#statsBody th{padding:6px 8px}
 .ghost{position:absolute;pointer-events:none}.ghost.head{background:#e0242c;border-radius:50%;transform:rotate(-20deg)}.ghost.ledger{background:#e0242c}.ghost.sign{color:#e0242c;font-weight:700;text-align:center}.ghostName{color:#d92d35;font-weight:700;font-style:normal}
 @media (min-width:900px){#songSetup{max-width:1200px;margin:0 auto}#sightpage #srSetup{max-width:1200px;margin:0 auto}#sheetBox,#srSheet{user-select:none}}
+#filterBox .cards input[type=date]{font:inherit;padding:4px}#filterBox th{cursor:pointer;white-space:nowrap}#filterBox td{white-space:nowrap}@media(min-width:900px){#statspage{max-width:1300px!important}}
 </style></head><body>
 <section id="home"><h1>Piano Practice</h1><button id="goFree">Free practice</button><button id="goIv">Interval practice</button><button id="goMusic">Music practice</button><button id="goSight">Sight reading</button><button id="goImprov">Jazz improv</button><button id="goStats">Statistics</button><button id="homeConnect">Connect piano</button><div id="homeStatus">Not connected.</div><div id="midiCheck"></div></section>
 <div id="free" hidden><button class="back">‹ Home</button><nav><button data-tab="play" class="sel">Play</button><button data-tab="notation">Notation</button><button data-tab="settings">Settings</button></nav>
@@ -355,7 +356,7 @@ document.querySelectorAll(".back").forEach(b=>b.onclick=()=>go("home"));
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("sel",x===b));for(const id of ["play","notation","settings"])$(id).hidden=id!==b.dataset.tab;if(b.dataset.tab==="notation"){drawScore();timed.refresh()}else timed.leaveTab();if(b.dataset.tab==="play")center()});
 render();drawScore();$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
 </script>
-<script src="stats.js"></script>
+<script src="filter.js"></script><script src="stats.js"></script>
 <script src="practice.js"></script>
 <script src="music.js"></script>
 <script src="sight.js"></script>

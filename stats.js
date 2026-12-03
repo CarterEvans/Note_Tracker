@@ -92,15 +92,16 @@ const stats=(()=>{
   const view={tab:"songs",song:null,cat:null};
   function show(){
     const body=$("statsBody"),tabs=(list,on,kind)=>"<div class='tabs'>"+list.map(([k,t])=>`<button data-${kind}="${k}"${k===on?" class='sel'":""}>${t}</button>`).join("")+"</div>";
-    let html=tabs([["songs","Songs"],["sight","Sight reading"],["intervals","Intervals"],["improv","Jazz improv"]],view.tab,"tab");
+    let html=tabs([["songs","Songs"],["sight","Sight reading"],["intervals","Intervals"],["improv","Jazz improv"],["filter","🔍 Filter"]],view.tab,"tab");
     if(view.tab==="songs"){const ids=[...new Set(data.songs.map(a=>a.piece))];
       if(view.song&&ids.includes(view.song))html+="<button data-all='1'>‹ All songs</button>"+songHTML(view.song);
       else html+=ids.map(id=>{const a=data.songs.filter(x=>x.piece===id);return`<button class="pick" data-song="${esc(id)}"><b>${esc(a[a.length-1].name)}</b><small>${status(id)} · ${a.length} tries</small></button>`}).join("")||"<p>No song attempts yet.</p>"}
     else if(view.tab==="sight"){const names={...(window.sightGen?sightGen.CATS:{}),old:"Earlier levels"},have=[...new Set(data.sight.map(a=>a.cat||"old"))],cats=Object.keys(names).filter(c=>c!=="old"||have.includes("old"));
       if(!cats.includes(view.cat))view.cat=have[have.length-1]||cats[0];html+=tabs(cats.map(c=>[c,names[c]]),view.cat,"cat")+sightHTML(view.cat)}
-    else if(view.tab==="intervals")html+=intervalsHTML();else html+=improvHTML();
+    else if(view.tab==="intervals")html+=intervalsHTML();else if(view.tab==="filter")html+="<div id='filterBox'></div>";else html+=improvHTML();
     body.innerHTML=html;
     body.querySelectorAll("button").forEach(b=>b.onclick=()=>{const d=b.dataset;if(d.tab){view.tab=d.tab;view.song=null}else if(d.cat)view.cat=d.cat;else if(d.song)view.song=d.song;else if(d.all)view.song=null;show()});
+    if(view.tab==="filter")statFilter.mount($("filterBox"),data);
   }
 
   /* backup: statistics, library, saved recordings and preferences */
