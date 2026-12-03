@@ -53,8 +53,8 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
       let best=-1;expected.forEach((e,i)=>{if(!taken.has(i)&&e.midi===midiNote&&Math.abs(ms-e.ms)<=HIT&&(best<0||Math.abs(ms-e.ms)<Math.abs(ms-expected[best].ms)))best=i});
       /* notes belonging to the hand you aren't practising are ignored */
       if(best<0&&tl.other.some(o=>o.midi===midiNote&&Math.abs(ms-o.at*msq)<=HIT))return;
-      let bar=tl.bars[0];for(const b of tl.bars)if(ms>=b.at*msq)bar=b;played.push({ms,midi:midiNote,m:bar.i});
-      if(best>=0){taken.add(best);onJudge&&onJudge("ok",expected[best],ms-expected[best].ms)}else onJudge&&onJudge("wrong",{midi:midiNote,m:bar.i})}};
+      let bar=tl.bars[0];for(const b of tl.bars)if(ms>=b.at*msq)bar=b;const rel=Math.max(0,ms/msq-bar.at);played.push({ms,midi:midiNote,m:bar.i});
+      if(best>=0){taken.add(best);onJudge&&onJudge("ok",expected[best],ms-expected[best].ms)}else onJudge&&onJudge("wrong",{midi:midiNote,m:bar.i,at:rel})}};
 }
 
 const resultHTML=(r,title="Results")=>{
@@ -62,76 +62,92 @@ const resultHTML=(r,title="Results")=>{
   return`<h3>${title}${r.partial?" (stopped early)":""}</h3><table><tr><td>Note accuracy</td><td><b>${r.accuracy}%</b></td></tr><tr><td>Correct / wrong / missed / extra</td><td>${r.correct} / ${r.wrong} / ${r.missed} / ${r.extra}</td></tr><tr><td>On time (within ${ONTIME} ms)</td><td><b>${r.onTime}%</b> of written notes</td></tr><tr><td>Average distance from beat</td><td>${r.correct?r.offBy+" ms, "+lean:"–"}</td></tr></table>`};
 
 const practice=(()=>{
-  let piece,score,view=null,run=null,next=null,marks=new Map(),painted=[],loopTimer=null,token=0,pass=0,drag=null,anchor=null,dragged=false;
+  let piece,score,view=null,make=null,run=null,next=null,marks=new Map(),painted=[],misses=[],loopTimer=null,token=0,pass=0,drag=null,anchor=null,dragged=false;
   const q=i=>$("pr-"+i);
-  const SAVED=[["speed","value"],["metro","checked"],["live","checked"],["adj","value"],["play","value"],["vol","value"],["mode","value"],["wait","value"],["times","value"],["size","value"]];
+  const SAVED=[["hand","value"],["speed","value"],["metro","checked"],["live","checked"],["adj","value"],["play","value"],["vol","value"],["mode","value"],["wait","value"],["times","value"],["size","value"]];
+  const onStage=()=>!$("songStage").hidden;
   function build(){
     const n=score.measures.length;
-    $("prSetup").innerHTML=`<nav id="pr-tabs"><button data-t="practice" class="sel">Practice</button><button data-t="loop">Loop</button><button data-t="audio">Audio</button><button data-t="results">Results</button></nav>
-    <div class="opts" data-p="practice"><label>I'm practising <select id="pr-hand"><option value="both">both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></label><br>
-    <label>Speed <input id="pr-speed" type="range" min="25" max="120" step="5" value="60"> <b id="pr-bpm"></b></label><br>
+    $("prSetup").innerHTML=`<div class="cards">
+    <fieldset><legend>Practice</legend><label>I'm practising <select id="pr-hand"><option value="both">both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></label><br>
+    <label>Speed <input id="pr-speed" type="range" min="25" max="120" step="5" value="60"> <b class="pr-bpm"></b></label><br>
     <label><input type="checkbox" id="pr-metro" checked> Metronome</label><label><input type="checkbox" id="pr-live" checked> Live feedback</label><br>
     <label title="Play sections twice where the score has repeat signs"><input type="checkbox" id="pr-rep"> Follow repeat signs</label><br>
     <label>Sheet size <select id="pr-size"><option value="fit">fit to window</option><option value="0.7">small</option><option value="0.9">medium</option><option value="1.2">large</option><option value="1.5">extra large</option></select></label><br>
-    <label>Timing adjust (ms) <input id="pr-adj" type="number" step="10" value="0"></label></div>
-    <div class="opts" data-p="loop" hidden><label><input type="checkbox" id="pr-loop"> <b>Loop this section</b></label><br>
-    <label>Measure <input id="pr-from" type="number" min="1" max="${n}" value="1"> to <input id="pr-to" type="number" min="1" max="${n}" value="${n}"></label><br><button type="button" id="pr-all">Whole piece</button><small>Drag across the sheet music to highlight the loop. You can also click the first and last measure.</small><br>
+    <label>Timing adjust (ms) <input id="pr-adj" type="number" step="10" value="0"></label></fieldset>
+    <fieldset><legend>Loop</legend><label><input type="checkbox" id="pr-loop"> <b>Loop this section</b></label><br>
+    <label>Measure <input id="pr-from" type="number" min="1" max="${n}" value="1"> to <input id="pr-to" type="number" min="1" max="${n}" value="${n}"></label><br><button type="button" id="pr-all">Whole piece</button><br>
     <label>At the end <select id="pr-mode"><option value="instant">go straight back, no break</option><option value="count">count in again</option><option value="pause">pause, then count in</option></select></label><br>
     <label>Pause length (s) <input id="pr-wait" type="number" min="1" max="30" value="3"></label><br>
-    <label>Times through <select id="pr-times"><option value="0">until I stop</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label></div>
-    <div class="opts" data-p="audio" hidden><label>Piano plays <select id="pr-play"><option value="none">nothing</option><option value="both">the whole piece</option><option value="left">left hand only</option><option value="right">right hand only</option></select></label><br>
-    <label>Volume <input id="pr-vol" type="range" min="20" max="110" step="5" value="64"></label><small>Sound comes from the P-225, so it needs to be connected. Choose “the whole piece” to play along with everything. To learn one hand against the other, practise one and have the piano play the other.</small></div>`;
-    $("prReview").dataset.p="results";$("prReview").hidden=true;
-    $("prRun").innerHTML=`<button id="pr-go" class="big">▶ Start</button><div><div id="pr-beat"></div><div id="pr-live-msg"></div></div>`;
+    <label>Times through <select id="pr-times"><option value="0">until I stop</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label><small>On the practice screen you can also drag across the sheet music to highlight the loop.</small></fieldset>
+    <fieldset><legend>Audio</legend><label>Piano plays <select id="pr-play"><option value="none">nothing</option><option value="both">the whole piece</option><option value="left">left hand only</option><option value="right">right hand only</option></select></label><br>
+    <label>Volume <input id="pr-vol" type="range" min="20" max="110" step="5" value="64"></label><small>Sound comes from the P-225, so it needs to be connected. Choose “the whole piece” to play along with everything.</small></fieldset></div>
+    <button id="pr-open" class="big">Practice ›</button><div id="pr-note"></div>`;
+    $("prRun").innerHTML=`<button id="pr-go" class="big">▶ Start</button><div><div id="pr-beat"></div><div id="pr-live-msg"></div></div><button id="pr-res" hidden>Results</button>`;
+    $("prTools").innerHTML=`<label>Speed <input id="pr-speed2" type="range" min="25" max="120" step="5"> <b class="pr-bpm"></b></label><label><input type="checkbox" id="pr-metro2"> Metronome</label>`;
+    $("prReview").innerHTML="";
     let pref={};try{pref=JSON.parse(localStorage.getItem("prPrefs"))||{}}catch(e){}
     for(const[id,k]of SAVED)if(pref[id]!==undefined)q(id)[k]=pref[id];
-    q("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>tab(b.dataset.t));
-    const bpm=()=>q("bpm").textContent=q("speed").value+"% ("+Math.round(score.tempo*q("speed").value/100)+" BPM)";q("speed").oninput=bpm;bpm();
+    sync();
+    q("speed").oninput=()=>sync();q("speed2").oninput=()=>{q("speed").value=q("speed2").value;sync()};
+    q("speed2").onchange=()=>{save();if(run||loopTimer)restart()};
+    q("metro").onchange=()=>sync();q("metro2").onchange=()=>{q("metro").checked=q("metro2").checked;save()};
     q("go").onclick=()=>run||loopTimer?stop():begin();
+    q("open").onclick=enter;q("res").onclick=()=>showReview(true);
     anchor=null;q("from").oninput=q("to").oninput=shade;q("all").onclick=()=>{if(run||loopTimer)return;q("from").value=1;q("to").value=n;q("loop").checked=false;anchor=null;shade()};
     q("size").onchange=refit;
-    $("prSetup").onchange=()=>{try{localStorage.setItem("prPrefs",JSON.stringify(Object.fromEntries(SAVED.map(([id,k])=>[id,q(id)[k]]))))}catch(e){}};
+    $("prSetup").onchange=save;
   }
-  function tab(t){$("songSide").querySelectorAll("[data-p]").forEach(e=>e.hidden=e.dataset.p!==t);q("tabs").querySelectorAll("button").forEach(b=>b.classList.toggle("sel",b.dataset.t===t))}
-  function refit(){if(!view||!q("size"))return;painted=[];sizeSheet(view,q("size").value);shade()}
+  function save(){try{localStorage.setItem("prPrefs",JSON.stringify(Object.fromEntries(SAVED.map(([id,k])=>[id,q(id)[k]]))))}catch(e){}}
+  function sync(){q("speed2").value=q("speed").value;q("metro2").checked=q("metro").checked;document.querySelectorAll(".pr-bpm").forEach(e=>e.textContent=q("speed").value+"% ("+Math.round(score.tempo*q("speed").value/100)+" BPM)")}
+  function screen(stage){$("songSetup").hidden=stage;$("songStage").hidden=!stage}
+  /* the sheet is drawn the first time the practice screen opens, when its size is known */
+  function enter(){screen(true);showReview(false);q("live-msg").textContent=midi?"":"Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";center();
+    if(view){refit();return}const t=++token;make().then(x=>{if(t===token){view=x;refit()}})}
+  function back(){stop();leaveFull();showReview(false);screen(false)}
+  function showReview(on){$("prPanel").hidden=!on||!$("prReview").innerHTML;q("res")&&(q("res").hidden=!$("prReview").innerHTML)}
+  function refit(){if(!view||!q("size")||!onStage())return;painted=[];sizeSheet(view,q("size").value);shade()}
   function shade(){if(!view)return;const n=score.measures.length,a=+q("from").value||1,b=+q("to").value||n;if(a===1&&b===n)shadeMeasures(view,1,0);else shadeMeasures(view,Math.min(a,b)-1,Math.max(a,b)-1)}
   function select(a,b){q("from").value=Math.min(a,b)+1;q("to").value=Math.max(a,b)+1;q("loop").checked=true;shade();q("live-msg").textContent=a===b?"Looping measure "+(a+1)+".":"Looping measures "+q("from").value+" to "+q("to").value+"."}
   /* drag across measures to highlight a loop; or click the first and then the last */
   const box=$("sheetBox");
   box.addEventListener("pointerdown",e=>{if(run||loopTimer||!view||e.button>0)return;const m=measureAt(view,e);dragged=false;drag=m===null?null:{from:m,to:m};if(drag)e.preventDefault()});
-  box.addEventListener("pointermove",e=>{if(!drag)return;const m=measureAt(view,e);if(m!==null&&m!==drag.to){drag.to=m;dragged=true;anchor=null;select(drag.from,m);tab("loop")}});
+  box.addEventListener("pointermove",e=>{if(!drag)return;const m=measureAt(view,e);if(m!==null&&m!==drag.to){drag.to=m;dragged=true;anchor=null;select(drag.from,m)}});
   addEventListener("pointerup",()=>{if(!drag)return;const d=drag;drag=null;if(dragged)return;
-    if(anchor===null){anchor=d.from;select(d.from,d.from);q("live-msg").textContent+=" Click or drag to another measure to extend."}else{select(anchor,d.from);anchor=null}tab("loop")});
-  const lock=v=>$("prSetup").querySelectorAll("select,input").forEach(e=>{if(!["pr-metro","pr-loop","pr-live","pr-mode","pr-wait","pr-times","pr-size"].includes(e.id))e.disabled=v});
+    if(anchor===null){anchor=d.from;select(d.from,d.from);q("live-msg").textContent+=" Click or drag to another measure to extend."}else{select(anchor,d.from);anchor=null}});
   function settings(){const n=score.measures.length,clamp=v=>Math.min(n,Math.max(1,Math.round(+v)||1));let a=clamp(q("from").value),b=clamp(q("to").value);if(a>b)[a,b]=[b,a];q("from").value=a;q("to").value=b;
     return{mode:"tempo",hand:q("hand").value,from:a,to:b,speed:+q("speed").value,repeats:q("rep").checked,metronome:q("metro").checked,whole:a===1&&b===n}}
-  function clearMarks(){for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();paint([...held.keys()])}
-  function begin(){pass=0;$("prReview").innerHTML="";start()}
-  function idle(){q("go").textContent="▶ Start";q("beat").textContent="";lock(false);marks.clear();paint([...held.keys()])}
+  function clearMarks(){for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();misses=[];clearGhosts(view);paint([...held.keys()])}
+  function begin(){pass=0;$("prReview").innerHTML="";showReview(false);start()}
+  /* a speed change starts the section again; the interrupted try isn't saved */
+  function restart(){clearTimeout(loopTimer);loopTimer=null;if(next){next.cancel();next=null}if(run){run.cancel();run=null}begin()}
+  function idle(){q("go").textContent="▶ Start";q("beat").textContent="";marks.clear();paint([...held.keys()])}
   /* one pass through the section. With startAt, it follows the previous pass without a break. */
   function start(startAt){
     const s=settings(),part={from:s.from-1,to:s.to-1,repeats:s.repeats},tl=buildTimeline(score,{...part,hand:s.hand});
-    if(!tl.notes.length){q("live-msg").textContent="There are no notes for that hand in those measures.";return}
+    if(!tl.notes.length){q("live-msg").textContent="There are no notes for that hand in those measures.";idle();return}
     const who=q("play").value,playback=who==="none"?[]:buildTimeline(score,{...part,hand:who}).notes,chained=startAt!==undefined,number=++pass;
     clearTimeout(loopTimer);loopTimer=null;
     if(!chained){
       if(!midi)q("live-msg").textContent="Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";else q("live-msg").textContent=playback.length&&!midiOut()?"No piano output found, so there is no playback.":"";
-      clearMarks();anchor=null;shade();markMeasure(view,tl.bars[0].i);q("go").textContent="■ Stop";lock(true)}
-    let fresh=chained,mine;
+      clearMarks();anchor=null;shade();markMeasure(view,tl.bars[0].i);q("go").textContent="■ Stop"}
+    let fresh=chained,mine;const wrong=[];
     const again=()=>q("loop").checked&&(+q("times").value===0||number<+q("times").value);
     mine=tempoRun({tl,bpm:score.tempo*s.speed/100,metronome:()=>q("metro").checked,playback,volume:+q("vol").value,adjust:+q("adj").value||0,countIn:!chained,startAt,
       onNearEnd:end=>{if(run===mine&&!next&&q("mode").value==="instant"&&again())next=start(end)},
       onBeat:c=>q("beat").textContent=c.count?"Count-in: "+countWord(c.n-1,tl.bars[0].beats):"Measure "+(c.m+1)+", beat "+c.n+(q("loop").checked?" · time "+number:""),
       onMeasure:m=>{if(fresh){fresh=false;clearMarks()}markMeasure(view,m)},
-      onJudge:(kind,n,diff)=>{if(!q("live").checked)return;
+      onJudge:(kind,n,diff)=>{
+        if(kind==="wrong"){const w={m:n.m,midi:n.midi,rel:n.at};wrong.push(w);if(q("live").checked)ghost(view,w,s.hand)}
+        if(!q("live").checked)return;
         if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}
         if(n.rel!==undefined){colorNote(view,n,kind==="ok"?"#1a9c58":"#d92d35");painted.push(n)}
         q("live-msg").textContent=kind==="ok"?(Math.abs(diff)<=ONTIME?"✓ on time":diff<0?"✓ a little early":"✓ a little late"):kind==="wrong"?"✗ wrong note: "+name(n.midi):"✗ missed "+name(n.midi)+" in measure "+(n.m+1)},
-      onEnd:r=>{if(mine!==run)return;review(r,s);
+      onEnd:r=>{if(mine!==run)return;if(!q("live").checked)for(const w of wrong)ghost(view,w,s.hand);review(r,s);
         if(next){run=next;next=null;return}
         run=null;
         if(!r.partial&&again()){const pause=q("mode").value==="pause"?Math.min(30,Math.max(1,+q("wait").value||3))*1000:100;q("beat").textContent="Looping…";loopTimer=setTimeout(()=>start(),pause)}
-        else{idle();if(r.expected){tab("results");$("song").classList.remove("noside")}}}});
+        else{idle();if(r.expected)showReview(true)}}});
     if(!chained)run=mine;
     return mine;
   }
@@ -140,18 +156,20 @@ const practice=(()=>{
     const info=window.stats?stats.addSong(piece,s,r):null;
     const bad=Object.entries(r.bad).sort((a,b)=>b[1]-a[1]).slice(0,5);
     $("prReview").innerHTML=resultHTML(r)+(bad.length?"<p>Trouble measures: "+bad.map(([m,c])=>`<button data-m="${+m+1}">${+m+1} (${c})</button>`).join("")+"</p>":"<p>No note mistakes.</p>")+(info?info.html:"");
-    $("prReview").querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{if(run)return;anchor=null;select(b.dataset.m-1,b.dataset.m-1);tab("loop")});
+    $("prReview").querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{if(run)return;anchor=null;showReview(false);select(b.dataset.m-1,b.dataset.m-1)});
+    q("res").hidden=false;
     if(info&&info.praise)stats.cheer(info.praise);
   }
   function stop(){
     clearTimeout(loopTimer);const waiting=loopTimer;loopTimer=null;
     if(next){const n=next;next=null;n.cancel()}
     if(run){const r=run,loop=q("loop").checked;q("loop").checked=false;r.stop();q("loop").checked=loop}else if(waiting)idle()}
+  $("toSetup").onclick=back;$("prClose").onclick=()=>showReview(false);
   return{
-    open(p,s,v){stop();piece=p;score=s;view=null;const t=++token;build();v.then(x=>{if(t===token){view=x;refit()}})},
+    open(p,s,drawSheet){stop();piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
     refit,
     running:()=>!!(run||loopTimer),
-    close(){stop();token++;marks.clear()},stop,
+    close(){stop();leaveFull();token++;marks.clear()},stop,
     refresh(){},
     play(n){if(!run)return;if(next&&!run.wants(n)&&(next.wants(n)||performance.now()>=next.start))next.note(n);else run.note(n)},
     color:n=>marks.get(n)

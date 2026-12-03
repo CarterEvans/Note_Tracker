@@ -1,61 +1,168 @@
-/* Sight reading: new short exercises, checked with the Tempo mode engine */
-const sight=(()=>{
-  const KEYS={C:[0,0],G:[1,7],F:[-1,5],D:[2,2]},MAJOR=[0,2,4,5,7,9,11],pick=a=>a[Math.random()*a.length|0],q=i=>$("sr-"+i);
-  let ex=null,view=null,run=null,looking=null,painted=[],marks=new Map(),token=0;
-  /* degree 0 = tonic in octave 4 for the chosen key */
-  function pitch(key,deg){const[fifths]=KEYS[key],tonic="CDEFGAB".indexOf(key),i=tonic+deg,step="CDEFGAB"[((i%7)+7)%7],octave=4+Math.floor(i/7);
-    const sharps="FCGDAEB".slice(0,Math.max(0,fifths)),flats="BEADGCF".slice(0,Math.max(0,-fifths));return{step,octave,alter:sharps.includes(step)?1:flats.includes(step)?-1:0}}
-  const TYPE={1:"eighth",2:"quarter",4:"half",6:"half",8:"whole"};
-  const note=(key,deg,d,staff,chord)=>{const p=pitch(key,deg);return`<note>${chord?"<chord/>":""}<pitch><step>${p.step}</step>${p.alter?`<alter>${p.alter}</alter>`:""}<octave>${p.octave}</octave></pitch><duration>${d}</duration><voice>${staff===1?1:5}</voice><type>${TYPE[d]}</type>${d===6?"<dot/>":""}<staff>${staff}</staff></note>`};
-  const rest=(d,staff)=>`<note><rest measure="yes"/><duration>${d}</duration><voice>${staff===1?1:5}</voice><staff>${staff}</staff></note>`;
-  function generate(level){
-    const key=level<3?"C":pick(["G","F","D","C"]),beats=level===3&&Math.random()<.4?3:4,bar=beats*2,count=level===1?4:8;
-    let deg=0,out="";
-    for(let m=0;m<count;m++){
-      const last=m===count-1;let at=0,right="";
-      if(last){deg=0;right=note(key,0,bar,1)}else while(at<bar){
-        const left=bar-at;let d=level===1?pick([2,2,2,4]):level===2?pick([2,2,2,4]):pick([2,2,4,"ee"]);
-        if(d==="ee"){for(let i=0;i<2;i++){deg=move(deg,1);right+=note(key,deg,1,1)}at+=2;continue}
-        d=Math.min(d,left);const jump=level===1?1:level===2?pick([1,1,2,2]):pick([1,1,2,3,4]);
-        deg=m===0&&at===0?pick([0,2,4]):move(deg,jump);right+=note(key,deg,d,1);at+=d}
-      let leftHand="";
-      if(level===1)leftHand=rest(bar,2);
-      else{const root=last||m===0?0:pick([0,3,4]),low=root-7;
-        if(level===2)leftHand=note(key,low,bar,2);
-        else if(last||Math.random()<.5)leftHand=[0,2,4].map((s,i)=>note(key,low+s,bar,2,i>0)).join("");
-        else{let used=0;[0,4,2,4].slice(0,beats).forEach(s=>{leftHand+=note(key,low+s,2,2);used+=2})}}
-      const attrs=m===0?`<attributes><divisions>2</divisions><key><fifths>${KEYS[key][0]}</fifths></key><time><beats>${beats}</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>`:"";
-      out+=`<measure number="${m+1}">${attrs}${right}<backup><duration>${bar}</duration></backup>${leftHand}</measure>`;
-    }
-    const xml=`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${out}</part></score-partwise>`;
-    return{xml,key,beats,level,score:parseScore(xml)};
+/* Sight reading: you choose exactly what is on the page; checked with the Tempo mode engine */
+const sightGen=(()=>{
+  const FIFTHS={C:0,G:1,D:2,A:3,E:4,F:-1,"B♭":-2,"E♭":-3,"A♭":-4},L="CDEFGAB",BASE=[0,2,4,5,7,9,11];
+  const CATS={single:"Single notes",intervals:"Intervals",chords:"Chords",inversions:"Inversions",progressions:"Chord progressions",mixed:"Mixed"};
+  const PROGS={"I–IV–V–I":[0,3,4,0],"I–V–vi–IV":[0,4,5,3],"ii–V–I":[1,4,0,0],"I–vi–IV–V":[0,5,3,4]};
+  const IVS={1:"2nds",2:"3rds",3:"4ths",4:"5ths",5:"6ths",6:"7ths",7:"octaves"};
+  const QUAL=["major","minor","minor","major","major","minor","diminished"];
+  const TYPE={1:"eighth",2:"quarter",4:"half",6:"half",8:"whole"},LEN={8:"whole",4:"half",2:"quarter",1:"eighth"};
+  const pick=a=>a[Math.random()*a.length|0],range=(a,b)=>[...Array(Math.max(0,b-a+1))].map((_,i)=>a+i);
+  const dName=d=>L[d%7]+Math.floor(d/7);                      /* d counts white keys: C4 = 28 */
+  const tonicStep=key=>L.indexOf(key[0]);
+  const keyAlter=(key,d)=>{const f=FIFTHS[key],l=L[d%7];return f>0&&"FCGDAEB".slice(0,f).includes(l)?1:f<0&&"BEADGCF".slice(0,-f).includes(l)?-1:0};
+  const degree=(key,d)=>((d%7)-tonicStep(key)+7)%7;
+  const lengths=l=>l.map(x=>LEN[x]).join(", ");
+  function describe(o){
+    const hands=[o.hand!=="left"?"RH "+dName(o.right[0])+"–"+dName(o.right[1]):null,o.hand!=="right"?"LH "+dName(o.left[0])+"–"+dName(o.left[1]):null].filter(Boolean);
+    const parts=[hands.join(", "),o.key+" major",o.beats+"/4",lengths(o.lengths)+" notes"];
+    if(o.cat==="single")parts.push("jumps up to "+IVS[o.jump].replace(/s$/,""));
+    if(o.cat==="intervals")parts.push(o.ivs.map(i=>IVS[i]).join(" ")+(o.together?" together":" one after another"));
+    if(o.cat==="chords"||o.cat==="inversions"||o.cat==="mixed")parts.push([...o.quals,o.sevenths?"7ths":"triads"].join(" "));
+    if(o.cat==="inversions")parts.push(o.invs.map(i=>["root","1st inv","2nd inv","3rd inv"][i]).join(" "));
+    if(o.cat==="progressions")parts.push(o.prog+(o.closest?" closest inversions":" root position"));
+    if(o.extra&&(o.cat==="single"||o.cat==="intervals"||o.cat==="mixed"))parts.push("extra sharps/flats");
+    return parts.join(" · ");
   }
-  /* stay between the tonic and a fifth above (level 1), or within about an octave and a half */
-  function move(deg,size){const hi=[4,7,9][level()-1];const opts=[deg+size,deg-size].filter(d=>d>=0&&d<=hi);return opts.length?pick(opts):deg>0?deg-1:1}
-  const level=()=>+q("level").value;
+  function chordShapes(o,r,invs,only){
+    const [lo,hi]=r,out=[];
+    for(let root=lo-7;root<=hi;root++){const deg=degree(o.key,root);if(only!==undefined?deg!==only:!o.quals.includes(QUAL[deg]))continue;
+      for(const k of invs){const tones=(o.sevenths?[0,2,4,6]:[0,2,4]).map(x=>root+x);if(k>=tones.length)continue;for(let i=0;i<k;i++)tones[i]+=7;tones.sort((a,b)=>a-b);
+        if(tones[0]>=lo&&tones[tones.length-1]<=hi)out.push({tones,inv:k,deg})}}
+    return out;
+  }
+  /* one hand's music: a list of measures, each a list of {d:[white-key numbers], len} */
+  function hand(o,r,rhythm){
+    const [lo,hi]=r;if(hi-lo<1)throw Error("Each hand needs a range of at least two notes.");
+    let prev=lo+Math.floor((hi-lo)/2),pending=null,lastShape=null,step=0;
+    const near=(list,key)=>{const s=[...list].sort((a,b)=>Math.abs(key(a)-prev)-Math.abs(key(b)-prev));return pick(s.slice(0,Math.max(3,Math.ceil(s.length/2))))};
+    const single=()=>{const c=range(Math.max(lo,prev-o.jump),Math.min(hi,prev+o.jump)).filter(d=>d!==prev);prev=pick(c);return[prev]};
+    const interval=together=>{if(pending){const p=pending;pending=null;prev=p[0];return p}
+      const sizes=o.ivs.filter(i=>i<=hi-lo);if(!sizes.length)throw Error("Those intervals don't fit in that range. Widen the range or choose smaller intervals.");
+      const i=pick(sizes),low=near(range(lo,hi-i),x=>x);prev=low;if(together)return[low,low+i];const up=Math.random()<.5;pending=[up?low+i:low];return[up?low:low+i]};
+    const chord=invs=>{const c=chordShapes(o,r,invs);if(!c.length)throw Error("No chords of that kind fit in that range. Widen the range.");
+      const fresh=c.filter(x=>!lastShape||x.tones.join()!==lastShape),s=near(fresh.length?fresh:c,x=>x.tones[0]);lastShape=s.tones.join();prev=s.tones[0];return s.tones};
+    return rhythm.map((bar,m)=>{
+      const kind=o.cat==="mixed"?pick(["single","intervals","chords"]):o.cat;pending=null;
+      let fixed=null;
+      if(kind==="progressions"){const deg=PROGS[o.prog][m%4],c=chordShapes(o,r,o.closest?range(0,o.sevenths?3:2):[0],deg);
+        if(!c.length)throw Error("The "+o.prog+" progression doesn't fit in that range. Widen it or use closest inversions.");
+        const from=lastShape?lastShape.split(",").map(Number):null,cost=s=>from?s.tones.reduce((t,d,i)=>t+Math.abs(d-from[i]),0):Math.abs(s.tones[0]-prev)+s.inv;
+        fixed=c.sort((a,b)=>cost(a)-cost(b))[0].tones;lastShape=fixed.join()}
+      return bar.map(len=>({len,d:fixed||(kind==="single"?single():kind==="intervals"?interval(o.cat==="mixed"||o.together):kind==="inversions"?chord(o.invs):chord([0]))}));
+    });
+  }
+  function bars(o){
+    const full=o.beats*2,allowed=o.lengths.map(l=>l===8&&full===6?6:l);
+    return range(1,o.measures).map(()=>{const out=[];let left=full;
+      while(left>0){const fits=allowed.filter(l=>l<=left&&(l!==1||left>=2));
+        if(!fits.length){const f=left>=2?2:1;out.push(f);left-=f;continue}
+        const l=pick(fits);if(l===1){out.push(1,1);left-=2}else{out.push(l);left-=l}}
+      return out});
+  }
+  function generate(o){
+    if(!o.lengths.length)throw Error("Choose at least one note length.");
+    if(o.cat==="intervals"&&!o.ivs.length)throw Error("Choose at least one interval.");
+    if(["chords","inversions","mixed"].includes(o.cat)&&!o.quals.length)throw Error("Choose at least one chord type.");
+    if(o.cat==="inversions"&&!o.invs.filter(i=>i<(o.sevenths?4:3)).length)throw Error("Choose at least one inversion.");
+    const full=o.beats*2,rh=bars(o),lh=o.cat==="progressions"||o.cat==="chords"||o.cat==="inversions"?rh:bars(o);
+    const parts={1:o.hand!=="left"?hand(o,o.right,rh):null,2:o.hand!=="right"?hand(o,o.left,lh):null};
+    const clef=s=>{const r=s===1?o.right:o.left;return(r[0]+r[1])/2>=27?["G",2]:["F",4]};
+    const extra=o.extra&&["single","intervals","mixed"].includes(o.cat);
+    const noteXML=(d,len,staff,chord)=>{let alter=keyAlter(o.key,d),shown="";
+      if(extra&&!chord&&Math.random()<.15){const a=alter===0?pick([1,-1]):0;alter=a;shown=`<accidental>${a===1?"sharp":a===-1?"flat":"natural"}</accidental>`}
+      return`<note>${chord?"<chord/>":""}<pitch><step>${L[d%7]}</step>${alter?`<alter>${alter}</alter>`:""}<octave>${Math.floor(d/7)}</octave></pitch><duration>${len}</duration><voice>${staff===1?1:5}</voice><type>${TYPE[len]}</type>${len===6?"<dot/>":""}${shown}<staff>${staff}</staff></note>`};
+    const staffXML=(s,m)=>parts[s]?parts[s][m].map(n=>n.d.map((d,i)=>noteXML(d,n.len,s,i>0)).join("")).join(""):`<note><rest measure="yes"/><duration>${full}</duration><voice>${s===1?1:5}</voice><staff>${s}</staff></note>`;
+    let out="";for(let m=0;m<o.measures;m++){
+      const attrs=m===0?`<attributes><divisions>2</divisions><key><fifths>${FIFTHS[o.key]}</fifths></key><time><beats>${o.beats}</beats><beat-type>4</beat-type></time><staves>2</staves>${[1,2].map(s=>`<clef number="${s}"><sign>${clef(s)[0]}</sign><line>${clef(s)[1]}</line></clef>`).join("")}</attributes>`:"";
+      out+=`<measure number="${m+1}">${attrs}${staffXML(1,m)}<backup><duration>${full}</duration></backup>${staffXML(2,m)}</measure>`}
+    const xml=`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${out}</part></score-partwise>`;
+    return{xml,opts:o,label:describe(o),beats:o.beats,score:parseScore(xml)};
+  }
+  return{generate,describe,CATS,PROGS,IVS,FIFTHS,dName};
+})();
+
+window.sightGen=sightGen;
+
+const sight=(()=>{
+  const q=i=>$("sr-"+i),G=sightGen,L="CDEFGAB";
+  let ex=null,view=null,run=null,looking=null,painted=[],marks=new Map(),token=0;
+  const WHITE=[];for(let d=5;d<=56;d++)WHITE.push(d);   /* A0 to C8 */
+  const noteOptions=sel=>WHITE.map(d=>`<option value="${d}"${d===sel?" selected":""}>${G.dName(d)}${d===28?" (middle C)":""}</option>`).join("");
+  const checks=(name,list,on)=>list.map(([v,t])=>`<label><input type="checkbox" name="sr-${name}" value="${v}"${on.includes(v)?" checked":""}> ${t}</label>`).join("");
+  const handBox=(h,title,lo,hi)=>`<fieldset id="sr-${h}Box"><legend>${title}</legend><label>One octave <select id="sr-${h}Oct"><option value="">custom</option>${[1,2,3,4,5,6,7].map(o=>`<option value="${o}">C${o} to C${o+1}${o===4?" (from middle C)":""}</option>`).join("")}</select></label><br><label>Lowest <select id="sr-${h}Lo">${noteOptions(lo)}</select></label><label>Highest <select id="sr-${h}Hi">${noteOptions(hi)}</select></label></fieldset>`;
+  $("srSetupBody").innerHTML=`<div class="cards"><fieldset><legend>What to read</legend><label>Category <select id="sr-cat">${Object.entries(G.CATS).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label><br>
+  <label>Hands <select id="sr-hand"><option value="right">right hand</option><option value="left">left hand</option><option value="both">both hands</option></select></label><br>
+  <label>Key <select id="sr-key">${Object.keys(G.FIFTHS).map(k=>`<option value="${k}">${k} major</option>`).join("")}</select></label><label>Time <select id="sr-sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><br>
+  <label>Measures <select id="sr-count"><option>4</option><option selected>8</option><option>16</option></select></label><br><b>Note lengths</b><br>${checks("len",[["8","whole"],["4","half"],["2","quarter"],["1","eighth"]],["4","2"])}</fieldset>
+  ${handBox("right","Right hand range",28,35)}${handBox("left","Left hand range",21,28)}
+  <fieldset id="sr-opts"><legend>Category settings</legend>
+  <div data-for="single mixed"><label>Largest jump <select id="sr-jump">${Object.entries(G.IVS).map(([v,t])=>`<option value="${v}">${t.replace(/s$/,"")}</option>`).join("")}</select></label></div>
+  <div data-for="intervals mixed">${checks("iv",Object.entries(G.IVS),["2","4"])}<br><span data-for="intervals"><label>Played <select id="sr-together"><option value="1">together</option><option value="0">one after another</option></select></label></span></div>
+  <div data-for="single intervals mixed"><label><input type="checkbox" id="sr-extra"> Add extra sharps and flats</label></div>
+  <div data-for="chords inversions mixed"><b>Chord types</b><br>${checks("qual",[["major","major"],["minor","minor"],["diminished","diminished"]],["major","minor"])}</div>
+  <div data-for="chords inversions progressions mixed"><label><input type="checkbox" id="sr-sevenths"> Seventh chords (instead of triads)</label></div>
+  <div data-for="inversions"><b>Inversions</b><br>${checks("inv",[["0","root"],["1","1st"],["2","2nd"],["3","3rd (7ths)"]],["0","1","2"])}</div>
+  <div data-for="progressions"><label>Progression <select id="sr-prog">${Object.keys(G.PROGS).map(p=>`<option>${p}</option>`).join("")}</select></label><br><label><input type="checkbox" id="sr-closest" checked> Use the closest inversions</label></div></fieldset>
+  <fieldset><legend>Practice</legend><label>BPM <input id="sr-bpm" type="number" min="30" max="160" value="60"></label><label><input type="checkbox" id="sr-metro" checked> Metronome</label><br><label>Look first <select id="sr-look"><option value="0">no</option><option value="10" selected>10 s</option><option value="30">30 s</option></select></label><br><label><input type="checkbox" id="sr-live" checked> Live feedback</label><label><input type="checkbox" id="sr-names"> Note names afterward</label><br><label>Timing adjust (ms) <input id="sr-adj" type="number" step="10" value="0"></label></fieldset></div>
+  <div id="sr-summary"></div><button id="sr-open" class="big">Practice ›</button><div id="sr-warn"></div>`;
+  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","bpm","look","adj"],TICKS=["extra","sevenths","closest","metro","live","names"],GROUPS=["len","iv","qual","inv"];
+  const ticked=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)].filter(e=>e.checked).map(e=>e.value);
+  q("jump").value="2";q("hand").value="right";q("rightOct").value="4";q("leftOct").value="3";
+  try{const p=JSON.parse(localStorage.getItem("srPrefs"));if(p){for(const f of FIELDS)if(p[f]!==undefined)q(f).value=p[f];for(const f of TICKS)if(p[f]!==undefined)q(f).checked=p[f];for(const g of GROUPS)if(p[g])document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=p[g].includes(e.value))}}catch(e){}
+  function save(){const p={};for(const f of FIELDS)p[f]=q(f).value;for(const f of TICKS)p[f]=q(f).checked;for(const g of GROUPS)p[g]=ticked(g);try{localStorage.setItem("srPrefs",JSON.stringify(p))}catch(e){}}
+  function options(){
+    const span=h=>{const a=+q(h+"Lo").value,b=+q(h+"Hi").value;return[Math.min(a,b),Math.max(a,b)]};
+    return{cat:q("cat").value,hand:q("hand").value,key:q("key").value,beats:+q("sig").value,measures:+q("count").value,lengths:ticked("len").map(Number),right:span("right"),left:span("left"),jump:+q("jump").value,ivs:ticked("iv").map(Number),together:q("together").value==="1",extra:q("extra").checked,quals:ticked("qual"),sevenths:q("sevenths").checked,invs:ticked("inv").map(Number),prog:q("prog").value,closest:q("closest").checked};
+  }
+  function refresh(){
+    const c=q("cat").value,h=q("hand").value;
+    $("sr-opts").querySelectorAll("[data-for]").forEach(e=>e.hidden=!e.dataset.for.split(" ").includes(c));
+    q("rightBox").hidden=h==="left";q("leftBox").hidden=h==="right";
+    q("summary").textContent=G.CATS[c]+": "+G.describe(options());q("warn").textContent="";
+  }
+  $("srSetupBody").addEventListener("change",e=>{const m=e.target.id.match(/^sr-(right|left)(Oct|Lo|Hi)$/);
+    if(m){if(m[2]==="Oct"){if(e.target.value){q(m[1]+"Lo").value=7*+e.target.value;q(m[1]+"Hi").value=7*+e.target.value+7}}else q(m[1]+"Oct").value=""}
+    refresh();save()});
+  refresh();
+  const onStage=()=>!$("srStage").hidden;
+  function screen(stage){$("srSetup").hidden=stage;$("srStage").hidden=!stage}
+  function showReview(on){$("srPanel").hidden=!on||!$("sr-review").innerHTML;q("res").hidden=!$("sr-review").innerHTML}
   function names(){if(!ex)return"";const t=buildTimeline(ex.score),line=h=>ex.score.measures.map((m,i)=>{const g={};t.notes.filter(n=>n.m===i&&(n.staff===1)===h).forEach(n=>(g[n.rel]=g[n.rel]||[]).push(N[n.midi%12]));return Object.keys(g).sort((a,b)=>a-b).map(k=>g[k].join("+")).join(" ")||"rest"}).join(" | ");return"<p><b>Right:</b> "+line(true)+"<br><b>Left:</b> "+line(false)+"</p>"}
-  function fresh(){stop();marks.clear();painted=[];ex=generate(level());view=null;const t=++token;q("review").innerHTML="";q("msg").textContent="Key of "+ex.key+" major, "+ex.beats+"/4. Look it over, then press Start.";
-    showSheet($("srSheet"),ex.xml,ex.score).then(v=>{if(t===token)view=v});$("srSheet").scrollTop=0}
-  function idle(){clearTimeout(looking);clearInterval(looking);looking=null;q("go").textContent="▶ Start";for(const i of["level","bpm","new","look"])q(i).disabled=false}
+  function draw(){const t=++token;view=null;showSheet($("srSheet"),ex.xml,ex.score).then(v=>{if(t===token){view=v;sizeSheet(view,"fit")}})}
+  /* a new exercise with whatever the settings say; false if they can't make one */
+  function fresh(){
+    stop();let made;try{made=G.generate(options())}catch(e){q("warn").textContent=e.message;q("msg").textContent=e.message;return false}
+    ex=made;marks.clear();painted=[];q("review").innerHTML="";showReview(false);q("title").textContent=G.CATS[ex.opts.cat]+" · "+ex.label;
+    q("msg").textContent=midi?"Look it over, then press Start.":"Connect your piano on the home screen to be scored.";draw();return true}
+  function enter(){q("bpm2").value=q("bpm").value;q("metro2").checked=q("metro").checked;screen(true);center();if(!fresh()){screen(false)}}
+  function back(){stop();leaveFull();screen(false);showReview(false)}
+  function idle(){clearInterval(looking);looking=null;q("go").textContent="▶ Start"}
   function stop(){if(run)run.stop();else if(looking)idle()}
+  function cancel(){clearInterval(looking);looking=null;if(run){run.cancel();run=null}idle()}
   function start(){
-    if(!ex)return;for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();q("review").innerHTML="";q("go").textContent="■ Stop";for(const i of["level","bpm","new","look"])q(i).disabled=true;
-    let left=+q("look").value;
-    const go=()=>{clearInterval(looking);looking=null;
-      run=tempoRun({tl:buildTimeline(ex.score),bpm:Math.min(160,Math.max(30,+q("bpm").value||60)),metronome:()=>q("metro").checked,adjust:+q("adj").value||0,
-        onBeat:c=>q("msg").textContent=c.count?"Count-in: "+countWord(c.n-1,ex.beats):"Measure "+(c.m+1)+", beat "+c.n,onMeasure:m=>markMeasure(view,m),
-        onJudge:(kind,n)=>{if(!q("live").checked)return;if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}if(n.rel!==undefined){colorNote(view,n,kind==="ok"?"#1a9c58":"#d92d35");painted.push(n)}},
-        onEnd:r=>{run=null;idle();marks.clear();paint([...held.keys()]);q("msg").textContent="Press Start to retry, or New exercise for a real sight read.";
-          if(!r.expected){q("review").innerHTML="";return}
+    if(!ex)return;for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();clearGhosts(view);q("review").innerHTML="";showReview(false);q("go").textContent="■ Stop";
+    let left=+q("look").value;const wrong=[],at=ex;
+    const go=()=>{clearInterval(looking);looking=null;const bpm=Math.min(160,Math.max(30,+q("bpm").value||60));
+      run=tempoRun({tl:buildTimeline(at.score),bpm,metronome:()=>q("metro").checked,adjust:+q("adj").value||0,
+        onBeat:c=>q("msg").textContent=c.count?"Count-in: "+countWord(c.n-1,at.beats):"Measure "+(c.m+1)+", beat "+c.n,onMeasure:m=>markMeasure(view,m),
+        onJudge:(kind,n)=>{if(kind==="wrong"){const w={m:n.m,midi:n.midi,rel:n.at};wrong.push(w);if(q("live").checked)ghost(view,w,at.opts.hand)}
+          if(!q("live").checked)return;if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}if(n.rel!==undefined){colorNote(view,n,kind==="ok"?"#1a9c58":"#d92d35");painted.push(n)}},
+        onEnd:r=>{run=null;idle();marks.clear();paint([...held.keys()]);q("msg").textContent="Press Start to retry, or Next for a new one with the same settings.";
+          if(!q("live").checked)for(const w of wrong)ghost(view,w,at.opts.hand);
+          if(!r.expected)return;
           /* only the first full try at an exercise counts as sight reading */
-          let info=null;if(!ex.tried&&(r.correct||r.wrong||r.extra)){ex.tried=true;info=stats.addSight(ex.level,r)}
-          q("review").innerHTML=resultHTML(r,ex.tried&&!info?"Retry (not counted in sight-reading stats)":"First read")+(info?info.html:"")+(q("names").checked?names():"");
-          if(info&&info.praise)stats.cheer(info.praise)}})};
-    if(!midi)q("msg").textContent="No piano connected.";
+          let info=null;if(!at.tried&&(r.correct||r.wrong||r.extra)){at.tried=true;info=stats.addSight({cat:at.opts.cat,label:at.label,hand:at.opts.hand,key:at.opts.key,bpm},r)}
+          q("review").innerHTML=resultHTML(r,at.tried&&!info?"Retry (not counted in sight-reading stats)":"First read")+(info?info.html:"")+(q("names").checked?names():"");
+          showReview(true);if(info&&info.praise)stats.cheer(info.praise)}})};
     if(left){q("msg").textContent="Study the music: "+left+"s";looking=setInterval(()=>{if(--left<=0)go();else q("msg").textContent="Study the music: "+left+"s"},1000)}else go();
   }
-  q("new").onclick=fresh;q("level").onchange=fresh;q("go").onclick=()=>run||looking?stop():start();
-  return{enter(){if(!ex)fresh();else if(!view){const t=++token;showSheet($("srSheet"),ex.xml,ex.score).then(v=>{if(t===token)view=v})}if(!midi)q("msg").textContent="Connect your piano on the home screen to be scored."},
-    leave(){stop();marks.clear()},play(n){run&&run.note(n)},color:n=>marks.get(n),generate};
+  q("open").onclick=enter;$("srBack").onclick=back;q("new").onclick=()=>fresh();q("go").onclick=()=>run||looking?stop():start();
+  q("res").onclick=()=>showReview(true);$("srClose").onclick=()=>showReview(false);$("srFs").onclick=toggleFull;
+  q("bpm2").onchange=()=>{q("bpm").value=q("bpm2").value;save();if(run||looking){cancel();start()}};
+  q("metro2").onchange=()=>{q("metro").checked=q("metro2").checked;save()};
+  let timer;const refit=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(mode==="sight"&&onStage()&&view&&!run){painted=[];sizeSheet(view,"fit")}},300)};
+  addEventListener("resize",refit);document.addEventListener("fullscreenchange",refit);
+  return{enter(){if(onStage()&&ex)draw()},
+    leave(){stop();leaveFull();marks.clear();screen(false);showReview(false)},play(n){run&&run.note(n)},color:n=>marks.get(n),generate:G.generate};
 })();
 window.sight=sight;

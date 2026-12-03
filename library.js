@@ -40,11 +40,11 @@ function parseScore(xml){
   const part=parts[0],second=parts.length===2?parts[1]:null;
   const num=(el,q)=>{const x=el.querySelector(q);return x?+x.textContent:0};
   function readPart(pt,forcedStaff){
-    let div=1,beats=4,type=4,dyn="";
+    let div=1,beats=4,type=4,dyn="",fifths=0;const clef={1:["G",2,0],2:["F",4,0]};
     return [...pt.children].filter(m=>m.tagName==="measure").map(m=>{
-      let t=0,max=0,prev=0;const notes=[],info={number:m.getAttribute("number"),notes,forward:false,backward:false,ending:null,endingStop:false};
+      let t=0,max=0,prev=0;const notes=[],clefs=[1,2].map(n=>({at:0,staff:n,c:[...clef[n]]})),info={clefs,number:m.getAttribute("number"),notes,forward:false,backward:false,ending:null,endingStop:false};
       for(const el of m.children){
-        if(el.tagName==="attributes"){if(el.querySelector("divisions"))div=num(el,"divisions");if(el.querySelector("time beats")){beats=num(el,"time beats");type=num(el,"time beat-type")}}
+        if(el.tagName==="attributes"){if(el.querySelector("key fifths"))fifths=num(el,"key fifths");for(const c of el.querySelectorAll("clef")){const n=forcedStaff||+c.getAttribute("number")||1,v=[c.querySelector("sign").textContent,num(c,"line"),num(c,"clef-octave-change")];clef[n]=v;clefs.push({at:t,staff:n,c:v})}if(el.querySelector("divisions"))div=num(el,"divisions");if(el.querySelector("time beats")){beats=num(el,"time beats");type=num(el,"time beat-type")}}
         else if(el.tagName==="direction"){const d=el.querySelector("dynamics");if(d&&d.firstElementChild)dyn=d.firstElementChild.tagName}
         else if(el.tagName==="backup")t-=num(el,"duration")/div;
         else if(el.tagName==="forward"){t+=num(el,"duration")/div;max=Math.max(max,t)}
@@ -60,11 +60,11 @@ function parseScore(xml){
           notes.push({at,dur,midi,staff:forcedStaff||num(el,"staff")||1,tieStart:ties.includes("start"),tieStop:ties.includes("stop"),dyn});
         }
       }
-      info.length=max||beats*4/type;info.beats=beats;info.type=type;return info;
+      info.fifths=fifths;info.length=max||beats*4/type;info.beats=beats;info.type=type;return info;
     });
   }
   const measures=readPart(part,second?1:0);
-  if(second)readPart(second,2).forEach((m,i)=>{if(measures[i])measures[i].notes.push(...m.notes)});
+  if(second)readPart(second,2).forEach((m,i)=>{if(measures[i]){measures[i].notes.push(...m.notes);measures[i].clefs.push(...m.clefs.filter(c=>c.staff===2))}});
   const sound=doc.querySelector("sound[tempo]"),pm=doc.querySelector("per-minute");
   const title=(doc.querySelector("work-title")||doc.querySelector("movement-title")||doc.querySelector("credit-words"));
   const composer=doc.querySelector('creator[type="composer"]');
@@ -116,7 +116,7 @@ function loadOSMD(){
 /* Draws a score into box. Falls back to a plain note list if the notation library can't load. */
 async function showSheet(box,xml,score,{names=false}={}){
   const token={};box._token=token;box.innerHTML='<div class="sheetNote">Loading sheet music…</div>';
-  const view={osmd:null,box};
+  const view={osmd:null,box,score,ghosts:[]};
   try{
     await loadOSMD();if(box._token!==token)return view;
     box.innerHTML="";const holder=document.createElement("div");box.appendChild(holder);
@@ -136,9 +136,10 @@ async function showSheet(box,xml,score,{names=false}={}){
 function sizeSheet(view,size){
   if(!view||!view.osmd)return;const o=view.osmd,box=view.box;
   const draw=z=>{o.zoom=z;o.render()};
-  if(size!=="fit"){draw(+size||1);return}
+  if(size!=="fit"){draw(+size||1);redrawGhosts(view);return}
   let z=1.2;draw(z);
   for(let i=0;i<5&&box.clientHeight&&view.holder.offsetHeight>box.clientHeight&&z>.55;i++){z=Math.max(.55,z*Math.max(.75,Math.sqrt(box.clientHeight/view.holder.offsetHeight)*.97));draw(z)}
+  redrawGhosts(view);
 }
 /* position of a written measure inside the rendered sheet, in pixels */
 function measureBox(view,i){
@@ -176,6 +177,48 @@ function colorNote(view,note,color){
     const s=g.sourceNote;if(s.halfTone+12!==note.midi||Math.abs(se.relInMeasureTimestamp.RealValue*4-note.rel)>.01)continue;
     const el=g.getSVGGElement();if(el)el.querySelectorAll("path").forEach(p=>{p.style.fill=color||"";p.style.stroke=color||""})}}catch(e){}
 }
+
+/* ---- the note you actually played, drawn in red on the staff ---- */
+function spell(midi,fifths){
+  const flat=fifths<0,sharps="FCGDAEB".slice(0,Math.max(0,fifths)),flats="BEADGCF".slice(0,Math.max(0,-fifths)),keyAlter=l=>sharps.includes(l)?1:flats.includes(l)?-1:0,base={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  const options=[];for(const l of "CDEFGAB")for(const a of[0,1,-1])if((base[l]+a-midi%12+24)%12===0)options.push({l,a});
+  const o=options.find(x=>x.a===keyAlter(x.l))||options.find(x=>x.a===0)||options.find(x=>x.a===(flat?-1:1))||options[0];
+  const octave=Math.round((midi-base[o.l]-o.a)/12)-1;
+  return{letter:o.l,alter:o.a,octave,d:octave*7+"CDEFGAB".indexOf(o.l),sign:o.a===keyAlter(o.l)?"":o.a===1?"♯":o.a===-1?"♭":"♮",name:o.l+(o.a===1?"♯":o.a===-1?"♭":"")+octave}
+}
+const topLine=([sign,line,shift])=>(sign==="F"?3*7+3+(5-line)*2:sign==="C"?4*7+(5-line)*2:4*7+4+(5-line)*2)+7*(shift||0);
+function drawGhost(view,g){
+  const m=view.score&&view.score.measures[g.m];if(!m)return;const s=spell(g.midi,m.fifths||0);
+  if(!view.osmd){const row=view.box.querySelector('.pm[data-m="'+g.m+'"]');if(row){const e=document.createElement("em");e.className="ghostName";e.textContent="✗ "+s.name;row.appendChild(e)}return}
+  try{
+    const staves=view.osmd.GraphicSheet.MeasureList[g.m],staff=staves[g.staff-1]?g.staff:1,gm=staves[staff-1],u=10*view.osmd.zoom,box=gm.PositionAndShape;
+    const pts=[];for(const x of staves.filter(Boolean))for(const e of x.staffEntries||[])if(e.relInMeasureTimestamp)pts.push([e.relInMeasureTimestamp.RealValue*4,e.PositionAndShape.AbsolutePosition.x]);
+    pts.sort((a,b)=>a[0]-b[0]);const end=[m.length,box.AbsolutePosition.x+box.Size.width];
+    let x;if(!pts.length)x=box.AbsolutePosition.x+box.Size.width*g.rel/m.length;
+    else{let lo=pts[0],hi=end;for(const p of pts){if(p[0]<=g.rel)lo=p;else{hi=p;break}}x=hi[0]>lo[0]?lo[1]+(hi[1]-lo[1])*Math.max(0,Math.min(1,(g.rel-lo[0])/(hi[0]-lo[0]))):lo[1]}
+    const clef=m.clefs.filter(c=>c.staff===staff&&c.at<=g.rel+.01).pop(),top=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
+    const y=d=>(box.AbsolutePosition.y+(top-d)*.5)*u,add=(cls,l,t,w,h,text)=>{const e=document.createElement("div");e.className="ghost "+cls;Object.assign(e.style,{left:l+"px",top:t+"px",width:w+"px",height:h+"px"});if(text){e.textContent=text;e.style.fontSize=2*u+"px";e.style.lineHeight=h+"px"}view.holder.appendChild(e)};
+    for(let d=top+2;d<=s.d;d+=2)add("ledger",x*u-.4*u,y(d),2*u,1.5);
+    for(let d=top-10;d>=s.d;d-=2)add("ledger",x*u-.4*u,y(d),2*u,1.5);
+    add("head",x*u,y(s.d)-.5*u,1.25*u,u);
+    if(s.sign)add("sign",x*u-1.3*u,y(s.d)-u,1.2*u,2*u,s.sign);
+  }catch(e){}
+}
+/* pick the staff: the practised hand, otherwise whichever hand's nearby notes are closest in pitch */
+function ghost(view,{m,midi,rel},hand="both"){
+  if(!view||!view.score||!view.score.measures[m])return;const bar=view.score.measures[m];
+  let staff=hand==="right"?1:hand==="left"?2:0;
+  if(!staff){let best=1e9;for(const n of bar.notes){const cost=Math.abs(n.midi-midi)+3*Math.abs(n.at-rel);if(cost<best){best=cost;staff=n.staff>1?2:1}}if(!staff)staff=midi>=60?1:2}
+  const g={m,midi,rel:Math.max(0,Math.min(bar.length-.05,rel)),staff};view.ghosts.push(g);drawGhost(view,g)
+}
+function wipeGhosts(view){if(view&&view.box)view.box.querySelectorAll(".ghost,.ghostName").forEach(e=>e.remove())}
+function clearGhosts(view){wipeGhosts(view);if(view&&view.ghosts)view.ghosts.length=0}
+function redrawGhosts(view){wipeGhosts(view);for(const g of view.ghosts||[])drawGhost(view,g)}
+
+/* full screen button shared by the practice screens */
+function toggleFull(){if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch(()=>{})}}
+function leaveFull(){if(document.fullscreenElement)document.exitFullscreen()}
+document.addEventListener("fullscreenchange",()=>document.querySelectorAll(".fsBtn").forEach(b=>b.textContent=document.fullscreenElement?"✕ Exit full screen":"⛶ Full screen"));
 
 const library=(()=>{
   let pieces=[],ready=null;

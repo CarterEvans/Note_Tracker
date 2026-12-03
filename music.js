@@ -15,18 +15,14 @@ const music=(()=>{
   }
   async function open(p){
     let score;try{score=parseScore(p.xml)}catch(e){$("libMsg").textContent=e.message;return}
-    current=p;$("libMsg").textContent="";$("lib").hidden=true;$("song").hidden=false;$("songTitle").textContent=p.name+(score.composer?" · "+score.composer:"");
-    for(const id of ["prSetup","prRun","prReview"])$(id).innerHTML="";
-    const view=showSheet($("sheetBox"),p.xml,score);
-    window.practice&&practice.open(p,score,view);center();
+    current=p;$("libMsg").textContent="";$("lib").hidden=true;$("song").hidden=false;document.querySelectorAll(".songName").forEach(e=>e.textContent=p.name+(score.composer?" · "+score.composer:""));
+    practice.open(p,score,()=>showSheet($("sheetBox"),p.xml,score));
   }
   $("toLib").onclick=showList;
-  $("toHome").onclick=()=>document.querySelector("#music > .back").click();
-  $("sideBtn").onclick=()=>{$("song").classList.toggle("noside");setTimeout(()=>practice.refit(),50)};
-  $("fsBtn").onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else{$("song").classList.add("noside");const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch(()=>{});setTimeout(()=>practice.refit(),300)}};
-  document.addEventListener("fullscreenchange",()=>{const on=!!document.fullscreenElement;$("fsBtn").textContent=on?"✕ Exit full screen":"⛶ Full screen";if(!on)$("song").classList.remove("noside")});
+  $("prFs").onclick=toggleFull;
   let resizeTimer;
-  addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(mode==="music"&&current&&!practice.running())practice.refit()},400)});
+  const refit=()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(mode==="music"&&current&&!practice.running())practice.refit()},300)};
+  addEventListener("resize",refit);document.addEventListener("fullscreenchange",refit);
   $("libFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("libMsg").textContent="Reading…";
     try{const p=await library.add(f);$("libMsg").textContent="Added "+p.name}catch(x){$("libMsg").textContent=x.message}e.target.value="";showList()};
   return{enter,showList,leave(){window.practice&&practice.stop()}};

@@ -41,33 +41,42 @@ const stats=(()=>{
     const prior=data.songs.filter(x=>same(x,a)&&full(x)).slice(-6);
     return{praise,html:(saveFailed?"<p>Couldn't save: browser storage is full or blocked.</p>":"")+(prior.length>1?"<p>Recent accuracy for this section: "+prior.map(x=>x.accuracy+"% @"+x.speed+"%").join(" → ")+"</p>":"")};
   }
-  function addSight(level,r){
+  function addSight(s,r){
     if(!r.correct&&!r.extra&&!r.wrong)return{html:"<p>Nothing was played, so this try wasn't saved.</p>"};
-    const prior=data.sight.filter(x=>x.level===level&&!x.partial),a={date:Date.now(),level,...r};data.sight.push(a);if(data.sight.length>1000)data.sight.shift();save();
-    let praise=null;if(!r.partial&&prior.length){if(r.accuracy>Math.max(...prior.map(x=>x.accuracy)))praise="Your best level "+level+" sight read yet: "+r.accuracy+"%.";
-      else if(r.accuracy>=90&&prior.slice(-2).length===2&&prior.slice(-2).every(x=>x.accuracy>=90)&&!(prior.length>2&&prior[prior.length-3].accuracy>=90))praise="Three strong reads in a row at level "+level+"."}
-    const recent=data.sight.filter(x=>x.level===level&&!x.partial).slice(-3);
-    return{praise,html:level<3&&recent.length===3&&recent.every(x=>x.accuracy>=90)?"<p>You're ready to try level "+(level+1)+".</p>":""};
+    const prior=data.sight.filter(x=>x.label===s.label&&x.cat===s.cat&&!x.partial),a={date:Date.now(),...s,...r};data.sight.push(a);if(data.sight.length>1500)data.sight.shift();save();
+    let praise=null;if(!r.partial&&prior.length){if(r.accuracy>Math.max(...prior.map(x=>x.accuracy)))praise="Your best sight read yet with these settings: "+r.accuracy+"%.";
+      else if(r.accuracy>=90&&prior.length>=2&&prior.slice(-2).every(x=>x.accuracy>=90)&&!(prior.length>2&&prior[prior.length-3].accuracy>=90))praise="Three strong reads in a row with these settings."}
+    return{praise,html:""};
   }
   const trend=(vals,n,lowerIsBetter,margin)=>{if(vals.length<2*n)return"not enough data";const now=avg(vals.slice(-n)),then=avg(vals.slice(-2*n,-n)),d=(now-then)*(lowerIsBetter?-1:1);return d>margin?"▲ improving":d<-margin?"▼ slipping":"─ steady"};
   const table=(head,rows)=>rows.length?"<div class='tw'><table><tr>"+head.map(h=>"<th>"+h+"</th>").join("")+"</tr>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("")+"</table></div>":"<p>Nothing yet.</p>";
 
-  function songsHTML(){
-    const ids=[...new Set(data.songs.map(a=>a.piece))];
-    return ids.map(id=>{const all=data.songs.filter(a=>a.piece===id),last=all[all.length-1],done=all.filter(full),bad={};
-      for(const a of all.slice(-10))for(const[m,c]of Object.entries(a.bad))bad[m]=(bad[m]||0)+c;
-      const top=Object.entries(bad).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([m])=>+m+1).join(", ");
-      const clean=done.filter(a=>a.accuracy>=95).map(a=>a.speed);
-      const comparable=done.filter(a=>same(a,last)&&a.speed===last.speed);
-      return`<div class="card"><b>${esc(last.name)}</b> · ${status(id)}<br>${all.length} tries · ${Math.round(all.reduce((s,a)=>s+a.seconds,0)/60)} min · ${new Set(all.map(a=>day(a.date))).size} day(s)<br>Best full try: ${done.length?Math.max(...done.map(a=>a.accuracy))+"%":"–"} · Latest: ${last.accuracy}% notes, ${last.onTime}% on time<br>Top clean speed: ${clean.length?Math.max(...clean)+"%":"–"} · Trend (same settings): ${trend(comparable.map(a=>a.accuracy),5,false,2)}<br>Trouble measures (last 10 tries): ${top||"none"}
-      ${table(["Date","Measures","Hands","Speed","Notes","On time"],all.slice(-6).reverse().map(a=>[day(a.date),a.from+"–"+a.to+(a.partial?" (stopped)":""),a.hand,a.speed+"%",a.accuracy+"%",a.onTime+"%"]))}</div>`}).join("")||"<p>No song attempts yet.</p>";
+  const group=(list,key)=>{const g=new Map();for(const x of list){const k=key(x);if(!g.has(k))g.set(k,[]);g.get(k).push(x)}return[...g]};
+  /* name a strength and a weakness only once there are enough tries to mean something */
+  function standouts(rows,min){const r=rows.filter(x=>x.n>=min).sort((a,b)=>b.score-a.score);if(r.length<2||r[0].score===r[r.length-1].score)return"<p><small>Strongest and weakest appear once at least two of these have "+min+" or more tries.</small></p>";
+    return"<p>💪 <b>Strongest:</b> "+r[0].name+" ("+pct(r[0].score)+")<br>🎯 <b>Needs work:</b> "+r[r.length-1].name+" ("+pct(r[r.length-1].score)+")</p>"}
+  function songHTML(id){
+    const all=data.songs.filter(a=>a.piece===id),last=all[all.length-1],done=all.filter(full),bad={};
+    for(const a of all.slice(-10))for(const[m,c]of Object.entries(a.bad))bad[m]=(bad[m]||0)+c;
+    const top=Object.entries(bad).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([m])=>+m+1).join(", ");
+    const clean=done.filter(a=>a.accuracy>=95).map(a=>a.speed),comparable=done.filter(a=>same(a,last)&&a.speed===last.speed);
+    const parts=group(all,a=>a.hand+"|"+a.from+"–"+a.to).map(([k,a])=>{const[hand,m]=k.split("|"),r=a.slice(-5);return{n:a.length,name:hand+" hand"+(hand==="both"?"s":"")+", measures "+m,score:avg(r.map(x=>x.accuracy)),row:[m,hand,a.length,Math.max(...a.map(x=>x.accuracy))+"%",pct(avg(r.map(x=>x.accuracy))),pct(avg(r.map(x=>x.onTime))),trend(a.filter(full).map(x=>x.accuracy),5,false,2)]}});
+    return`<div class="card"><b>${esc(last.name)}</b> · ${status(id)}<br>${all.length} tries · ${Math.round(all.reduce((s,a)=>s+a.seconds,0)/60)} min · ${new Set(all.map(a=>day(a.date))).size} day(s)<br>Best full try: ${done.length?Math.max(...done.map(a=>a.accuracy))+"%":"–"} · Latest: ${last.accuracy}% notes, ${last.onTime}% on time<br>Top clean speed: ${clean.length?Math.max(...clean)+"%":"–"} · Trend (same settings): ${trend(comparable.map(a=>a.accuracy),5,false,2)}<br>Trouble measures (last 10 tries): ${top||"none"}</div>
+    <h4>By hand and measures</h4>${standouts(parts,3)}${table(["Measures","Hand","Tries","Best","Last 5 notes","Last 5 on time","Trend"],parts.map(p=>p.row))}
+    <h4>Recent tries</h4>${table(["Date","Measures","Hands","Speed","Notes","On time"],all.slice(-10).reverse().map(a=>[day(a.date),a.from+"–"+a.to+(a.partial?" (stopped)":""),a.hand,a.speed+"%",a.accuracy+"%",a.onTime+"%"]))}`;
   }
-  function sightHTML(){
-    return table(["Level","Tries","Best","Last 5 notes","Last 5 on time","Trend"],[1,2,3].map(l=>[l,data.sight.filter(a=>a.level===l&&!a.partial)]).filter(x=>x[1].length).map(([l,a])=>[l,a.length,Math.max(...a.map(x=>x.accuracy))+"%",pct(avg(a.slice(-5).map(x=>x.accuracy))),pct(avg(a.slice(-5).map(x=>x.onTime))),trend(a.map(x=>x.accuracy),5,false,2)]));
+  function sightHTML(cat){
+    const list=data.sight.filter(a=>(a.cat||"old")===cat);if(!list.length)return"<p>Nothing yet.</p>";
+    const rows=group(list,a=>a.label||"Level "+a.level).map(([label,a])=>{const f=a.filter(full),r=a.slice(-5);return{n:a.length,name:esc(label),score:avg(r.map(x=>x.accuracy)),row:[esc(label),a.length,Math.max(...a.map(x=>x.accuracy))+"%",pct(avg(r.map(x=>x.accuracy))),pct(avg(r.map(x=>x.onTime))),trend(f.map(x=>x.accuracy),5,false,2)]}});
+    const by=(title,key)=>{const g=group(list.filter(key),key);return g.length?"<h4>By "+title+"</h4>"+table([title,"Tries","Notes","On time"],g.map(([k,a])=>[k,a.length,pct(avg(a.slice(-20).map(x=>x.accuracy))),pct(avg(a.slice(-20).map(x=>x.onTime)))])):""};
+    return standouts(rows,3)+"<h4>By exact settings</h4>"+table(["Settings","Tries","Best","Last 5 notes","Last 5 on time","Trend"],rows.map(r=>r.row))+by("hand",a=>a.hand)+by("key",a=>a.key);
   }
   function intervalsHTML(){
-    const groups={};for(const x of data.intervals){const k=x.label+"|"+(x.split?"one at a time":"both")+"|"+(x.mic?"voice":"no mic");(groups[k]=groups[k]||[]).push(x)}
-    return table(["Set","Style","Answered","First try (last 20)","Avg time (last 20)","Speed trend"],Object.entries(groups).sort().map(([k,a])=>{const[label,style,m]=k.split("|"),r=a.slice(-20);return[label,style+", "+m,a.length,pct(100*avg(r.map(x=>x.clean?1:0))),(avg(r.map(x=>x.ms))/1000).toFixed(1)+"s",trend(a.map(x=>x.ms),20,true,200)]}));
+    if(!data.intervals.length)return"<p>Nothing yet.</p>";
+    const share=a=>100*avg(a.map(x=>x.clean?1:0));
+    const sets=group(data.intervals,x=>x.label),each=group(data.intervals.flatMap(x=>x.ivs||[]),v=>v[0]).map(([n,a])=>({n:a.length,name:n,score:100*avg(a.map(v=>v[1]?1:0))}));
+    return"<h4>Each interval</h4>"+(each.length?standouts(each,5)+table(["Interval","Asked","First try (last 20)"],each.sort((a,b)=>a.score-b.score).map(e=>{const a=data.intervals.flatMap(x=>x.ivs||[]).filter(v=>v[0]===e.name).slice(-20);return[e.name,e.n,pct(100*avg(a.map(v=>v[1]?1:0)))]})):"<p>This fills in from your next interval session.</p>")+
+    "<h4>By set and settings</h4>"+sets.map(([label,list])=>"<div class='card'><b>"+label+"</b>"+table(["Style","Answers","Starting notes","Answered","First try (last 20)","Avg time (last 20)","Speed trend"],group(list,x=>(x.split?"one at a time":"both")+"|"+(x.mic?"voice":"no mic")+"|"+(x.roots||"–")).map(([k,a])=>{const[st,m,roots]=k.split("|"),r=a.slice(-20);return[st,m,roots,a.length,pct(share(r)),(avg(r.map(x=>x.ms))/1000).toFixed(1)+"s",trend(a.map(x=>x.ms),20,true,200)]}))+"</div>").join("");
   }
   function addImprov(x){
     const prior=data.improv.filter(a=>a.prog===x.prog&&!a.partial),a={date:Date.now(),...x};data.improv.push(a);if(data.improv.length>500)data.improv.shift();save();
@@ -78,10 +87,22 @@ const stats=(()=>{
   }
   function improvHTML(){const g={};for(const a of data.improv)(g[a.name]=g[a.name]||[]).push(a);
     return table(["Progression","Takes","Best","Timing","Harmony","Phrasing","Variety","Trend"],Object.entries(g).map(([n,a])=>{const r=a.slice(-5),m=k=>Math.round(avg(r.map(x=>x[k]))),f=a.filter(full);return[n,a.length,f.length?Math.max(...f.map(x=>x.overall)):"–",m("timing"),m("harmony"),m("phrasing"),m("variety"),trend(f.map(x=>x.overall),5,false,3)]}))+(data.improv.length?"<p><small>Timing, harmony, phrasing and variety average your last 5 takes.</small></p>":"")}
-  function show(){$("statsBody").innerHTML="<h3>Songs</h3>"+songsHTML()+"<h3>Sight reading</h3>"+sightHTML()+"<h3>Intervals</h3>"+intervalsHTML()+"<h3>Jazz improv</h3>"+improvHTML()}
+  const view={tab:"songs",song:null,cat:null};
+  function show(){
+    const body=$("statsBody"),tabs=(list,on,kind)=>"<div class='tabs'>"+list.map(([k,t])=>`<button data-${kind}="${k}"${k===on?" class='sel'":""}>${t}</button>`).join("")+"</div>";
+    let html=tabs([["songs","Songs"],["sight","Sight reading"],["intervals","Intervals"],["improv","Jazz improv"]],view.tab,"tab");
+    if(view.tab==="songs"){const ids=[...new Set(data.songs.map(a=>a.piece))];
+      if(view.song&&ids.includes(view.song))html+="<button data-all='1'>‹ All songs</button>"+songHTML(view.song);
+      else html+=ids.map(id=>{const a=data.songs.filter(x=>x.piece===id);return`<button class="pick" data-song="${esc(id)}"><b>${esc(a[a.length-1].name)}</b><small>${status(id)} · ${a.length} tries</small></button>`}).join("")||"<p>No song attempts yet.</p>"}
+    else if(view.tab==="sight"){const names={...(window.sightGen?sightGen.CATS:{}),old:"Earlier levels"},have=[...new Set(data.sight.map(a=>a.cat||"old"))],cats=Object.keys(names).filter(c=>c!=="old"||have.includes("old"));
+      if(!cats.includes(view.cat))view.cat=have[have.length-1]||cats[0];html+=tabs(cats.map(c=>[c,names[c]]),view.cat,"cat")+sightHTML(view.cat)}
+    else if(view.tab==="intervals")html+=intervalsHTML();else html+=improvHTML();
+    body.innerHTML=html;
+    body.querySelectorAll("button").forEach(b=>b.onclick=()=>{const d=b.dataset;if(d.tab){view.tab=d.tab;view.song=null}else if(d.cat)view.cat=d.cat;else if(d.song)view.song=d.song;else if(d.all)view.song=null;show()});
+  }
 
   /* backup: statistics, library, saved recordings and preferences */
-  const EXTRA=["pianoTakes","ivPrefs","prPrefs"];
+  const EXTRA=["pianoTakes","ivPrefs","prPrefs","srPrefs"];
   async function backup(){
     await library.ready();const local={};for(const k of EXTRA){try{local[k]=localStorage.getItem(k)}catch(e){}}
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"piano-practice",version:1,stats:data,pieces:library.list(),local})],{type:"application/json"}));
