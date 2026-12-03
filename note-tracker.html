@@ -107,7 +107,8 @@ function start(){if(pendingTake)return;pause();const bpm=Math.min(200,Math.max(4
 function close(x,t){x.end=Math.max(x.s+1,Math.round(t/e8));rc.ev.push([t,0,x.n]);}
 function stop(){if(!on_)return;const t=Math.max(0,rel());for(const x of rc.notes)if(x.end==null)close(x,t);on_=false;clearInterval(loop);audio.close();$("rec").textContent="● Record";$("bpm").disabled=$("sig").disabled=false;
   if(!rc.notes.length){$("beat").textContent="No notes recorded.";return}
-  $("beat").textContent="";rc.len=Math.round(Math.max(t,...rc.ev.map(e=>e[0])));pendingTake=rc;
+  const quiet=Math.max(...rc.notes.map(x=>x.end*e8)),cut=t-quiet>30000;if(cut)rc.ev=rc.ev.filter(e=>e[0]<=quiet+2000);
+  $("beat").textContent="";rc.len=Math.round(Math.max(cut?quiet+2000:t,...rc.ev.map(e=>e[0])));pendingTake=rc;
   $("saveName").value="Recording "+(count+1);$("saveInfo").textContent=fmt(rc.len)+" · "+rc.bpm+" BPM · "+rc.beats+"/4";$("saveBox").hidden=false}
 function noteOn(n,v){if(!on_)return;off(n);let t=rel();if(t<-e8/2)return;t=Math.max(0,t);const x={n,v,s:Math.round(t/e8),end:null};rc.notes.push(x);rc.ev.push([t,1,n,v])}
 function off(n){if(!on_)return;const t=Math.max(0,rel());for(const x of rc.notes)if(x.n===n&&x.end==null)close(x,t)}
@@ -268,7 +269,7 @@ const pc=s=>(LP[L.indexOf(s[0])]+(s[1]==="♯"?1:s[1]==="♭"?-1:0)+12)%12;
 function above(root,steps,semi){const i=(L.indexOf(root[0])+steps)%7,d=(pc(root)+semi-LP[i]+18)%12-6;return Math.abs(d)>1?null:L[i]+(d===1?"♯":d===-1?"♭":"")}
 const WHITE=[["C"],["D"],["E"],["F"],["G"],["A"],["B"]],ALL=[["C"],["D♭","C♯"],["D"],["E♭","D♯"],["E"],["F"],["F♯","G♭"],["G"],["A♭","G♯"],["A"],["B♭","A♯"],["B"]];
 function build(set,roots){const out=[];for(const names of roots){let found=null;for(const r of names){for(const s of set.steps){const y=above(r,s,set.semi);if(y){found={set,x:r,y};break}}if(found)break}if(found)out.push(found)}return out}
-let missedAt=new Set(),asked=[],held_=[],cheered=new Set(),lastRec=null,pool=[],item,pair,pos,phase,first,missed,t0,elapsed,running=false,paused=false,waiting=false,replay=false,split=false,which=0,timer,queue=[],last="",total=0,clean=0,streak=0,before,stat={};
+let seen=0,away=false,missedAt=new Set(),asked=[],held_=[],cheered=new Set(),lastRec=null,pool=[],item,pair,pos,phase,first,missed,t0,elapsed,running=false,paused=false,waiting=false,replay=false,split=false,which=0,timer,queue=[],last="",total=0,clean=0,streak=0,before,stat={};
 const mic=()=>q("mic").checked;
 const gap=()=>{const[x,y]=cur();return(pc(y)-pc(x)+12)%12},cur=()=>pos?[pair[1],pair[0]]:pair,label=g=>item.set[g===item.set.semi?"a":"b"];
 function pick(){const i=queue.findIndex(e=>e.due<=1&&e.key!==last);let it;which=Math.random()<.5?0:1;
@@ -283,25 +284,26 @@ function steps(){q("s1").hidden=split;if(split){q("t0").textContent=(which?"Larg
 const grace=()=>Math.min(10,Math.max(1,+q("grace").value||3))*1000;
 function release(){const from=performance.now()-grace();held_=held_.filter(h=>h.at>=from);while(held_.length&&running&&!paused&&!waiting&&phase==="play"){const h=held_.shift();play(h.n,h.at)}}
 function setup(){held_=[];pos=0;first=null;phase=mic()?"say":"play";steps();prompt_()}
-function next(){clearTimeout(timer);item=pick();last=key(item);const flip=q("reverse").checked&&Math.random()<.5;pair=(split?which:flip)?[item.y,item.x]:[item.x,item.y];missed=waiting=replay=false;missedAt=new Set();asked=[];elapsed=0;t0=performance.now();q("prompt").textContent=(split?(flip?[item.y,item.x]:[item.x,item.y]):pair).join(" + ");setup()}
+function next(){clearTimeout(timer);away=false;seen=0;item=pick();last=key(item);const flip=q("reverse").checked&&Math.random()<.5;pair=(split?which:flip)?[item.y,item.x]:[item.x,item.y];missed=waiting=replay=false;missedAt=new Set();asked=[];elapsed=0;t0=performance.now();q("prompt").textContent=(split?(flip?[item.y,item.x]:[item.x,item.y]):pair).join(" + ");setup()}
 function stats(){q("streak").textContent=streak;q("score").textContent=clean+"/"+total;
-  const rows=Object.entries(stat).map(([id,s])=>({s:SETS.find(x=>x.id===id),n:s.n,c:s.c,avg:s.t/s.n/1000})).sort((a,b)=>b.avg-a.avg);
+  const rows=Object.entries(stat).map(([id,s])=>({s:SETS.find(x=>x.id===id),n:s.n,c:s.c,avg:s.t/Math.max(1,s.n-(s.away||0))/1000})).sort((a,b)=>b.avg-a.avg);
   q("table").innerHTML=rows.length?"<table><tr><th>Set (slowest first)</th><th>Questions</th><th>First try</th><th>Avg</th></tr>"+rows.map(r=>`<tr><td>${r.s.a} / ${r.s.b}</td><td>${r.n}</td><td>${Math.round(100*r.c/r.n)}%</td><td>${r.avg.toFixed(1)}s</td></tr>`).join("")+"</table>":""}
 function miss(m){missed=true;missedAt.add(pos);q("msg").textContent=m}
-function play(n,at=performance.now()){if(!running||paused||waiting)return;if(phase==="say"){held_.push({n,at});if(held_.length>8)held_.shift();q("msg").textContent="Got your notes. Waiting to hear the interval…";return}let[x,y]=cur();
+function heard(at){if(at-Math.max(seen,t0)>30000)away=true;seen=at}
+function play(n,at=performance.now()){if(!running||paused||waiting)return;heard(at);if(phase==="say"){held_.push({n,at});if(held_.length>8)held_.shift();q("msg").textContent="Got your notes. Waiting to hear the interval…";return}let[x,y]=cur();
   if(first===null){if(split&&item.set.id==="TT"&&n%12===pc(y)){pair=[y,x];[x,y]=pair}if(n%12===pc(x)){first=n;q("msg").textContent=""}else miss(split?"Wrong starting note for the "+size()+" interval.":"Start on "+x+".")}
   else if(n===first+gap()){asked[pos]=label(gap());q("n"+pos).textContent=label(gap())+" ✓"+(split?": "+x+" → "+y:"");q("s"+pos).className="st done";first=null;if(!pos&&!split){pos=1;phase=mic()?"say":"play";q("s1").className="st active";prompt_()}else finish(at)}
   else{first=null;miss(split?"Not quite. Play the "+size()+" interval, low note first.":"Not quite. Play "+x+", then the nearest "+y+" above it.")}}
-function finish(at){waiting=true;held_=[];elapsed+=Math.max(0,at-t0);q("time").textContent=(elapsed/1000).toFixed(1);q("msg").textContent="Done.";
-  if(!replay){before={streak,clean,missed};total++;const s=stat[item.set.id]||(stat[item.set.id]={n:0,c:0,t:0});s.n++;s.t+=elapsed;
+function finish(at){heard(at);waiting=true;held_=[];if(away)elapsed=0;else elapsed+=Math.max(0,at-t0);q("time").textContent=(elapsed/1000).toFixed(1);q("msg").textContent="Done.";
+  if(!replay){before={streak,clean,missed};total++;const s=stat[item.set.id]||(stat[item.set.id]={n:0,c:0,t:0});s.n++;if(!away)s.t+=elapsed;else s.away=(s.away||0)+1;
     if(missed){streak=0;later(3)}else{clean++;streak++;s.c++;if(elapsed>(mic()?10000:6000)/(split?1.7:1))later(6)}stats();record()}else lastRec=null;
   timer=setTimeout(next,2000)}
 function record(){if(!window.stats)return;const id=item.set.id,label=item.set.a+" / "+item.set.b,m=mic();
-  lastRec=window.stats.addInterval({set:id,label,clean:!missed,ms:Math.round(elapsed),mic:m,split,roots:q("all12").checked?"all 12":"white keys",ivs:asked.map((n,i)=>[n,!missedAt.has(i)])});
+  lastRec=window.stats.addInterval({set:id,label,clean:!missed,ms:away?null:Math.round(elapsed),mic:m,split,roots:q("all12").checked?"all 12":"white keys",ivs:asked.map((n,i)=>[n,!missedAt.has(i)])});
   const h=window.stats.intervals().filter(x=>x.set===id&&x.split===split&&x.mic===m),avg=(a,f)=>a.reduce((t,x)=>t+f(x),0)/a.length;let why=null;
   if(h.length>=40&&!cheered.has(id)){const now=h.slice(-20),then=h.slice(-40,-20),an=avg(now,x=>x.clean?1:0),at=avg(then,x=>x.clean?1:0);
     if(an>=.9&&at<.75)why="You've cleared "+label+": "+Math.round(100*an)+"% first try, up from "+Math.round(100*at)+"%.";
-    else if(avg(now,x=>x.ms)<avg(then,x=>x.ms)*.9&&an>=at)why="You're getting faster at "+label+"."}
+    else if(avg(now.filter(x=>x.ms!=null),x=>x.ms)<avg(then.filter(x=>x.ms!=null),x=>x.ms)*.9&&an>=at)why="You're getting faster at "+label+"."}
   if(why){cheered.add(id);window.stats.cheer(why)}else if(streak&&streak%10===0)window.stats.cheer(streak+" in a row on the first try.")}
 function parse(text){const t=" "+text.toLowerCase().replace(/[-.,]/g," ").replace(/\b2nd\b/g,"second").replace(/\b3rd\b/g,"third").replace(/\b4th\b/g,"fourth").replace(/\b5th\b/g,"fifth").replace(/\b6th\b/g,"sixth").replace(/\b7th\b/g,"seventh")
     .replace(/\bforth\b|\bfour\b|\b4\b/g,"fourth").replace(/\bthree\b|\b3\b/g,"third").replace(/\bfive\b|\b5\b/g,"fifth").replace(/\bsix\b|\b6\b/g,"sixth").replace(/\bseven\b|\b7\b/g,"seventh").replace(/\btwo\b|\b2\b/g,"second")
@@ -359,6 +361,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.query
 render();drawScore();$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
 </script>
 <script src="filter.js"></script><script src="patterns.js"></script><script src="weak.js"></script><script src="graphs.js"></script><script src="stats.js"></script>
+<script src="metrics.js"></script>
 <script src="practice.js"></script>
 <script src="music.js"></script>
 <script src="sight.js"></script>

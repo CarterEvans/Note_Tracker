@@ -49,7 +49,7 @@ const graphs=(()=>{
       for(const[voice,l]of group(list,x=>x.mic?"voice":"no mic")){
         /* blocks of five answers keep single misses from swinging the line */
         const blocks=[];for(let i=0;i<l.length;i+=5)blocks.push(l.slice(i,i+5));
-        h+=overTries(voice+": first-try % (per 5 answers)",blocks.map(b=>100*avg(b.map(x=>x.clean?1:0))),"first try",{xName:"group of 5"})+overTries(voice+": answer time (per 5 answers)",blocks.map(b=>avg(b.map(x=>x.ms/1000))),"seconds",{xName:"group of 5",max:0,unit:"s"});
+        h+=overTries(voice+": first-try % (per 5 answers)",blocks.map(b=>100*avg(b.map(x=>x.clean?1:0))),"first try",{xName:"group of 5"})+overTries(voice+": answer time (per 5 answers)",blocks.map(b=>avg(b.filter(x=>x.ms!=null).map(x=>x.ms/1000))||0),"seconds",{xName:"group of 5",max:0,unit:"s"});
         const each=group(l.flatMap(x=>x.ivs||[]),v=>v[0]);h+=chart(voice+": first-try % for each interval",[{name:voice,points:each.map(([n,a],i)=>[i,100*avg(a.map(v=>v[1]?1:0))])}],{labels:i=>each[i][0],bars:true,xName:"interval"})}
       return"<h4>"+esc(label)+"</h4><div class='gwrap'>"+h+"</div>"}).join("");
   }

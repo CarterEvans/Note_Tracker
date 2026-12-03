@@ -65,6 +65,7 @@ const stats=(()=>{
     const parts=group(all,a=>a.hand+"|"+a.from+"–"+a.to).map(([k,a])=>{const[hand,m]=k.split("|"),r=a.slice(-5);return{n:a.length,name:hand+" hand"+(hand==="both"?"s":"")+", measures "+m,score:avg(r.map(x=>x.accuracy)),row:[m,hand,a.length,Math.max(...a.map(x=>x.accuracy))+"%",pct(avg(r.map(x=>x.accuracy))),pct(avg(r.map(x=>x.onTime))),trend(a.filter(full).map(x=>x.accuracy),5,false,2)]}});
     return`<div class="card"><b>${esc(last.name)}</b> · ${status(id)}<br>${all.length} tries · ${Math.round(all.reduce((s,a)=>s+a.seconds,0)/60)} min · ${new Set(all.map(a=>day(a.date))).size} day(s)<br>Best full try: ${done.length?Math.max(...done.map(a=>a.accuracy))+"%":"–"} · Latest: ${last.accuracy}% notes, ${last.onTime}% on time<br>Top clean speed: ${clean.length?Math.max(...clean)+"%":"–"} · Trend (same settings): ${trend(comparable.map(a=>a.accuracy),5,false,2)}<br>Trouble measures (last 10 tries): ${top||"none"}</div>
     <h4>Graphs</h4><div class="gwrap">${graphs.song(all)}</div><h4>By hand and measures</h4>${standouts(parts,3)}${table(["Measures","Hand","Tries","Best","Last 5 notes","Last 5 on time","Trend"],parts.map(p=>p.row))}
+    <h4>Timing and hands, latest try</h4>${metrics.html(last.hands||(last.notes&&metrics.of(last.notes)))||'<p>Nothing yet.</p>'}
     <h4>Recent tries</h4>${table(["Date","Measures","Hands","Speed","Notes","On time"],all.slice(-10).reverse().map(a=>[day(a.date),a.from+"–"+a.to+(a.partial?" (stopped)":""),a.hand,a.speed+"%",a.accuracy+"%",a.onTime+"%"]))}`;
   }
   function sightHTML(cat){
@@ -79,7 +80,7 @@ const stats=(()=>{
     const share=a=>100*avg(a.map(x=>x.clean?1:0));
     const sets=group(data.intervals,x=>x.label),each=group(data.intervals.flatMap(x=>x.ivs||[]),v=>v[0]).map(([n,a])=>({n:a.length,name:n,score:100*avg(a.map(v=>v[1]?1:0))}));
     return graphs.intervals(data.intervals)+"<h4>Each interval</h4>"+(each.length?standouts(each,5)+table(["Interval","Asked","First try (last 20)"],each.sort((a,b)=>a.score-b.score).map(e=>{const a=data.intervals.flatMap(x=>x.ivs||[]).filter(v=>v[0]===e.name).slice(-20);return[e.name,e.n,pct(100*avg(a.map(v=>v[1]?1:0)))]})):"<p>This fills in from your next interval session.</p>")+
-    "<h4>By set and settings</h4>"+sets.map(([label,list])=>"<div class='card'><b>"+label+"</b>"+table(["Style","Answers","Starting notes","Answered","First try (last 20)","Avg time (last 20)","Speed trend"],group(list,x=>(x.split?"one at a time":"both")+"|"+(x.mic?"voice":"no mic")+"|"+(x.roots||"–")).map(([k,a])=>{const[st,m,roots]=k.split("|"),r=a.slice(-20);return[st,m,roots,a.length,pct(share(r)),(avg(r.map(x=>x.ms))/1000).toFixed(1)+"s",trend(a.map(x=>x.ms),20,true,200)]}))+"</div>").join("");
+    "<h4>By set and settings</h4>"+sets.map(([label,list])=>"<div class='card'><b>"+label+"</b>"+table(["Style","Answers","Starting notes","Answered","First try (last 20)","Avg time (last 20)","Speed trend"],group(list,x=>(x.split?"one at a time":"both")+"|"+(x.mic?"voice":"no mic")+"|"+(x.roots||"–")).map(([k,a])=>{const[st,m,roots]=k.split("|"),r=a.slice(-20);return[st,m,roots,a.length,pct(share(r)),(avg(r.filter(x=>x.ms!=null).map(x=>x.ms))/1000).toFixed(1)+"s",trend(a.filter(x=>x.ms!=null).map(x=>x.ms),20,true,200)]}))+"</div>").join("");
   }
   function addImprov(x){
     const prior=data.improv.filter(a=>a.prog===x.prog&&!a.partial),a={date:Date.now(),...x};data.improv.push(a);if(data.improv.length>500)data.improv.shift();save();
@@ -105,6 +106,29 @@ const stats=(()=>{
     body.querySelectorAll("button").forEach(b=>b.onclick=()=>{const d=b.dataset;if(d.tab){view.tab=d.tab;view.song=null}else if(d.cat)view.cat=d.cat;else if(d.song)view.song=d.song;else if(d.all)view.song=null;show()});
     if(view.tab==="weak")weak.mount($("weakBox"),data);
     if(view.tab==="filter")statFilter.mount($("filterBox"),data);
+    deleters(body);
+  }
+
+  /* deleting: always asks, and offers a backup first */
+  function remove(kind,items,what){
+    document.querySelectorAll(".ask").forEach(x=>x.remove());
+    const d=document.createElement("div");d.className="ask";d.setAttribute("role","dialog");
+    d.style.cssText="position:fixed;inset:0;z-index:50;background:#000b;display:flex;align-items:center;justify-content:center";
+    d.innerHTML=`<div class="card" style="background:#1c1c1f;color:#eee;max-width:360px;margin:16px"><h3>Delete ${esc(what)}?</h3><p>This can't be undone unless you have a backup.</p><button data-a="backup">Download backup, then delete</button><button data-a="yes">Delete without backup</button><button data-a="no">Cancel</button></div>`;
+    document.body.appendChild(d);
+    d.querySelectorAll("button").forEach(b=>b.onclick=async()=>{const a=b.dataset.a;if(a!=="no"){if(a==="backup")await backup();
+      const gone=new Set(items);for(const k of kind==="all"?Object.keys(data):[kind])data[k]=kind==="all"?[]:data[k].filter(x=>!gone.has(x));save();show()}d.remove()});
+  }
+  /* delete buttons under the statistics: the exercise on screen, or everything */
+  function deleters(body){
+    const add=(text,kind,items,what)=>{if(kind!=="all"&&!items.length)return;const b=document.createElement("button");b.textContent="🗑 "+text;b.dataset.rm=kind;b.onclick=()=>remove(kind,items(),what);body.appendChild(b)};
+    const each=(kind,key,noun)=>{const names=[...new Set(data[kind].map(key))];if(!names.length)return;const w=document.createElement("div");w.innerHTML=`<label>Delete one ${noun}: <select><option value="">choose…</option>${names.map((n,i)=>`<option value="${i}">${esc(String(n))}</option>`).join("")}</select></label>`;body.appendChild(w);
+      w.querySelector("select").onchange=e=>{if(e.target.value==="")return;const n=names[+e.target.value];e.target.value="";remove(kind,data[kind].filter(x=>key(x)===n),"all statistics for “"+n+"”")}};
+    if(view.tab==="songs"&&view.song){const l=data.songs.filter(a=>a.piece===view.song);if(l.length)add("Delete this piece's statistics","songs",()=>l,"all statistics for “"+l[0].name+"”")}
+    else if(view.tab==="sight")each("sight",a=>a.label||"Level "+a.level,"set of settings");
+    else if(view.tab==="intervals")each("intervals",a=>a.label,"interval set");
+    else if(view.tab==="improv")each("improv",a=>a.name,"progression");
+    if(Object.values(data).some(l=>l.length))add("Delete all statistics","all",()=>[],"ALL statistics");
   }
 
   /* backup: statistics, library, saved recordings and preferences */
@@ -123,7 +147,7 @@ const stats=(()=>{
     }catch(e){$("backupMsg").textContent="That file couldn't be restored."}
   }
   $("backup").onclick=backup;$("restore").onchange=e=>{if(e.target.files[0])restore(e.target.files[0]);e.target.value=""};
-  return{addSong,addSight,addImprov,status,cheer,show,judge,
+  return{addSong,addSight,addImprov,status,cheer,show,judge,remove,
     addInterval(x){data.intervals.push({date:Date.now(),...x});if(data.intervals.length>4000)data.intervals.shift();save();return data.intervals[data.intervals.length-1]},
     intervals:()=>data.intervals,save};
 })();
