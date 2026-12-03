@@ -1,0 +1,176 @@
+/* Music library: loading, MusicXML parsing, storage and sheet music display */
+const OSMD_URL="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const db={
+  open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open("pianoLibrary",1);r.onupgradeneeded=()=>r.result.createObjectStore("pieces",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  async run(mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction("pieces",mode),r=fn(t.objectStore("pieces"));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})},
+  all(){return this.run("readonly",s=>s.getAll())},put(p){return this.run("readwrite",s=>s.put(p))},del(id){return this.run("readwrite",s=>s.delete(id))}
+};
+
+/* .mxl files are zip archives holding a MusicXML file */
+async function unzipScore(buf){
+  const v=new DataView(buf),u=new Uint8Array(buf),dec=new TextDecoder();let e=u.length-22;
+  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw Error("Not a valid .mxl file");
+  const files={};let p=v.getUint32(e+16,true);
+  for(let i=0;i<v.getUint16(e+10,true);i++){
+    const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),n=v.getUint16(p+28,true),x=v.getUint16(p+30,true),c=v.getUint16(p+32,true),off=v.getUint32(p+42,true);
+    const name=dec.decode(u.subarray(p+46,p+46+n)),start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true);
+    files[name]={method,data:u.subarray(start,start+size)};p+=46+n+x+c;
+  }
+  const read=async f=>f.method===0?dec.decode(f.data):await new Response(new Blob([f.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  let main;
+  if(files["META-INF/container.xml"]){const m=(await read(files["META-INF/container.xml"])).match(/full-path="([^"]+)"/);if(m)main=m[1]}
+  if(!files[main])main=Object.keys(files).find(k=>!k.startsWith("META-INF")&&/\.(xml|musicxml)$/i.test(k));
+  if(!main)throw Error("No score found inside the .mxl file");
+  return read(files[main]);
+}
+
+/* Turns MusicXML into timed notes. Times are in quarter notes. */
+function parseScore(xml){
+  const doc=new DOMParser().parseFromString(xml.replace(/<!DOCTYPE[^>]*>/,""),"application/xml");
+  if(!doc.querySelector("score-partwise"))throw Error("This isn't a supported MusicXML score");
+  const parts=[...doc.querySelectorAll("score-partwise > part")];
+  /* piano music is normally one part with two staves, or two parts */
+  const part=parts[0],second=parts.length===2?parts[1]:null;
+  const num=(el,q)=>{const x=el.querySelector(q);return x?+x.textContent:0};
+  function readPart(pt,forcedStaff){
+    let div=1,beats=4,type=4,dyn="";
+    return [...pt.children].filter(m=>m.tagName==="measure").map(m=>{
+      let t=0,max=0,prev=0;const notes=[],info={number:m.getAttribute("number"),notes,forward:false,backward:false,ending:null,endingStop:false};
+      for(const el of m.children){
+        if(el.tagName==="attributes"){if(el.querySelector("divisions"))div=num(el,"divisions");if(el.querySelector("time beats")){beats=num(el,"time beats");type=num(el,"time beat-type")}}
+        else if(el.tagName==="direction"){const d=el.querySelector("dynamics");if(d&&d.firstElementChild)dyn=d.firstElementChild.tagName}
+        else if(el.tagName==="backup")t-=num(el,"duration")/div;
+        else if(el.tagName==="forward"){t+=num(el,"duration")/div;max=Math.max(max,t)}
+        else if(el.tagName==="barline"){const r=el.querySelector("repeat");if(r)info[r.getAttribute("direction")]=true;
+          const en=el.querySelector("ending");if(en){if(en.getAttribute("type")==="start")info.ending=en.getAttribute("number").split(/[ ,]+/).map(Number);else info.endingStop=true}}
+        else if(el.tagName==="note"){
+          if(el.querySelector("grace")||el.querySelector("cue"))continue;
+          const dur=num(el,"duration")/div,chord=!!el.querySelector("chord"),at=chord?prev:t;
+          if(!chord){prev=t;t+=dur;max=Math.max(max,t)}
+          const p=el.querySelector("pitch");if(!p)continue;
+          const midi=(num(p,"octave")+1)*12+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[p.querySelector("step").textContent]+num(p,"alter");
+          const ties=[...el.querySelectorAll(":scope > tie")].map(x=>x.getAttribute("type"));
+          notes.push({at,dur,midi,staff:forcedStaff||num(el,"staff")||1,tieStart:ties.includes("start"),tieStop:ties.includes("stop"),dyn});
+        }
+      }
+      info.length=max||beats*4/type;info.beats=beats;info.type=type;return info;
+    });
+  }
+  const measures=readPart(part,second?1:0);
+  if(second)readPart(second,2).forEach((m,i)=>{if(measures[i])measures[i].notes.push(...m.notes)});
+  const sound=doc.querySelector("sound[tempo]"),pm=doc.querySelector("per-minute");
+  const title=(doc.querySelector("work-title")||doc.querySelector("movement-title")||doc.querySelector("credit-words"));
+  const composer=doc.querySelector('creator[type="composer"]');
+  return{title:title?title.textContent.trim():"",composer:composer?composer.textContent.trim():"",tempo:Math.round(sound?+sound.getAttribute("tempo"):pm?+pm.textContent||80:80),measures};
+}
+
+/* Order measures are played in, following simple repeats and numbered endings */
+function playOrder(measures,repeats){
+  const order=[];let i=0,start=0,pass=1,guard=0,skipping=false;const done=new Set();
+  while(i<measures.length&&guard++<2000){
+    const m=measures[i];
+    if(m.forward&&start!==i){start=i;pass=1}
+    if(m.ending)skipping=repeats?!m.ending.includes(pass):!m.ending.includes(Math.max(...m.ending))||m.ending.includes(1)&&m.backward;
+    if(!skipping)order.push(i);
+    const wasSkipping=skipping;if(m.endingStop)skipping=false;
+    if(repeats&&m.backward&&!wasSkipping&&!done.has(i)){done.add(i);pass=2;i=start;continue}
+    if(m.backward&&!wasSkipping){pass=1;start=i+1}
+    i++;
+  }
+  return order;
+}
+
+/* Expected notes for a section. from/to are 0-based written measure indexes. */
+function buildTimeline(score,{from=0,to=score.measures.length-1,repeats=false,hand="both"}={}){
+  const notes=[],other=[],bars=[],open={};let t=0;
+  for(const i of playOrder(score.measures,repeats)){
+    if(i<from||i>to)continue;
+    const m=score.measures[i];bars.push({i,at:t,length:m.length,beats:m.beats,type:m.type});
+    for(const n of [...m.notes].sort((a,b)=>a.at-b.at)){
+      const key=n.staff+":"+n.midi;
+      if(n.tieStop&&open[key]){open[key].dur+=n.dur;if(!n.tieStart)delete open[key];continue}
+      const x={at:t+n.at,dur:n.dur,midi:n.midi,staff:n.staff,m:i,rel:n.at,dyn:n.dyn};
+      if(n.tieStart)open[key]=x;
+      const mine=hand==="both"||(hand==="right"?n.staff===1:n.staff>1);
+      (mine?notes:other).push(x);
+    }
+    t+=m.length;
+  }
+  const by=(a,b)=>a.at-b.at||a.midi-b.midi;
+  return{notes:notes.sort(by),other:other.sort(by),bars,length:t};
+}
+
+let osmdLoading=null;
+function loadOSMD(){
+  if(window.opensheetmusicdisplay)return Promise.resolve();
+  return osmdLoading||(osmdLoading=new Promise((res,rej)=>{const s=document.createElement("script");s.src=OSMD_URL;s.onload=res;s.onerror=()=>{osmdLoading=null;s.remove();rej(Error("offline"))};document.head.appendChild(s);setTimeout(()=>rej(Error("timeout")),15000)}).catch(e=>{osmdLoading=null;throw e}));
+}
+
+/* Draws a score into box. Falls back to a plain note list if the notation library can't load. */
+async function showSheet(box,xml,score,{names=false}={}){
+  const token={};box._token=token;box.innerHTML='<div class="sheetNote">Loading sheet music…</div>';
+  const view={osmd:null,box};
+  try{
+    await loadOSMD();if(box._token!==token)return view;
+    box.innerHTML="";const holder=document.createElement("div");box.appendChild(holder);
+    const osmd=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(holder,{autoResize:false,backend:"svg",drawTitle:false,drawComposer:false,drawPartNames:false,drawingParameters:"compacttight"});
+    await osmd.load(xml);if(box._token!==token)return view;
+    osmd.zoom=box.clientWidth<600?.65:.85;osmd.render();view.osmd=osmd;view.holder=holder;
+  }catch(e){
+    if(box._token!==token)return view;
+    const N_=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"],nm=n=>N_[n%12]+(Math.floor(n/12)-1);
+    box.innerHTML='<div class="sheetNote">Sheet music couldn’t load (it needs an internet connection). Showing note names instead.</div><div class="plain">'+score.measures.map((m,i)=>{
+      const line=s=>{const g={};m.notes.filter(n=>(s===1?n.staff===1:n.staff>1)).forEach(n=>(g[n.at]=g[n.at]||[]).push(nm(n.midi)));return Object.keys(g).sort((a,b)=>a-b).map(k=>g[k].join("+")).join(" · ")||"rest"};
+      return`<div class="pm" data-m="${i}"><b>${i+1}</b><span>R: ${line(1)}</span><span>L: ${line(2)}</span></div>`}).join("")+"</div>";
+  }
+  return view;
+}
+/* highlight the measure being played, and colour noteheads where the library allows it */
+function markMeasure(view,i){
+  if(!view||!view.box)return;
+  view.box.querySelectorAll(".pm").forEach(e=>{const on=+e.dataset.m===i;e.classList.toggle("now",on);if(on&&view.last!==i)e.scrollIntoView({block:"nearest"})});
+  if(view.osmd)try{
+    const list=view.osmd.GraphicSheet.MeasureList[i].filter(Boolean),z=10*view.osmd.zoom;
+    const a=list[0].PositionAndShape,b=list[list.length-1].PositionAndShape;
+    let hl=view.hl;if(!hl){hl=view.hl=document.createElement("div");hl.className="hl"}
+    if(!hl.isConnected)view.holder.appendChild(hl);
+    const top=a.AbsolutePosition.y*z,bottom=(b.AbsolutePosition.y+4)*z;
+    Object.assign(hl.style,{left:a.AbsolutePosition.x*z+"px",top:top-8+"px",width:a.Size.width*z+"px",height:bottom-top+16+"px"});
+    if(view.last!==i)view.box.scrollTop=Math.max(0,top-40);
+  }catch(e){}
+  view.last=i;
+}
+function colorNote(view,note,color){
+  if(!view||!view.osmd)return;
+  try{for(const gm of view.osmd.GraphicSheet.MeasureList[note.m])if(gm)for(const se of gm.staffEntries)for(const ve of se.graphicalVoiceEntries)for(const g of ve.notes){
+    const s=g.sourceNote;if(s.halfTone+12!==note.midi||Math.abs(se.relInMeasureTimestamp.RealValue*4-note.rel)>.01)continue;
+    const el=g.getSVGGElement();if(el)el.querySelectorAll("path").forEach(p=>{p.style.fill=color||"";p.style.stroke=color||""})}}catch(e){}
+}
+
+const library=(()=>{
+  let pieces=[],ready=null;
+  async function init(){
+    try{pieces=await db.all()}catch(e){pieces=[]}
+    let seeded;try{seeded=localStorage.getItem("minuetAdded")}catch(e){}
+    if(!pieces.some(p=>p.id==="minuet")&&!seeded)try{
+      const r=await fetch("minuet.mxl");if(!r.ok)throw 0;
+      const p={id:"minuet",name:"Minuet in G (Petzold)",xml:await unzipScore(await r.arrayBuffer()),added:Date.now()};
+      pieces.push(p);await db.put(p);try{localStorage.setItem("minuetAdded","1")}catch(e){}
+    }catch(e){}
+  }
+  async function add(file){
+    const buf=await file.arrayBuffer(),head=new Uint8Array(buf,0,Math.min(2,buf.byteLength));
+    const xml=head[0]===80&&head[1]===75?await unzipScore(buf):new TextDecoder(head[0]===255?"utf-16le":head[0]===254?"utf-16be":"utf-8").decode(buf);
+    const score=parseScore(xml);if(!score.measures.some(m=>m.notes.length))throw Error("No notes found in this score");
+    const p={id:"p"+Date.now(),name:score.title||file.name.replace(/\.\w+$/,""),xml,added:Date.now()};pieces.push(p);
+    try{await db.put(p)}catch(e){throw Error("Loaded, but this browser couldn't save it")}
+    return p;
+  }
+  return{ready(){return ready||(ready=init())},list:()=>pieces,get:id=>pieces.find(p=>p.id===id),add,
+    async rename(p,name){p.name=name;await db.put(p)},
+    async remove(p){pieces.splice(pieces.indexOf(p),1);await db.del(p.id)},
+    async restore(list){for(const p of list){await db.put(p);const i=pieces.findIndex(x=>x.id===p.id);if(i>=0)pieces[i]=p;else pieces.push(p)}}};
+})();

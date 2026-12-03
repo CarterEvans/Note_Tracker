@@ -7,8 +7,9 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 .back{display:block;margin:0 0 8px}#iv-prompt{font-size:52px;font-weight:700;margin:8px}.steps{display:flex;gap:8px}.st{flex:1;border:2px solid #333;border-radius:10px;padding:8px;opacity:.5}.st.active{border-color:#6ea8fe;opacity:1}.st.done{border-color:#4caf7d;opacity:1}.nm{font-size:20px;min-height:26px}#iv-msg{min-height:22px;color:#ffc66d;margin:6px}select{font:inherit;padding:8px;max-width:100%}#tm{margin-bottom:8px}#tm input[type=number]{font:inherit;width:72px;padding:6px}#tm label{margin:0 4px;display:inline-block}.tsheet{overflow-x:auto;background:#fff;border-radius:8px;margin-bottom:12px}.tsheet svg{display:block}#rc{margin-top:10px}#rc input[type=number],#rc select{font:inherit;width:80px;padding:6px}#rc label{margin:0 4px;display:inline-block}#beat{min-height:24px;color:#ffc66d}#saveBox[hidden]{display:none}#saveBox{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;z-index:9}#saveBox>div{background:#1e222d;border-radius:12px;padding:20px;width:min(90%,360px)}#saveName{font:inherit;padding:8px;width:70%}
 .take{border:1px solid #444;border-radius:10px;margin:8px 0;overflow:hidden}.take .head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;width:100%;margin:0;border:0;text-align:left}.take .body{padding:8px}.tsheet svg{cursor:pointer}
 .player{display:flex;align-items:center;gap:8px}.player .pp{min-width:52px}.bar{flex:1;appearance:none;height:6px;border-radius:3px;background:linear-gradient(90deg,#e5484d var(--p,0%),#555 var(--p,0%));cursor:pointer}.bar::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;background:#e5484d}.player .tm{font-variant-numeric:tabular-nums;font-size:14px}.pmsg,#saveNote,#iv-warn{color:#ffc66d;margin:4px}
-#iv-sets label{display:block;text-align:left;border:1px solid #444;border-radius:8px;padding:10px;margin:6px 0}.opts{margin:12px 0}.opts label{margin:0 8px;line-height:2.2}.mic{display:inline-block;border:1px solid #555;border-radius:8px;padding:8px 12px}#iv-heard{min-height:22px;color:#9fc3ff;margin:4px}#iv-start{font-size:22px;padding:14px 40px}#iv-table{font-size:14px;margin-top:12px}</style></head><body>
-<section id="home"><h1>Piano Practice</h1><button id="goFree">Free practice</button><button id="goIv">Interval practice</button><button id="homeConnect">Connect piano</button><div id="homeStatus">Not connected.</div></section>
+#iv-sets label{display:block;text-align:left;border:1px solid #444;border-radius:8px;padding:10px;margin:6px 0}.opts{margin:12px 0}.opts label{margin:0 8px;line-height:2.2}.mic{display:inline-block;border:1px solid #555;border-radius:8px;padding:8px 12px}#iv-heard{min-height:22px;color:#9fc3ff;margin:4px}#iv-start{font-size:22px;padding:14px 40px}#iv-table{font-size:14px;margin-top:12px}.osmd{background:#fff;color:#111;border-radius:8px;max-height:55vh;overflow:auto;position:relative;margin:10px 0}.osmd>div{position:relative}.hl{position:absolute;background:#4d8dff2e;border-radius:4px;pointer-events:none}.sheetNote{padding:10px;color:#555;font-size:14px}.plain{text-align:left;font-size:14px;padding:0 8px 8px}.pm{display:flex;gap:8px;flex-wrap:wrap;padding:6px;border-bottom:1px solid #ddd}.pm.now{background:#dbe8ff}
+.file{display:block;border:1px dashed #777;border-radius:10px;padding:14px}.file input{display:block;margin:8px auto;max-width:100%}.row{display:flex;gap:6px;align-items:center;border:1px solid #444;border-radius:10px;padding:6px;margin:6px 0}.row .main{flex:1;text-align:left}.row small{display:block;color:#aaa}#libMsg{color:#ffc66d;min-height:20px}</style></head><body>
+<section id="home"><h1>Piano Practice</h1><button id="goFree">Free practice</button><button id="goIv">Interval practice</button><button id="goMusic">Music practice</button><button id="homeConnect">Connect piano</button><div id="homeStatus">Not connected.</div></section>
 <div id="free" hidden><button class="back">‹ Home</button><nav><button data-tab="play" class="sel">Play</button><button data-tab="notation">Notation</button><button data-tab="settings">Settings</button></nav>
 <section id="play"><div id="chord">–</div><div id="rc"><label>BPM <input id="bpm" type="number" min="40" max="200" value="80"></label><label>Time <select id="sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><label><input id="click" type="checkbox" checked> Click</label><br><button id="rec">● Record</button><div id="beat"></div></div><div id="freePiano"><div id="scroll"><svg id="piano" viewBox="0 0 1040 120"></svg></div></div></section>
 <section id="notation" hidden><div id="tm"><label>Timing adjust (ms) <input id="adj" type="number" value="0" step="10"></label></div>
@@ -27,7 +28,10 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 <div>Time <b id="iv-time">0.0</b>s · Streak <b id="iv-streak">0</b> · First try <b id="iv-score">0/0</b></div>
 <button id="iv-wrong">I said it wrong</button><button id="iv-skip">Skip</button><button id="iv-repeat">Repeat</button><button id="iv-pause">Pause</button><button id="iv-end">End</button></div>
 <div id="iv-table"></div></div>
+<div id="music" hidden><button class="back">‹ Home</button><div id="lib"><h2>Music library</h2><label class="file">Import MusicXML (.mxl, .musicxml, .xml)<input id="libFile" type="file" accept=".mxl,.musicxml,.xml"></label><div id="libMsg"></div><div id="libList"></div></div>
+<div id="song" hidden><button id="toLib">‹ Library</button><h3 id="songTitle"></h3><div id="prSetup"></div><div id="prRun"></div><div id="musicPiano"></div><div id="sheetBox" class="osmd"></div><div id="prReview"></div></div></div>
 <div id="saveBox" hidden><div><h3>Save this recording?</h3><label>Name <input id="saveName" maxlength="60"></label><p id="saveInfo"></p><button id="saveNo">Discard</button><button id="saveYes">Save</button></div></div>
+<script src="library.js"></script>
 <script>
 const N=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 const T=[["",[0,4,7]],["m",[0,3,7]],["dim",[0,3,6]],["aug",[0,4,8]],["sus2",[0,2,7]],["sus4",[0,5,7]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["dim7",[0,3,6,9]],["6",[0,4,7,9]],["m6",[0,3,7,9]],["add9",[0,2,4,7]],["9",[0,2,4,7,10]],["maj9",[0,2,4,7,11]],["m9",[0,2,3,7,10]]];
@@ -178,7 +182,7 @@ function sustain(v){if(v===pedal)return;if(mode!=="free"){pedal=v;if(!v)for(cons
 const BL=[1,3,6,8,10],keys=[];let wi=0,wk="",bk="";
 for(let n=21;n<=108;n++){const black=BL.includes(n%12);if(black)bk+=`<rect data-n="${n}" x="${wi*20-6}" y="0" width="12" height="75" fill="#111"/>`;else{wk+=`<rect data-n="${n}" x="${wi*20}" y="0" width="20" height="120" fill="#fff" stroke="#333"/>`+(n%12===0?`<text x="${wi*20+10}" y="113" font-size="9" text-anchor="middle" pointer-events="none">C${n/12-1}</text>`:"");wi++}}
 $("piano").innerHTML=wk+bk;
-$("piano").onclick=e=>{const n=+e.target.getAttribute("data-n");if(!n)return;if(mode==="interval"){on(n);setTimeout(()=>off(n),250)}else down.has(n)?off(n):on(n)};
+$("piano").onclick=e=>{const n=+e.target.getAttribute("data-n");if(!n)return;if(mode!=="free"){on(n);setTimeout(()=>off(n),250)}else down.has(n)?off(n):on(n)};
 function paint(s){const live=ready&&timed.lit(),ped=live?live.ped:pedal;if(live)s=live.notes;const r=$("piano").querySelectorAll("rect");for(const k of r){const n=+k.getAttribute("data-n");k.setAttribute("fill",s.includes(n)?(ped?"#e5484d":"#4d8dff"):BL.includes(n%12)?"#111":"#fff")}}
 const step=n=>(Math.floor(n/12)-1)*7+[0,0,1,2,2,3,3,4,5,5,6,6][n%12];
 const ACC=["","♯","","♭","","","♯","","♭","","♭",""];
@@ -306,11 +310,13 @@ setInterval(()=>{if(running&&!paused&&!waiting)q("time").textContent=((elapsed+p
 return{play,reset,enter:micStart,parse,build,SETS,ALL,WHITE}})();
 const center=()=>$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
 function go(m){clearTimeout(pending);timed.stop();if(mode==="free")endChord();down.clear();held.clear();trainer.reset();timed.leaveTab();mode=m;
-  for(const id of ["home","free","interval"])$(id).hidden=id!==m;
-  if(m!=="home")$(m==="free"?"freePiano":"ivPiano").appendChild($("scroll"));
-  render();if(m==="free"){drawScore();if(!$("notation").hidden)timed.refresh()}if(m!=="home")center();if(m==="interval")trainer.enter()}
-$("goFree").onclick=()=>go("free");$("goIv").onclick=()=>go("interval");
+  for(const id of ["home","free","interval","music"])$(id).hidden=id!==m;
+  const slot={free:"freePiano",interval:"ivPiano",music:"musicPiano"}[m];if(slot)$(slot).appendChild($("scroll"));
+  render();if(m==="free"){drawScore();if(!$("notation").hidden)timed.refresh()}if(m!=="home")center();if(m==="interval")trainer.enter();if(m==="music"&&window.music)music.enter()}
+$("goMusic").onclick=()=>go("music");$("goFree").onclick=()=>go("free");$("goIv").onclick=()=>go("interval");
 document.querySelectorAll(".back").forEach(b=>b.onclick=()=>go("home"));
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("sel",x===b));for(const id of ["play","notation","settings"])$(id).hidden=id!==b.dataset.tab;if(b.dataset.tab==="notation"){drawScore();timed.refresh()}else timed.leaveTab();if(b.dataset.tab==="play")center()});
 render();drawScore();$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
-</script></body></html>
+</script>
+<script src="music.js"></script>
+</body></html>
