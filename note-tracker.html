@@ -3,11 +3,12 @@
 button{font:inherit;padding:10px 14px;margin:4px;border-radius:8px;border:1px solid #555;background:#252935;color:#eee}
 #chord{font-size:54px;font-weight:700;min-height:66px}#notes{font-size:22px;min-height:30px}
 table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;border-bottom:1px solid #333}
-#sheet{overflow-x:auto;background:#fff;border-radius:8px}#staff{display:block}#scroll{overflow-x:auto;margin:12px 0}#piano{width:100%;min-width:1100px;display:block}#piano rect{cursor:pointer}</style></head><body>
-<button id="connect">Connect piano</button><button id="ped">Pedal: up</button><button id="csv">Export CSV</button><button id="clear">Clear</button>
-<div id="status">Not connected. Tap piano keys to test (tap again to release).</div>
-<div id="chord">–</div><div id="notes"></div><div id="sheet"><svg id="staff"></svg></div><div id="scroll"><svg id="piano" viewBox="0 0 1040 120"></svg></div>
-<table><thead><tr><th>Time (s)</th><th>Event</th><th>Name</th><th>Held (s)</th></tr></thead><tbody id="log"></tbody></table>
+#sheet{overflow-x:auto;background:#fff;border-radius:8px}#staff{display:block}#scroll{overflow-x:auto;margin:12px 0}#piano{width:100%;min-width:1100px;display:block}#piano rect{cursor:pointer}nav button.sel{background:#3b5fa8}#settings button{display:block;width:100%;margin:10px 0}[hidden]{display:none}</style></head><body>
+<nav><button data-tab="play" class="sel">Play</button><button data-tab="notation">Notation</button><button data-tab="settings">Settings</button></nav>
+<section id="play"><div id="chord">–</div><div id="scroll"><svg id="piano" viewBox="0 0 1040 120"></svg></div></section>
+<section id="notation" hidden><div id="sheet"><svg id="staff"></svg></div><div id="notes"></div>
+<table><thead><tr><th>Time (s)</th><th>Event</th><th>Name</th><th>Held (s)</th></tr></thead><tbody id="log"></tbody></table></section>
+<section id="settings" hidden><button id="connect">Connect piano</button><div id="status">Not connected.</div><button id="csv">Export CSV</button><button id="clear">Clear</button><button id="ped">Pedal: up</button></section>
 <script>
 const N=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 const T=[["",[0,4,7]],["m",[0,3,7]],["dim",[0,3,6]],["aug",[0,4,8]],["sus2",[0,2,7]],["sus4",[0,5,7]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["dim7",[0,3,6,9]],["6",[0,4,7,9]],["m6",[0,3,7,9]],["add9",[0,2,4,7]],["9",[0,2,4,7,10]],["maj9",[0,2,4,7,11]],["m9",[0,2,3,7,10]]];
@@ -41,12 +42,12 @@ function settle(){clearTimeout(pending);pending=setTimeout(()=>{
 function release(n){const e=held.get(n);if(e){e.d=now()-e.t;held.delete(n);}}
 function on(n,v=70){release(n);down.add(n);const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
 function off(n){down.delete(n);if(!pedal)release(n);render();settle();}
-function sustain(v){if(v===pedal)return;pedal=v;marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
+function sustain(v){if(v===pedal)return;pedal=v;marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");render();if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
 const BL=[1,3,6,8,10],keys=[];let wi=0,wk="",bk="";
 for(let n=21;n<=108;n++){const black=BL.includes(n%12);if(black)bk+=`<rect data-n="${n}" x="${wi*20-6}" y="0" width="12" height="75" fill="#111"/>`;else{wk+=`<rect data-n="${n}" x="${wi*20}" y="0" width="20" height="120" fill="#fff" stroke="#333"/>`+(n%12===0?`<text x="${wi*20+10}" y="113" font-size="9" text-anchor="middle" pointer-events="none">C${n/12-1}</text>`:"");wi++}}
 $("piano").innerHTML=wk+bk;
 $("piano").onclick=e=>{const n=+e.target.getAttribute("data-n");if(n)down.has(n)?off(n):on(n)};
-function paint(s){const r=$("piano").querySelectorAll("rect");for(const k of r){const n=+k.getAttribute("data-n");k.setAttribute("fill",s.includes(n)?"#4d8dff":BL.includes(n%12)?"#111":"#fff")}}
+function paint(s){const r=$("piano").querySelectorAll("rect");for(const k of r){const n=+k.getAttribute("data-n");k.setAttribute("fill",s.includes(n)?(pedal?"#e5484d":"#4d8dff"):BL.includes(n%12)?"#111":"#fff")}}
 const step=n=>(Math.floor(n/12)-1)*7+[0,0,1,2,2,3,3,4,5,5,6,6][n%12];
 const ACC=["","♯","","♭","","","♯","","♭","","♭",""];
 let cols=[],lastOn=-1e9,marks=[],dropped=0;
@@ -89,5 +90,6 @@ $("connect").onclick=async()=>{
     $("status").textContent=l.length?"Connected: "+l.join(", "):"No piano found."};m.onstatechange=hook;hook()}
   catch(e){$("status").textContent="MIDI access blocked."}
 };
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("sel",x===b));for(const id of ["play","notation","settings"])$(id).hidden=id!==b.dataset.tab;if(b.dataset.tab==="notation")drawScore();if(b.dataset.tab==="play")$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2});
 render();drawScore();$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
 </script></body></html>
