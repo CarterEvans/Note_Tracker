@@ -14,7 +14,9 @@ function grade(expected,played){
   /* history for graphs: per written measure (0-based) and hand, [notes written, played correctly, on time] */
   const detail={};
   for(const e of exp){const m=detail[e.m]||(detail[e.m]={}),h=e.staff>1?"L":"R",c=m[h]||(m[h]=[0,0,0]);c[0]++;if(e.hit){c[1]++;if(Math.abs(e.hit.ms-e.ms)<=ONTIME)c[2]++}}
-  return{detail,expected:n,correct:hits.length,wrong:wrong.length,missed:missed.length,extra:loose.length,
+  /* one row per written note: [measure, pitch, hand 1=left, hit, ms early(-)/late, wrong pitch played instead] */
+  const notes=exp.map(e=>{const w=wrong.find(x=>x.e===e);return[e.m,e.midi,e.staff>1?1:0,e.hit?1:0,e.hit?Math.round(e.hit.ms-e.ms):null,w?w.p.midi:0]});
+  return{notes,detail,expected:n,correct:hits.length,wrong:wrong.length,missed:missed.length,extra:loose.length,
     accuracy:n?Math.round(100*hits.length/(n+loose.length)):0,
     offBy:Math.round(avg(d.map(Math.abs))),bias:Math.round(avg(d)),
     onTime:n?Math.round(100*d.filter(x=>Math.abs(x)<=ONTIME).length/n):0,bad,measures:[...new Set(exp.map(e=>e.m))]};

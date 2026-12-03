@@ -2,7 +2,9 @@
 const stats=(()=>{
   const KEY="pianoStats";let data={songs:[],sight:[],intervals:[],improv:[]},saveFailed=false;
   try{data={...data,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
-  function save(){try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}}
+  /* note-by-note rows take the most room, so only recent tries keep them */
+  function trim(){for(const[list,keep]of[[data.songs,200],[data.sight,100]])for(let i=0;i<list.length-keep;i++)delete list[i].notes}
+  function save(){trim();try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}}
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,pct=v=>Math.round(v)+"%",day=t=>new Date(t).toLocaleDateString();
   const same=(a,b)=>a.piece===b.piece&&a.hand===b.hand&&a.from===b.from&&a.to===b.to&&a.repeats===b.repeats;
   const full=a=>!a.partial;
