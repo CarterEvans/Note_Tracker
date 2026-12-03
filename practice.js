@@ -11,7 +11,10 @@ function grade(expected,played){
   for(const e of [...missed,...wrong.map(w=>w.e)])bad[e.m]=(bad[e.m]||0)+1;
   for(const p of loose)if(p.m!=null)bad[p.m]=(bad[p.m]||0)+1;
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
-  return{expected:n,correct:hits.length,wrong:wrong.length,missed:missed.length,extra:loose.length,
+  /* history for graphs: per written measure (0-based) and hand, [notes written, played correctly, on time] */
+  const detail={};
+  for(const e of exp){const m=detail[e.m]||(detail[e.m]={}),h=e.staff>1?"L":"R",c=m[h]||(m[h]=[0,0,0]);c[0]++;if(e.hit){c[1]++;if(Math.abs(e.hit.ms-e.ms)<=ONTIME)c[2]++}}
+  return{detail,expected:n,correct:hits.length,wrong:wrong.length,missed:missed.length,extra:loose.length,
     accuracy:n?Math.round(100*hits.length/(n+loose.length)):0,
     offBy:Math.round(avg(d.map(Math.abs))),bias:Math.round(avg(d)),
     onTime:n?Math.round(100*d.filter(x=>Math.abs(x)<=ONTIME).length/n):0,bad,measures:[...new Set(exp.map(e=>e.m))]};
