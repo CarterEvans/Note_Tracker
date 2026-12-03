@@ -13,7 +13,7 @@ const weak=(()=>{
       const song=o=>({type:"song",id,speed,loop:true,...o});
       /* weak measures: the last 8 tries that included each measure and hand */
       const seen={};for(const a of recent)for(const[m,hands]of Object.entries(a.detail||{}))for(const[h,c]of Object.entries(hands))(seen[m+h]||(seen[m+h]={m:+m,h,list:[]})).list.push(c);
-      Object.values(seen).map(x=>{const l=x.list.slice(-8),n=l.reduce((s,c)=>s+c[0],0);return{...x,tries:l.length,score:100*l.reduce((s,c)=>s+c[1],0)/n}}).filter(x=>x.tries>=3&&x.score<80).sort((a,b)=>a.score-b.score).slice(0,3)
+      Object.values(seen).map(x=>{const l=analysis.level(x.list,c=>100*c[1]/c[0]).slice(-8),n=l.reduce((s,c)=>s+c[0],0);return{...x,tries:l.length,score:100*l.reduce((s,c)=>s+c[1],0)/n}}).filter(x=>x.tries>=3&&x.score<80).sort((a,b)=>a.score-b.score).slice(0,3)
         .forEach(x=>add(100-x.score,"Weak measure",name+": measure "+(x.m+1)+", "+HAND[x.h]+" hand",pct(x.score)+" of notes correct over the last "+x.tries+" tries.",song({hand:HAND[x.h],from:Math.max(1,x.m),to:x.m+2})));
       /* weak hand, and hands together against each hand alone */
       const r=handScore(recent,"R"),l=handScore(recent,"L");
@@ -21,12 +21,21 @@ const weak=(()=>{
         const last=[...recent].reverse().find(a=>a.hand===HAND[h])||recent[recent.length-1];
         add(hi-lo+20,"Weak hand",name+": "+HAND[h]+" hand",pct(lo)+" correct, against "+pct(hi)+" for the other hand.",song({hand:HAND[h],from:last.from,to:last.to}))}
       const done=recent.filter(a=>!a.partial),both=done.filter(a=>a.hand==="both"),alone=done.filter(a=>a.hand!=="both");
-      if(both.length>=3&&alone.length>=3){const b=avg(both.slice(-5).map(a=>a.accuracy)),s=avg(alone.slice(-5).map(a=>a.accuracy));if(s-b>=20){const last=both[both.length-1];
+      if(both.length>=3&&alone.length>=3){const b=avg(analysis.level(both,a=>a.accuracy).slice(-5).map(a=>a.accuracy)),s=avg(analysis.level(alone,a=>a.accuracy).slice(-5).map(a=>a.accuracy));if(s-b>=20){const last=both[both.length-1];
         add(s-b,"Hands together",name+": putting the hands together",pct(b)+" together, against "+pct(s)+" one hand at a time.",song({hand:"both",from:last.from,to:Math.min(last.to,last.from+3)}))}}
       /* where accuracy falls off as the speed goes up */
-      for(const[k,list]of groups(done,a=>a.hand+"|"+a.from+"|"+a.to)){const by=[...groups(list,a=>a.speed)].filter(x=>x[1].length>=3).map(([s,a])=>[s,avg(a.slice(-5).map(x=>x.accuracy))]).sort((a,b)=>a[0]-b[0]);
+      for(const[k,list]of groups(done,a=>a.hand+"|"+a.from+"|"+a.to)){const by=[...groups(list,a=>a.speed)].filter(x=>x[1].length>=3).map(([s,a])=>[s,avg(analysis.level(a,x=>x.accuracy).slice(-5).map(x=>x.accuracy))]).sort((a,b)=>a[0]-b[0]);
         const i=by.findIndex((x,i)=>i&&by[i-1][1]>=85&&by[i-1][1]-x[1]>=15);if(i>0){const[hand,from,to]=k.split("|");add(by[i-1][1]-by[i][1],"Speed limit",name+": measures "+from+"–"+to+" above "+by[i-1][0]+"% speed",pct(by[i-1][1])+" at "+by[i-1][0]+"%, but "+pct(by[i][1])+" at "+by[i][0]+"%.",song({hand,from:+from,to:+to,speed:Math.min(120,by[i-1][0]+5)}));break}}
     }
+    /* uneven timing, hands apart, and measures that only break down at speed */
+    for(const[id,all]of groups(data.songs||[],a=>a.piece)){const last=all[all.length-1],now=analysis.level(all.filter(a=>a.notes&&a.speed===last.speed&&a.hand===last.hand),a=>a.accuracy).slice(-6);
+      const song={type:"song",id,hand:last.hand,from:last.from,to:last.to,speed:last.speed,loop:true};
+      if(now.length>=3){const h=analysis.pool(now);
+        if(h.C&&h.C.n>=8&&h.C.gap>=60)add(h.C.gap/3,"Hands apart",last.name+": hands striking together","Your hands land "+h.C.gap+" ms apart on shared beats at "+last.speed+"% speed.",{...song,speed:Math.max(25,last.speed-15)});
+        if(h.B&&h.B.spread>=80)add(h.B.spread/4,"Unsteady timing",last.name+": keeping steady","Your timing wanders by ±"+h.B.spread+" ms at "+last.speed+"% speed. Use the metronome.",song)}
+      for(const f of analysis.findings(all.slice(-40)).slice(0,2))add(35,"Speed",last.name+": speed",f.text,{type:"song",id,hand:"both",from:f.from,to:f.to,speed:f.lo+5,loop:true})}
+    /* intervals that are weak from one particular place */
+    for(const[k,l]of groups(analysis.answers(data.intervals||[]).filter(x=>x.low!==null),x=>x.name+"|"+x.low)){const x=analysis.level(l,v=>100*v.ok,8,30).slice(-8);if(x.length>=4){const s=100*avg(x.map(v=>v.ok));if(s<60){const[n,low]=k.split("|");add(70-s,"Interval placement",n+" from "+analysis.noteName(+low),pct(s)+" right first try over the last "+x.length+" from there.",{type:"interval",set:x[x.length-1].set})}}}
     /* early or late */
     const timed=[...(data.songs||[]),...(data.sight||[])].filter(a=>a.correct>=4).sort((a,b)=>a.date-b.date).slice(-10);
     if(timed.length>=3){const b=avg(timed.map(a=>a.bias));if(Math.abs(b)>=60)add(Math.min(40,Math.abs(b)/5),"Timing","You tend to play "+(b<0?"early":"late"),"About "+Math.round(Math.abs(b))+" ms "+(b<0?"ahead of":"behind")+" the beat across your last "+timed.length+" tries. Practise with the metronome. If it feels on the beat, change Timing adjust instead.",null)}
@@ -37,9 +46,9 @@ const weak=(()=>{
         const common=[...groups(x.played,p=>p)].sort((a,b)=>b[1].length-a[1].length)[0],d=white(x.midi),hand=x.left?"left":"right";
         add(base-x.score+10,"Weak note",noteName(x.midi)+" in the "+hand+" hand",pct(x.score)+" correct over "+x.n+" times, against "+pct(base)+" overall."+(common&&common[1].length>=2?" You often play "+noteName(common[0])+" instead.":""),{type:"sight",set:{cat:"single",hand,lo:Math.max(5,d-3),hi:Math.min(56,d+4)}})})}
     /* weak sight-reading settings */
-    for(const[label,list]of groups((data.sight||[]).filter(a=>a.label&&!a.partial),a=>a.cat+"|"+a.label)){const x=list.slice(-5);if(x.length>=3){const s=avg(x.map(a=>a.accuracy));if(s<75){const[cat,text]=label.split("|");add(80-s,"Sight reading",(window.sightGen?sightGen.CATS[cat]:cat)+": "+text,pct(s)+" correct over the last "+x.length+" first reads.",{type:"sightSaved",label:text,cat})}}}
+    for(const[label,list]of groups((data.sight||[]).filter(a=>a.label&&!a.partial),a=>a.cat+"|"+a.label)){const x=analysis.level(list,a=>a.accuracy).slice(-5);if(x.length>=3){const s=avg(x.map(a=>a.accuracy));if(s<75){const[cat,text]=label.split("|");add(80-s,"Sight reading",(window.sightGen?sightGen.CATS[cat]:cat)+": "+text,pct(s)+" correct over the last "+x.length+" first reads.",{type:"sightSaved",label:text,cat})}}}
     /* weak intervals */
-    for(const[n,list]of groups((data.intervals||[]).flatMap(x=>(x.ivs||[]).map(v=>({n:v[0],ok:v[1]?1:0,set:x.set}))),v=>v.n)){const x=list.slice(-10);if(x.length>=5){const s=100*avg(x.map(v=>v.ok));if(s<70)add(80-s,"Interval",n,pct(s)+" right first try over the last "+x.length+".",{type:"interval",set:x[x.length-1].set})}}
+    for(const[n,list]of groups((data.intervals||[]).flatMap(x=>(x.ivs||[]).map(v=>({n:v[0],ok:v[1]?1:0,set:x.set}))),v=>v.n)){const x=analysis.level(list,v=>100*v.ok,8,30).slice(-10);if(x.length>=5){const s=100*avg(x.map(v=>v.ok));if(s<70)add(80-s,"Interval",n,pct(s)+" right first try over the last "+x.length+".",{type:"interval",set:x[x.length-1].set})}}
     return out.sort((a,b)=>b.severity-a.severity).slice(0,10);
   }
   function run(a,data){

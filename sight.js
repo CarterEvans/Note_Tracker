@@ -85,7 +85,7 @@ window.sightGen=sightGen;
 
 const sight=(()=>{
   const q=i=>$("sr-"+i),G=sightGen,L="CDEFGAB";
-  let ex=null,view=null,run=null,looking=null,painted=[],marks=new Map(),token=0;
+  let again=null,drawn=null,ex=null,view=null,run=null,looking=null,painted=[],marks=new Map(),token=0;
   const WHITE=[];for(let d=5;d<=56;d++)WHITE.push(d);   /* A0 to C8 */
   const noteOptions=sel=>WHITE.map(d=>`<option value="${d}"${d===sel?" selected":""}>${G.dName(d)}${d===28?" (middle C)":""}</option>`).join("");
   const checks=(name,list,on)=>list.map(([v,t])=>`<label><input type="checkbox" name="sr-${name}" value="${v}"${on.includes(v)?" checked":""}> ${t}</label>`).join("");
@@ -103,9 +103,9 @@ const sight=(()=>{
   <div data-for="chords inversions progressions mixed"><label><input type="checkbox" id="sr-sevenths"> Seventh chords (instead of triads)</label></div>
   <div data-for="inversions"><b>Inversions</b><br>${checks("inv",[["0","root"],["1","1st"],["2","2nd"],["3","3rd (7ths)"]],["0","1","2"])}</div>
   <div data-for="progressions"><label>Progression <select id="sr-prog">${Object.keys(G.PROGS).map(p=>`<option>${p}</option>`).join("")}</select></label><br><label><input type="checkbox" id="sr-closest" checked> Use the closest inversions</label></div></fieldset>
-  <fieldset><legend>Practice</legend><label>BPM <input id="sr-bpm" type="number" min="30" max="160" value="60"></label><label><input type="checkbox" id="sr-metro" checked> Metronome</label><br><label>Look first <select id="sr-look"><option value="0">no</option><option value="10" selected>10 s</option><option value="30">30 s</option></select></label><br><label><input type="checkbox" id="sr-live" checked> Live feedback</label><label><input type="checkbox" id="sr-names"> Note names afterward</label><br><label>Timing adjust (ms) <input id="sr-adj" type="number" step="10" value="0"></label></fieldset></div>
+  <fieldset><legend>Practice</legend><label>BPM <input id="sr-bpm" type="number" min="30" max="160" value="60"></label><label><input type="checkbox" id="sr-metro" checked> Metronome</label><label><input type="checkbox" id="sr-inf"> ∞ Infinite mode (new music until you stop)</label><br><label>Look first <select id="sr-look"><option value="0">no</option><option value="10" selected>10 s</option><option value="30">30 s</option></select></label><br><label><input type="checkbox" id="sr-live" checked> Live feedback</label><label><input type="checkbox" id="sr-names"> Note names afterward</label><br><label>Timing adjust (ms) <input id="sr-adj" type="number" step="10" value="0"></label></fieldset></div>
   <div id="sr-summary"></div><button id="sr-open" class="big">Practice ›</button><div id="sr-warn"></div>`;
-  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","bpm","look","adj"],TICKS=["extra","sevenths","closest","metro","live","names"],GROUPS=["len","iv","qual","inv"];
+  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","bpm","look","adj"],TICKS=["inf","extra","sevenths","closest","metro","live","names"],GROUPS=["len","iv","qual","inv"];
   const ticked=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)].filter(e=>e.checked).map(e=>e.value);
   q("jump").value="2";q("hand").value="right";q("rightOct").value="4";q("leftOct").value="3";
   try{const p=JSON.parse(localStorage.getItem("srPrefs"));if(p){for(const f of FIELDS)if(p[f]!==undefined)q(f).value=p[f];for(const f of TICKS)if(p[f]!==undefined)q(f).checked=p[f];for(const g of GROUPS)if(p[g])document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=p[g].includes(e.value))}}catch(e){}
@@ -128,7 +128,7 @@ const sight=(()=>{
   function screen(stage){$("srSetup").hidden=stage;$("srStage").hidden=!stage}
   function showReview(on){$("srPanel").hidden=!on||!$("sr-review").innerHTML;q("res").hidden=!$("sr-review").innerHTML}
   function names(){if(!ex)return"";const t=buildTimeline(ex.score),line=h=>ex.score.measures.map((m,i)=>{const g={};t.notes.filter(n=>n.m===i&&(n.staff===1)===h).forEach(n=>(g[n.rel]=g[n.rel]||[]).push(N[n.midi%12]));return Object.keys(g).sort((a,b)=>a-b).map(k=>g[k].join("+")).join(" ")||"rest"}).join(" | ");return"<p><b>Right:</b> "+line(true)+"<br><b>Left:</b> "+line(false)+"</p>"}
-  function draw(){const t=++token;view=null;showSheet($("srSheet"),ex.xml,ex.score).then(v=>{if(t===token){view=v;sizeSheet(view,"fit")}})}
+  function draw(){const t=++token;view=null;drawn=showSheet($("srSheet"),ex.xml,ex.score).then(v=>{if(t===token){view=v;sizeSheet(view,"fit")}})}
   /* a new exercise with whatever the settings say; false if they can't make one */
   function fresh(){
     stop();let made;try{made=G.generate(options())}catch(e){q("warn").textContent=e.message;q("msg").textContent=e.message;return false}
@@ -136,12 +136,12 @@ const sight=(()=>{
     q("msg").textContent=midi?"Look it over, then press Start.":"Connect your piano on the home screen to be scored.";draw();return true}
   function enter(){q("bpm2").value=q("bpm").value;q("metro2").checked=q("metro").checked;screen(true);center();if(!fresh()){screen(false)}}
   function back(){stop();leaveFull();screen(false);showReview(false)}
-  function idle(){clearInterval(looking);looking=null;q("go").textContent="▶ Start"}
-  function stop(){if(run)run.stop();else if(looking)idle()}
+  function idle(){clearTimeout(again);again=null;clearInterval(looking);looking=null;q("go").textContent="▶ Start"}
+  function stop(){if(run){const i=q("inf").checked;q("inf").checked=false;run.stop();q("inf").checked=i}else if(looking||again){token++;idle()}}
   function cancel(){clearInterval(looking);looking=null;if(run){run.cancel();run=null}idle()}
   function start(){
     if(!ex)return;for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();clearGhosts(view);q("review").innerHTML="";showReview(false);q("go").textContent="■ Stop";
-    let left=+q("look").value;const wrong=[],at=ex;
+    let left=+q("look").value;const look=left,wrong=[],at=ex;
     const go=()=>{clearInterval(looking);looking=null;const bpm=Math.min(160,Math.max(30,+q("bpm").value||60));
       run=tempoRun({tl:buildTimeline(at.score),bpm,metronome:()=>q("metro").checked,adjust:+q("adj").value||0,
         onBeat:c=>q("msg").textContent=c.count?"Count-in: "+countWord(c.n-1,at.beats):"Measure "+(c.m+1)+", beat "+c.n,onMeasure:m=>markMeasure(view,m),
@@ -149,14 +149,16 @@ const sight=(()=>{
           if(!q("live").checked)return;if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}if(n.rel!==undefined){colorNote(view,n,kind==="ok"?"#1a9c58":"#d92d35");painted.push(n)}},
         onEnd:r=>{run=null;idle();marks.clear();paint([...held.keys()]);q("msg").textContent="Press Start to retry, or Next for a new one with the same settings.";
           if(!q("live").checked)for(const w of wrong)ghost(view,w,at.opts.hand);
-          if(!r.expected)return;
+          if(!r.expected||!(r.correct+r.wrong+r.extra)){q("msg").textContent="No playing was detected, so nothing was saved.";return}
           /* only the first full try at an exercise counts as sight reading */
-          let info=null;if(!at.tried&&(r.correct||r.wrong||r.extra)){at.tried=true;info=stats.addSight({opts:at.opts,cat:at.opts.cat,label:at.label,hand:at.opts.hand,key:at.opts.key,bpm},r)}
+          let info=null;if(!at.tried&&(r.correct||r.wrong||r.extra)){at.tried=true;info=stats.addSight({opts:at.opts,cat:at.opts.cat,label:at.label,hand:at.opts.hand,key:at.opts.key,bpm,look},r)}
           q("review").innerHTML=resultHTML(r,at.tried&&!info?"Retry (not counted in sight-reading stats)":"First read")+(info?info.html:"")+(q("names").checked?names():"");
+          if(q("inf").checked&&!r.partial&&(r.correct||r.wrong||r.extra)){const last=r.accuracy;if(info&&info.praise)stats.cheer(info.praise);
+            again=setTimeout(()=>{again=null;if(fresh())drawn.then(()=>{if(mode==="sight"&&onStage()&&!run){start();q("msg").textContent="Last one: "+last+"%. Next exercise. Press Stop to finish."}})},900);q("go").textContent="■ Stop";return}
           showReview(true);if(info&&info.praise)stats.cheer(info.praise)}})};
     if(left){q("msg").textContent="Study the music: "+left+"s";looking=setInterval(()=>{if(--left<=0)go();else q("msg").textContent="Study the music: "+left+"s"},1000)}else go();
   }
-  q("open").onclick=enter;$("srBack").onclick=back;q("new").onclick=()=>fresh();q("go").onclick=()=>run||looking?stop():start();
+  q("open").onclick=enter;$("srBack").onclick=back;q("new").onclick=()=>fresh();q("go").onclick=()=>run||looking||again?stop():start();
   q("res").onclick=()=>showReview(true);$("srClose").onclick=()=>showReview(false);$("srFs").onclick=toggleFull;
   q("bpm2").onchange=()=>{q("bpm").value=q("bpm2").value;save();if(run||looking){cancel();start()}};
   q("metro2").onchange=()=>{q("metro").checked=q("metro2").checked;save()};

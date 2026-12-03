@@ -62,24 +62,25 @@ const stats=(()=>{
     for(const a of all.slice(-10))for(const[m,c]of Object.entries(a.bad))bad[m]=(bad[m]||0)+c;
     const top=Object.entries(bad).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([m])=>+m+1).join(", ");
     const clean=done.filter(a=>a.accuracy>=95).map(a=>a.speed),comparable=done.filter(a=>same(a,last)&&a.speed===last.speed);
-    const parts=group(all,a=>a.hand+"|"+a.from+"–"+a.to).map(([k,a])=>{const[hand,m]=k.split("|"),r=a.slice(-5);return{n:a.length,name:hand+" hand"+(hand==="both"?"s":"")+", measures "+m,score:avg(r.map(x=>x.accuracy)),row:[m,hand,a.length,Math.max(...a.map(x=>x.accuracy))+"%",pct(avg(r.map(x=>x.accuracy))),pct(avg(r.map(x=>x.onTime))),trend(a.filter(full).map(x=>x.accuracy),5,false,2)]}});
+    const parts=group(all,a=>a.hand+"|"+a.from+"–"+a.to+"|"+a.speed).map(([k,a])=>{const[hand,m,sp]=k.split("|"),r=analysis.level(a,x=>x.accuracy);return{n:a.length,name:hand+" hand"+(hand==="both"?"s":"")+", measures "+m+" at "+sp+"%",score:avg(r.map(x=>x.accuracy)),row:[m,hand,sp+"%",a.length,Math.max(...a.map(x=>x.accuracy))+"%",pct(avg(r.map(x=>x.accuracy))),pct(avg(r.map(x=>x.onTime))),trend(a.filter(full).map(x=>x.accuracy),5,false,2)]}});
     return`<div class="card"><b>${esc(last.name)}</b> · ${status(id)}<br>${all.length} tries · ${Math.round(all.reduce((s,a)=>s+a.seconds,0)/60)} min · ${new Set(all.map(a=>day(a.date))).size} day(s)<br>Best full try: ${done.length?Math.max(...done.map(a=>a.accuracy))+"%":"–"} · Latest: ${last.accuracy}% notes, ${last.onTime}% on time<br>Top clean speed: ${clean.length?Math.max(...clean)+"%":"–"} · Trend (same settings): ${trend(comparable.map(a=>a.accuracy),5,false,2)}<br>Trouble measures (last 10 tries): ${top||"none"}</div>
-    <h4>Graphs</h4><div class="gwrap">${graphs.song(all)}</div><h4>By hand and measures</h4>${standouts(parts,3)}${table(["Measures","Hand","Tries","Best","Last 5 notes","Last 5 on time","Trend"],parts.map(p=>p.row))}
+    <div id="songPanel"></div>
+    <h4>Graphs</h4><div class="gwrap">${graphs.song(all)}</div><h4>By hand and measures</h4>${standouts(parts,3)}${table(["Measures","Hand","Speed","Tries","Best","Current notes","Current on time","Trend"],parts.map(p=>p.row))}
     <h4>Timing and hands, latest try</h4>${metrics.html(last.hands||(last.notes&&metrics.of(last.notes)))||'<p>Nothing yet.</p>'}
     <h4>Recent tries</h4>${table(["Date","Measures","Hands","Speed","Notes","On time"],all.slice(-10).reverse().map(a=>[day(a.date),a.from+"–"+a.to+(a.partial?" (stopped)":""),a.hand,a.speed+"%",a.accuracy+"%",a.onTime+"%"]))}`;
   }
   function sightHTML(cat){
     const list=data.sight.filter(a=>(a.cat||"old")===cat);if(!list.length)return"<p>Nothing yet.</p>";
-    const rows=group(list,a=>a.label||"Level "+a.level).map(([label,a])=>{const f=a.filter(full),r=a.slice(-5);return{n:a.length,name:esc(label),score:avg(r.map(x=>x.accuracy)),row:[esc(label),a.length,Math.max(...a.map(x=>x.accuracy))+"%",pct(avg(r.map(x=>x.accuracy))),pct(avg(r.map(x=>x.onTime))),trend(f.map(x=>x.accuracy),5,false,2)]}});
-    const by=(title,key)=>{const g=group(list.filter(key),key);return g.length?"<h4>By "+title+"</h4>"+table([title,"Tries","Notes","On time"],g.map(([k,a])=>[k,a.length,pct(avg(a.slice(-20).map(x=>x.accuracy))),pct(avg(a.slice(-20).map(x=>x.onTime)))])):""};
+    const rows=group(list,a=>a.label||"Level "+a.level).map(([label,a])=>{const f=a.filter(full),r=analysis.level(a,x=>x.accuracy);return{n:a.length,name:esc(label),score:avg(r.map(x=>x.accuracy)),row:[esc(label),a.length,Math.max(...a.map(x=>x.accuracy))+"%",pct(avg(r.map(x=>x.accuracy))),pct(avg(r.map(x=>x.onTime))),trend(f.map(x=>x.accuracy),5,false,2)]}});
+    const by=(title,key)=>{const g=group(list.filter(key),key);return g.length?"<h4>By "+title+"</h4>"+table([title,"Tries","Notes","On time"],g.map(([k,a])=>[k,a.length,pct(avg(analysis.level(a,x=>x.accuracy).map(x=>x.accuracy))),pct(avg(analysis.level(a,x=>x.accuracy).map(x=>x.onTime)))])):""};
     const charts=group(list,a=>a.label||"Level "+a.level).slice(-6).reverse().map(([label,a])=>"<details><summary>Graphs: "+esc(label)+" ("+a.length+")</summary><div class='gwrap'>"+graphs.sight(a)+"</div></details>").join("");
-    return standouts(rows,3)+"<h4>Graphs</h4><div class='gwrap'>"+graphs.sight(list)+"</div>"+charts+"<h4>By exact settings</h4>"+table(["Settings","Tries","Best","Last 5 notes","Last 5 on time","Trend"],rows.map(r=>r.row))+by("hand",a=>a.hand)+by("key",a=>a.key);
+    return standouts(rows,3)+"<div id='sightPanel'></div><h4>Graphs</h4><div class='gwrap'>"+graphs.sight(list)+"</div>"+charts+"<h4>By exact settings</h4>"+table(["Settings","Tries","Best","Current notes","Current on time","Trend"],rows.map(r=>r.row))+by("hand",a=>a.hand)+by("key",a=>a.key);
   }
   function intervalsHTML(){
     if(!data.intervals.length)return"<p>Nothing yet.</p>";
     const share=a=>100*avg(a.map(x=>x.clean?1:0));
     const sets=group(data.intervals,x=>x.label),each=group(data.intervals.flatMap(x=>x.ivs||[]),v=>v[0]).map(([n,a])=>({n:a.length,name:n,score:100*avg(a.map(v=>v[1]?1:0))}));
-    return graphs.intervals(data.intervals)+"<h4>Each interval</h4>"+(each.length?standouts(each,5)+table(["Interval","Asked","First try (last 20)"],each.sort((a,b)=>a.score-b.score).map(e=>{const a=data.intervals.flatMap(x=>x.ivs||[]).filter(v=>v[0]===e.name).slice(-20);return[e.name,e.n,pct(100*avg(a.map(v=>v[1]?1:0)))]})):"<p>This fills in from your next interval session.</p>")+
+    return"<div id='ivPanel'></div>"+graphs.intervals(data.intervals)+"<h4>Each interval</h4>"+(each.length?standouts(each,5)+table(["Interval","Asked","First try (last 20)"],each.sort((a,b)=>a.score-b.score).map(e=>{const a=data.intervals.flatMap(x=>x.ivs||[]).filter(v=>v[0]===e.name).slice(-20);return[e.name,e.n,pct(100*avg(a.map(v=>v[1]?1:0)))]})):"<p>This fills in from your next interval session.</p>")+
     "<h4>By set and settings</h4>"+sets.map(([label,list])=>"<div class='card'><b>"+label+"</b>"+table(["Style","Answers","Starting notes","Answered","First try (last 20)","Avg time (last 20)","Speed trend"],group(list,x=>(x.split?"one at a time":"both")+"|"+(x.mic?"voice":"no mic")+"|"+(x.roots||"–")).map(([k,a])=>{const[st,m,roots]=k.split("|"),r=a.slice(-20);return[st,m,roots,a.length,pct(share(r)),(avg(r.filter(x=>x.ms!=null).map(x=>x.ms))/1000).toFixed(1)+"s",trend(a.filter(x=>x.ms!=null).map(x=>x.ms),20,true,200)]}))+"</div>").join("");
   }
   function addImprov(x){
@@ -106,6 +107,9 @@ const stats=(()=>{
     body.querySelectorAll("button").forEach(b=>b.onclick=()=>{const d=b.dataset;if(d.tab){view.tab=d.tab;view.song=null}else if(d.cat)view.cat=d.cat;else if(d.song)view.song=d.song;else if(d.all)view.song=null;show()});
     if(view.tab==="weak")weak.mount($("weakBox"),data);
     if(view.tab==="filter")statFilter.mount($("filterBox"),data);
+    if($("songPanel"))analysis.songPanel($("songPanel"),data.songs.filter(a=>a.piece===view.song));
+    if($("sightPanel"))analysis.sightPanel($("sightPanel"),data.sight.filter(a=>(a.cat||"old")===view.cat));
+    if($("ivPanel"))analysis.intervalPanel($("ivPanel"),data.intervals);
     deleters(body);
   }
 
