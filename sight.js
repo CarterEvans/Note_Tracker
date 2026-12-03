@@ -151,7 +151,7 @@ const sight=(()=>{
           if(!q("live").checked)for(const w of wrong)ghost(view,w,at.opts.hand);
           if(!r.expected)return;
           /* only the first full try at an exercise counts as sight reading */
-          let info=null;if(!at.tried&&(r.correct||r.wrong||r.extra)){at.tried=true;info=stats.addSight({cat:at.opts.cat,label:at.label,hand:at.opts.hand,key:at.opts.key,bpm},r)}
+          let info=null;if(!at.tried&&(r.correct||r.wrong||r.extra)){at.tried=true;info=stats.addSight({opts:at.opts,cat:at.opts.cat,label:at.label,hand:at.opts.hand,key:at.opts.key,bpm},r)}
           q("review").innerHTML=resultHTML(r,at.tried&&!info?"Retry (not counted in sight-reading stats)":"First read")+(info?info.html:"")+(q("names").checked?names():"");
           showReview(true);if(info&&info.praise)stats.cheer(info.praise)}})};
     if(left){q("msg").textContent="Study the music: "+left+"s";looking=setInterval(()=>{if(--left<=0)go();else q("msg").textContent="Study the music: "+left+"s"},1000)}else go();
@@ -162,7 +162,13 @@ const sight=(()=>{
   q("metro2").onchange=()=>{q("metro").checked=q("metro2").checked;save()};
   let timer;const refit=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(mode==="sight"&&onStage()&&view&&!run){painted=[];sizeSheet(view,"fit")}},300)};
   addEventListener("resize",refit);document.addEventListener("fullscreenchange",refit);
-  return{enter(){if(onStage()&&ex)draw()},
+  function preset(o){
+    screen(false);
+    if(o.opts){const s=o.opts;for(const[f,v]of[["cat",s.cat],["hand",s.hand],["key",s.key],["sig",s.beats],["count",s.measures],["jump",s.jump],["together",s.together?"1":"0"],["prog",s.prog],["rightLo",s.right[0]],["rightHi",s.right[1]],["leftLo",s.left[0]],["leftHi",s.left[1]]])q(f).value=v;
+      for(const f of["extra","sevenths","closest"])q(f).checked=s[f];for(const[g,v]of[["len",s.lengths],["iv",s.ivs],["qual",s.quals],["inv",s.invs]])document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=v.map(String).includes(e.value));q("rightOct").value=q("leftOct").value=""}
+    else{q("cat").value=o.cat;q("hand").value=o.hand;if(o.lo!==undefined){q(o.hand+"Lo").value=o.lo;q(o.hand+"Hi").value=o.hi;q(o.hand+"Oct").value=""}}
+    refresh();save();q("warn").textContent="Filled in from your practice suggestion."}
+  return{preset,enter(){if(onStage()&&ex)draw()},
     leave(){stop();leaveFull();marks.clear();screen(false);showReview(false)},play(n){run&&run.note(n)},color:n=>marks.get(n),generate:G.generate};
 })();
 window.sight=sight;

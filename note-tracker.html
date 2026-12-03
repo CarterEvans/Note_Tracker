@@ -356,7 +356,7 @@ document.querySelectorAll(".back").forEach(b=>b.onclick=()=>go("home"));
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("sel",x===b));for(const id of ["play","notation","settings"])$(id).hidden=id!==b.dataset.tab;if(b.dataset.tab==="notation"){drawScore();timed.refresh()}else timed.leaveTab();if(b.dataset.tab==="play")center()});
 render();drawScore();$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
 </script>
-<script src="filter.js"></script><script src="stats.js"></script>
+<script src="filter.js"></script><script src="weak.js"></script><script src="stats.js"></script>
 <script src="practice.js"></script>
 <script src="music.js"></script>
 <script src="sight.js"></script>

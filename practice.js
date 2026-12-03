@@ -172,6 +172,7 @@ const practice=(()=>{
   $("toSetup").onclick=back;$("prClose").onclick=()=>showReview(false);
   return{
     open(p,s,drawSheet){stop();piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
+    preset(o){const n=score.measures.length;q("hand").value=o.hand;q("from").value=Math.max(1,Math.min(n,o.from));q("to").value=Math.max(1,Math.min(n,o.to));q("speed").value=o.speed;q("loop").checked=!!o.loop;sync();$("pr-note").textContent="Filled in from your practice suggestion."},
     refit,
     running:()=>!!(run||loopTimer),
     close(){stop();leaveFull();token++;marks.clear()},stop,

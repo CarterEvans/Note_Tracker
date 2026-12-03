@@ -25,6 +25,8 @@ const music=(()=>{
   addEventListener("resize",refit);document.addEventListener("fullscreenchange",refit);
   $("libFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("libMsg").textContent="Reading…";
     try{const p=await library.add(f);$("libMsg").textContent="Added "+p.name}catch(x){$("libMsg").textContent=x.message}e.target.value="";showList()};
-  return{enter,showList,leave(){window.practice&&practice.stop()}};
+  /* open a piece with settings filled in, used by the practice suggestions */
+  async function goTo(id,o){go("music");await library.ready();const p=library.get(id);if(!p){showList();$("libMsg").textContent="That piece is no longer in your library.";return}await open(p);practice.preset(o)}
+  return{goTo,enter,showList,leave(){window.practice&&practice.stop()}};
 })();
 window.music=music;
