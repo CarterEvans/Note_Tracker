@@ -1,0 +1,96 @@
+# Piano Practice: project facets and morning checklist
+
+Page: https://carterevans.github.io/Note_Tracker/note-tracker.html
+
+Work through one facet at a time. Facet 1 comes first because the others depend on it.
+For every problem, note: **facet and step number, what you did, what you saw**, plus a screenshot.
+
+Nothing below has been tried on your real piano or mic unless you've already tried it.
+You confirmed that the piano playback worked and the sheet music appears.
+
+## 1. Setup and piano connection (about 5 min)
+- [ ] 1.1 Close and reopen the page in Chrome or Edge. The start screen shows Free, Interval, Music, Sight reading, Jazz improv and Statistics.
+- [ ] 1.2 Plug in the P-225, headphones in the piano, then tap **Connect piano** and allow MIDI.
+- [ ] 1.3 The status says "Connected:" with a device name.
+- [ ] 1.4 Check whether the metronome click reaches your headphones or comes from the computer.
+
+## 2. Free practice (about 15 min)
+### Live play
+- [ ] 2.1 Chords are named correctly, including an inversion such as C/E.
+- [ ] 2.2 Keys are blue with the pedal up and red with it down.
+### Notation and history
+- [ ] 2.3 Notes, dynamics and pedal marks appear on the free staff.
+- [ ] 2.4 **Export CSV** downloads a file. **Clear** keeps saved recordings.
+### Recordings
+- [ ] 2.5 Record in 4/4 and 3/4. The count-in and click work.
+- [ ] 2.6 The save prompt appears. Try both **Save** and **Discard**.
+- [ ] 2.7 Quarter and eighth notes land correctly. If not, adjust **Timing adjust**.
+- [ ] 2.8 Play, pause, drag the progress bar and tap a measure. No notes stick.
+- [ ] 2.9 Rename, delete, and reload the page to confirm saving.
+
+## 3. Interval practice (about 15 min)
+### Without voice
+- [ ] 3.1 Mix several sets. Try **White keys** and **All 12**.
+- [ ] 3.2 **Both inversions** works.
+- [ ] 3.3 **One at a time** hides the starting note and accepts smaller or larger correctly.
+- [ ] 3.4 **Skip, Repeat, Pause, End** and **I said it wrong** work.
+- [ ] 3.5 10 first-try answers in a row shows "Good job!".
+### With a good mic
+- [ ] 3.6 Choose the real mic (not the piano) as input. Turn on **Voice answers** before Start and check "Heard:".
+- [ ] 3.7 Say the interval, then play it. Try major/minor 2nds, 3rds, 6ths, 7ths, 4th, 5th and tritone.
+- [ ] 3.8 Say "pause", "resume", "repeat" and "skip".
+- [ ] 3.9 Write down any word it often mishears.
+
+## 4. Music practice (about 20 min)
+### Library and sheet music
+- [ ] 4.1 The Minuet displays and is readable.
+- [ ] 4.2 Import another MusicXML file, rename it, then delete it.
+### Tempo mode
+- [ ] 4.3 Right hand, measures 1-4, 50% speed. The highlight follows the right measure.
+- [ ] 4.4 Notes turn green or red on the sheet and piano.
+- [ ] 4.5 Play a wrong note, skip one and add one. Compare with the results.
+- [ ] 4.6 Playing carefully on the click should score as on time. If not, adjust timing (+50/+100 if marked late).
+- [ ] 4.7 Left hand and both hands.
+- [ ] 4.8 **Loop**, **Play repeats**, metronome off, **Live feedback** off.
+- [ ] 4.9 **P-225 plays the other hand**. Stopping leaves no stuck notes.
+- [ ] 4.10 Tap a trouble measure in the results to practice it.
+
+## 5. Sight reading (about 10 min)
+- [ ] 5.1 Levels 1, 2 and 3 display real notation and are playable.
+- [ ] 5.2 The "Look first" countdown works.
+- [ ] 5.3 The first try counts; a retry says it isn't counted.
+- [ ] 5.4 **Note names afterward** matches the music.
+- [ ] 5.5 Is each level too easy or too hard?
+
+## 6. Jazz improv (about 20 min, new and least proven)
+- [ ] 6.1 12-bar blues, major ii-V-I and minor ii-V-i show the right chords in two or three keys.
+- [ ] 6.2 Backing chords sound right on the P-225 and stop when you stop.
+- [ ] 6.3 Swing on, with clicks on 2 and 4. Then swing off. Then 3/4.
+- [ ] 6.4 Play a careful take and a deliberately sloppy one. Do the timing scores differ sensibly?
+- [ ] 6.5 Play mostly chord tones, then many outside notes. Does the harmony score differ?
+- [ ] 6.6 Do the written comments match what you heard yourself do?
+- [ ] 6.7 **Replay** plays your take with backing. The measure highlight follows.
+- [ ] 6.8 The notation of your take shows chord symbols and is roughly what you played (rounded to eighths).
+
+## 7. Statistics, rewards and backup (about 10 min)
+- [ ] 7.1 Songs, Sight reading, Intervals and Jazz improv show your attempts.
+- [ ] 7.2 "Good job!" appears for a real new best and doesn't feel too frequent.
+- [ ] 7.3 **Export backup** downloads a file.
+- [ ] 7.4 Restore it (this replaces data on that device) and confirm recordings and stats return.
+
+## Backlog (not built)
+| Facet | Item |
+|---|---|
+| Music practice | Solo mode; scoring note length, chords, dynamics, pedal and fluency |
+| Statistics | Pattern statistics (scale runs, arpeggios, chord switching) |
+| Free practice | Sixteenths and triplets in recordings |
+| Jazz improv | More progressions, styles and backing patterns; saved takes |
+| General | Sync between devices |
+
+## Suggested order for fixes
+1. Anything broken in connection or playback
+2. Timing accuracy (affects Music, Sight reading and Improv)
+3. Note checking and sheet highlighting
+4. Voice recognition
+5. Improv scoring rules
+6. Backlog features

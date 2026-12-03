@@ -1,6 +1,6 @@
 /* Saved statistics, "Good job!" messages, overview screen and backup */
 const stats=(()=>{
-  const KEY="pianoStats";let data={songs:[],sight:[],intervals:[]},saveFailed=false;
+  const KEY="pianoStats";let data={songs:[],sight:[],intervals:[],improv:[]},saveFailed=false;
   try{data={...data,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
   function save(){try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}}
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,pct=v=>Math.round(v)+"%",day=t=>new Date(t).toLocaleDateString();
@@ -69,7 +69,16 @@ const stats=(()=>{
     const groups={};for(const x of data.intervals){const k=x.label+"|"+(x.split?"one at a time":"both")+"|"+(x.mic?"voice":"no mic");(groups[k]=groups[k]||[]).push(x)}
     return table(["Set","Style","Answered","First try (last 20)","Avg time (last 20)","Speed trend"],Object.entries(groups).sort().map(([k,a])=>{const[label,style,m]=k.split("|"),r=a.slice(-20);return[label,style+", "+m,a.length,pct(100*avg(r.map(x=>x.clean?1:0))),(avg(r.map(x=>x.ms))/1000).toFixed(1)+"s",trend(a.map(x=>x.ms),20,true,200)]}));
   }
-  function show(){$("statsBody").innerHTML="<h3>Songs</h3>"+songsHTML()+"<h3>Sight reading</h3>"+sightHTML()+"<h3>Intervals</h3>"+intervalsHTML()}
+  function addImprov(x){
+    const prior=data.improv.filter(a=>a.prog===x.prog&&!a.partial),a={date:Date.now(),...x};data.improv.push(a);if(data.improv.length>500)data.improv.shift();save();
+    let praise=null;if(!a.partial&&prior.length){const v=[...prior,a].map(p=>p.overall);
+      if(a.overall>Math.max(...prior.map(p=>p.overall)))praise="Your best "+a.name+" score yet: "+a.overall+".";
+      else if(v.length>=10&&avg(v.slice(-5))-avg(v.slice(-10,-5))>=4&&!(v.length>10&&avg(v.slice(-6,-1))-avg(v.slice(-11,-6))>=4))praise="Your "+a.name+" improv is steadily improving."}
+    return{praise};
+  }
+  function improvHTML(){const g={};for(const a of data.improv)(g[a.name]=g[a.name]||[]).push(a);
+    return table(["Progression","Takes","Best","Timing","Harmony","Phrasing","Variety","Trend"],Object.entries(g).map(([n,a])=>{const r=a.slice(-5),m=k=>Math.round(avg(r.map(x=>x[k]))),f=a.filter(full);return[n,a.length,f.length?Math.max(...f.map(x=>x.overall)):"–",m("timing"),m("harmony"),m("phrasing"),m("variety"),trend(f.map(x=>x.overall),5,false,3)]}))+(data.improv.length?"<p><small>Timing, harmony, phrasing and variety average your last 5 takes.</small></p>":"")}
+  function show(){$("statsBody").innerHTML="<h3>Songs</h3>"+songsHTML()+"<h3>Sight reading</h3>"+sightHTML()+"<h3>Intervals</h3>"+intervalsHTML()+"<h3>Jazz improv</h3>"+improvHTML()}
 
   /* backup: statistics, library, saved recordings and preferences */
   const EXTRA=["pianoTakes","ivPrefs","prPrefs"];
@@ -82,12 +91,12 @@ const stats=(()=>{
     try{const b=JSON.parse(await file.text());if(b.app!=="piano-practice"||!b.stats||!Array.isArray(b.stats.songs))throw Error();
       if(!confirm("Replace the statistics and recordings on this device with the backup?"))return;
       await library.ready();await library.restore((b.pieces||[]).filter(p=>p&&p.id&&typeof p.xml==="string"));
-      data={songs:[],sight:[],intervals:[],...b.stats};save();for(const k of EXTRA)if(b.local&&typeof b.local[k]==="string")localStorage.setItem(k,b.local[k]);
+      data={songs:[],sight:[],intervals:[],improv:[],...b.stats};save();for(const k of EXTRA)if(b.local&&typeof b.local[k]==="string")localStorage.setItem(k,b.local[k]);
       location.reload();
     }catch(e){$("backupMsg").textContent="That file couldn't be restored."}
   }
   $("backup").onclick=backup;$("restore").onchange=e=>{if(e.target.files[0])restore(e.target.files[0]);e.target.value=""};
-  return{addSong,addSight,status,cheer,show,judge,
+  return{addSong,addSight,addImprov,status,cheer,show,judge,
     addInterval(x){data.intervals.push({date:Date.now(),...x});if(data.intervals.length>4000)data.intervals.shift();save();return data.intervals[data.intervals.length-1]},
     intervals:()=>data.intervals,save};
 })();
