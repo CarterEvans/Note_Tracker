@@ -5,4 +5,4 @@
 - [x] 2b Weak patterns: scale runs, 1/2-octave arpeggios, broken chords, chord switching, leaps, repeated notes, turns, double notes, hands together
 - [x] 3 Automatic graphs per exercise
 - [x] 4 Saved filters, CSV export, custom graph builder
-- [ ] 5 Tempo changes within a piece
+- [x] 5 Tempo changes within a piece

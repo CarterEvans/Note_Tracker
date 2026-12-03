@@ -42,8 +42,9 @@ function parseScore(xml){
   function readPart(pt,forcedStaff){
     let div=1,beats=4,type=4,dyn="",fifths=0;const clef={1:["G",2,0],2:["F",4,0]};
     return [...pt.children].filter(m=>m.tagName==="measure").map(m=>{
-      let t=0,max=0,prev=0;const notes=[],clefs=[1,2].map(n=>({at:0,staff:n,c:[...clef[n]]})),info={clefs,number:m.getAttribute("number"),notes,forward:false,backward:false,ending:null,endingStop:false};
+      let t=0,max=0,prev=0;const tempos=[],notes=[],clefs=[1,2].map(n=>({at:0,staff:n,c:[...clef[n]]})),info={tempos,clefs,number:m.getAttribute("number"),notes,forward:false,backward:false,ending:null,endingStop:false};
       for(const el of m.children){
+        const snd=el.tagName==="sound"?el:el.tagName==="direction"?el.querySelector("sound[tempo]"):null;if(snd&&+snd.getAttribute("tempo")>0)tempos.push({at:t,bpm:+snd.getAttribute("tempo")});
         if(el.tagName==="attributes"){if(el.querySelector("key fifths"))fifths=num(el,"key fifths");for(const c of el.querySelectorAll("clef")){const n=forcedStaff||+c.getAttribute("number")||1,v=[c.querySelector("sign").textContent,num(c,"line"),num(c,"clef-octave-change")];clef[n]=v;clefs.push({at:t,staff:n,c:v})}if(el.querySelector("divisions"))div=num(el,"divisions");if(el.querySelector("time beats")){beats=num(el,"time beats");type=num(el,"time beat-type")}}
         else if(el.tagName==="direction"){const d=el.querySelector("dynamics");if(d&&d.firstElementChild)dyn=d.firstElementChild.tagName}
         else if(el.tagName==="backup")t-=num(el,"duration")/div;
@@ -88,23 +89,30 @@ function playOrder(measures,repeats){
 }
 
 /* Expected notes for a section. from/to are 0-based written measure indexes. */
-function buildTimeline(score,{from=0,to=score.measures.length-1,repeats=false,hand="both"}={}){
+function buildTimeline(score,{from=0,to=score.measures.length-1,repeats=false,hand="both",tempos=false}={}){
+  /* tempo in force at the start of each written measure */
+  let now=score.tempo,base=null;const starts=score.measures.map(m=>{const s=now;for(const c of m.tempos||[])now=c.bpm;return s});
   const notes=[],other=[],bars=[],open={};let t=0;
   for(const i of playOrder(score.measures,repeats)){
     if(i<from||i>to)continue;
-    const m=score.measures[i];bars.push({i,at:t,length:m.length,beats:m.beats,type:m.type});
+    const m=score.measures[i],changes=tempos?m.tempos||[]:[];
+    let opening=tempos?starts[i]:score.tempo;for(const c of changes)if(c.at<.001)opening=c.bpm;if(base===null)base=opening;
+    /* stretch written time so that slower passages take longer, measured in beats at the opening tempo */
+    const warp=x=>{let from=0,bpm=opening,sum=0;for(const c of changes){if(c.at>=x)break;sum+=(c.at-from)*base/bpm;from=c.at;bpm=c.bpm}return sum+(x-from)*base/bpm};
+    const length=warp(m.length);bars.push({i,at:t,length,written:m.length,warp,beats:m.beats,type:m.type});
     for(const n of [...m.notes].sort((a,b)=>a.at-b.at)){
       const key=n.staff+":"+n.midi;
-      if(n.tieStop&&open[key]){open[key].dur+=n.dur;if(!n.tieStart)delete open[key];continue}
-      const x={at:t+n.at,dur:n.dur,midi:n.midi,staff:n.staff,m:i,rel:n.at,dyn:n.dyn};
+      const dur=warp(n.at+n.dur)-warp(n.at);
+      if(n.tieStop&&open[key]){open[key].dur+=dur;if(!n.tieStart)delete open[key];continue}
+      const x={at:t+warp(n.at),dur,midi:n.midi,staff:n.staff,m:i,rel:n.at,dyn:n.dyn};
       if(n.tieStart)open[key]=x;
       const mine=hand==="both"||(hand==="right"?n.staff===1:n.staff>1);
       (mine?notes:other).push(x);
     }
-    t+=m.length;
+    t+=length;
   }
   const by=(a,b)=>a.at-b.at||a.midi-b.midi;
-  return{notes:notes.sort(by),other:other.sort(by),bars,length:t};
+  return{notes:notes.sort(by),other:other.sort(by),bars,length:t,base:base||score.tempo};
 }
 
 let osmdLoading=null;

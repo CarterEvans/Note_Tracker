@@ -29,8 +29,8 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
   const msq=60000/bpm,first=tl.bars[0],beatQ=4/first.type,countBeats=countIn?first.beats:0,lead=300+countBeats*beatQ*msq;
   const t0=startAt??performance.now()+lead,expected=tl.notes.map(n=>({...n,ms:n.at*msq,end:(n.at+n.dur)*msq})),played=[],taken=new Set();
   const clicks=[];for(let b=-countBeats;b<0;b++)clicks.push({q:b*beatQ,accent:b===-countBeats,count:true,n:b+countBeats+1});
-  for(const bar of tl.bars){const q=4/bar.type,full=bar.beats*q,offset=bar.length<full-.01?full-bar.length:0;
-    for(let b=0;b<bar.beats;b++){const at=b*q-offset;if(at>=-.001&&at<bar.length-.001)clicks.push({q:bar.at+at,accent:b===0,n:b+1,m:bar.i})}}
+  for(const bar of tl.bars){const q=4/bar.type,full=bar.beats*q,written=bar.written??bar.length,offset=written<full-.01?full-written:0;
+    for(let b=0;b<bar.beats;b++){const at=b*q-offset;if(at>=-.001&&at<written-.001)clicks.push({q:bar.at+(bar.warp?bar.warp(at):at),accent:b===0,n:b+1,m:bar.i})}}
   let ac=null,ci=0,measure=-1,over=false,near=false,out=playback.length?midiOut():null,oi=0;
   const other=[];if(out)for(const n of playback){other.push([n.at*msq,144,n.midi,volume]);other.push([(n.at+n.dur)*msq-15,128,n.midi,0])}other.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
   try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
@@ -58,7 +58,7 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
       let best=-1;expected.forEach((e,i)=>{if(!taken.has(i)&&e.midi===midiNote&&Math.abs(ms-e.ms)<=HIT&&(best<0||Math.abs(ms-e.ms)<Math.abs(ms-expected[best].ms)))best=i});
       /* notes belonging to the hand you aren't practising are ignored */
       if(best<0&&tl.other.some(o=>o.midi===midiNote&&Math.abs(ms-o.at*msq)<=HIT))return;
-      let bar=tl.bars[0];for(const b of tl.bars)if(ms>=b.at*msq)bar=b;const rel=Math.max(0,ms/msq-bar.at);played.push({ms,midi:midiNote,m:bar.i});
+      let bar=tl.bars[0];for(const b of tl.bars)if(ms>=b.at*msq)bar=b;const rel=Math.max(0,(ms/msq-bar.at)*(bar.written?bar.written/bar.length:1));played.push({ms,midi:midiNote,m:bar.i});
       if(best>=0){taken.add(best);onJudge&&onJudge("ok",expected[best],ms-expected[best].ms)}else onJudge&&onJudge("wrong",{midi:midiNote,m:bar.i,at:rel})}};
 }
 
@@ -69,7 +69,7 @@ const resultHTML=(r,title="Results")=>{
 const practice=(()=>{
   let piece,score,view=null,make=null,run=null,next=null,marks=new Map(),painted=[],misses=[],loopTimer=null,token=0,pass=0,drag=null,anchor=null,dragged=false;
   const q=i=>$("pr-"+i);
-  const SAVED=[["hand","value"],["speed","value"],["metro","checked"],["live","checked"],["adj","value"],["play","value"],["vol","value"],["mode","value"],["wait","value"],["times","value"],["size","value"]];
+  const SAVED=[["hand","value"],["speed","value"],["metro","checked"],["live","checked"],["adj","value"],["play","value"],["vol","value"],["mode","value"],["wait","value"],["times","value"],["size","value"],["tempos","checked"]];
   const onStage=()=>!$("songStage").hidden;
   function build(){
     const n=score.measures.length;
@@ -77,7 +77,7 @@ const practice=(()=>{
     <fieldset><legend>Practice</legend><label>I'm practising <select id="pr-hand"><option value="both">both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></label><br>
     <label>Speed <input id="pr-speed" type="range" min="25" max="120" step="5" value="60"> <b class="pr-bpm"></b></label><br>
     <label><input type="checkbox" id="pr-metro" checked> Metronome</label><label><input type="checkbox" id="pr-live" checked> Live feedback</label><br>
-    <label title="Play sections twice where the score has repeat signs"><input type="checkbox" id="pr-rep"> Follow repeat signs</label><br>
+    <label title="Play sections twice where the score has repeat signs"><input type="checkbox" id="pr-rep"> Follow repeat signs</label><label><input type="checkbox" id="pr-tempos" checked> Follow tempo changes</label><br>
     <label>Sheet size <select id="pr-size"><option value="fit">fit to window</option><option value="0.7">small</option><option value="0.9">medium</option><option value="1.2">large</option><option value="1.5">extra large</option></select></label><br>
     <label>Timing adjust (ms) <input id="pr-adj" type="number" step="10" value="0"></label></fieldset>
     <fieldset><legend>Loop</legend><label><input type="checkbox" id="pr-loop"> <b>Loop this section</b></label><br>
@@ -129,7 +129,7 @@ const practice=(()=>{
   function idle(){q("go").textContent="▶ Start";q("beat").textContent="";marks.clear();paint([...held.keys()])}
   /* one pass through the section. With startAt, it follows the previous pass without a break. */
   function start(startAt){
-    const s=settings(),part={from:s.from-1,to:s.to-1,repeats:s.repeats},tl=buildTimeline(score,{...part,hand:s.hand});
+    const s=settings(),part={from:s.from-1,to:s.to-1,repeats:s.repeats,tempos:q("tempos").checked},tl=buildTimeline(score,{...part,hand:s.hand});
     if(!tl.notes.length){q("live-msg").textContent="There are no notes for that hand in those measures.";idle();return}
     const who=q("play").value,playback=who==="none"?[]:buildTimeline(score,{...part,hand:who}).notes,chained=startAt!==undefined,number=++pass;
     clearTimeout(loopTimer);loopTimer=null;
@@ -138,7 +138,7 @@ const practice=(()=>{
       clearMarks();anchor=null;shade();markMeasure(view,tl.bars[0].i);q("go").textContent="■ Stop"}
     let fresh=chained,mine;const wrong=[];
     const again=()=>q("loop").checked&&(+q("times").value===0||number<+q("times").value);
-    mine=tempoRun({tl,bpm:score.tempo*s.speed/100,metronome:()=>q("metro").checked,playback,volume:+q("vol").value,adjust:+q("adj").value||0,countIn:!chained,startAt,
+    mine=tempoRun({tl,bpm:tl.base*s.speed/100,metronome:()=>q("metro").checked,playback,volume:+q("vol").value,adjust:+q("adj").value||0,countIn:!chained,startAt,
       onNearEnd:end=>{if(run===mine&&!next&&q("mode").value==="instant"&&again())next=start(end)},
       onBeat:c=>q("beat").textContent=c.count?"Count-in: "+countWord(c.n-1,tl.bars[0].beats):"Measure "+(c.m+1)+", beat "+c.n+(q("loop").checked?" · time "+number:""),
       onMeasure:m=>{if(fresh){fresh=false;clearMarks()}markMeasure(view,m)},

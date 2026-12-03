@@ -85,11 +85,19 @@ You confirmed that the piano playback worked and the sheet music appears.
 - [ ] 7.3 **Export backup** downloads a file.
 - [ ] 7.4 Restore it (this replaces data on that device) and confirm recordings and stats return.
 
+## 8. New on Dec 3 (check these first)
+- [ ] 8.1 Music practice: Setup screen, **Practice ›**, **‹ Setup**, speed and metronome on the practice screen, full screen.
+- [ ] 8.2 Sight reading: each category, your own note ranges, **Next** keeps settings.
+- [ ] 8.3 Wrong notes appear in red at the right place on the real sheet music.
+- [ ] 8.4 Statistics > **What to practise**: **Set it up** fills in a sensible exercise.
+- [ ] 8.5 Statistics: graphs per song and exercise; **Filter**, saved views, **Export spreadsheet**, **My graph**.
+- [ ] 8.6 **Follow tempo changes** with Merry-Go-Round of Life (measures 49-50 are faster).
+
 ## Backlog (not built)
 | Facet | Item |
 |---|---|
 | Music practice | Solo mode; scoring note length, chords, dynamics, pedal and fluency |
-| Statistics | Pattern statistics (scale runs, arpeggios, chord switching) |
+| Statistics | Weak patterns for sight reading; recording dynamics, pedal and note length |
 | Free practice | Sixteenths and triplets in recordings |
 | Jazz improv | More progressions, styles and backing patterns; saved takes |
 | General | Sync between devices |
