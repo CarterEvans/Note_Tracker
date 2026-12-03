@@ -2,9 +2,8 @@
 const OSMD_URL="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-/* spoken count-in: "one, two, ready, go" (shorter bars drop numbers) */
-function countWord(i,n){const left=n-i;if(left===1)return"go";if(left===2&&n>1)return"ready";return["one","two","three","four","five","six"][i]||String(i+1)}
-function sayCount(word){try{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(word);u.lang="en-US";u.rate=1.4;speechSynthesis.speak(u)}catch(e){}}
+/* count-in by metronome: a click on every beat, with the last beat split in two (in 4/4: quarter quarter quarter eighth eighth) */
+function countWord(i,n){return i===n-1?(i+1)+" &":String(i+1)}
 
 const db={
   open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open("pianoLibrary",1);r.onupgradeneeded=()=>r.result.createObjectStore("pieces",{keyPath:"id"});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},

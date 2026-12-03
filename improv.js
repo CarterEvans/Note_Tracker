@@ -107,7 +107,8 @@ const improv=(()=>{
     const timer=setInterval(()=>{const el=performance.now()-t0;
       while(beat*msq<=el&&beat<s.chords.length*s.beats){const inBar=((beat%s.beats)+s.beats)%s.beats;
         if(ac&&(beat<0||(q("metro").checked&&(!q("two").checked||s.beats!==4||inBar%2===1)))){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=inBar===0?1500:1000;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06)}
-        if(beat<0){q("beat").textContent="Count-in: "+countWord(inBar,s.beats);sayCount(countWord(inBar,s.beats))}else{const m=Math.floor(beat/s.beats);q("beat").textContent="Measure "+(m+1)+" of "+s.chords.length+", beat "+(inBar+1);if(m!==measure){measure=m;showChord(s,m)}}beat++}
+        if(ac&&beat===-1){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+msq/2000;o.frequency.value=1000;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06)}
+        if(beat<0){q("beat").textContent="Count-in: "+countWord(inBar,s.beats)}else{const m=Math.floor(beat/s.beats);q("beat").textContent="Measure "+(m+1)+" of "+s.chords.length+", beat "+(inBar+1);if(m!==measure){measure=m;showChord(s,m)}}beat++}
       try{while(ai<acc.length&&acc[ai][0]<=el){const[,a,b,c]=acc[ai++];out.send([a,b,c])}}catch(e){ai=acc.length}
       if(el>=length)run.stop()},10);
   }

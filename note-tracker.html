@@ -98,8 +98,8 @@ function persist(){try{localStorage.setItem(KEY,JSON.stringify({takes,count}));$
 const rel=()=>performance.now()-t0-(+$("adj").value||0);
 const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 function click(time,accent){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=accent?1500:1000;g.gain.setValueAtTime(.3,time);g.gain.exponentialRampToValueAtTime(.001,time+.05);o.connect(g).connect(audio.destination);o.start(time);o.stop(time+.06)}
-function tick(){const q=e8*2/1000;while(a0+nextClick*q<audio.currentTime+.2){if(nextClick<beats||$("click").checked)click(a0+nextClick*q,nextClick%beats===0);nextClick++}
-  const b=Math.floor((performance.now()-t0)/(e8*2));if(b<0&&b>=-beats&&b!==tick.said){tick.said=b;sayCount(countWord(b+beats,beats))}$("beat").textContent=b<0?"Count-in: "+countWord(Math.max(0,b+beats),beats):"Measure "+(Math.floor(b/beats)+1)+", beat "+(b%beats+1)}
+function tick(){const q=e8*2/1000;while(a0+nextClick*q<audio.currentTime+.2){if(nextClick<beats||$("click").checked)click(a0+nextClick*q,nextClick%beats===0);if(nextClick===beats-1)click(a0+(nextClick+.5)*q,false);nextClick++}
+  const b=Math.floor((performance.now()-t0)/(e8*2));$("beat").textContent=b<0?"Count-in: "+countWord(Math.max(0,b+beats),beats):"Measure "+(Math.floor(b/beats)+1)+", beat "+(b%beats+1)}
 function start(){if(pendingTake)return;pause();const bpm=Math.min(200,Math.max(40,+$("bpm").value||80));$("bpm").value=bpm;beats=+$("sig").value;e8=30000/bpm;
   rc={bpm,beats,notes:[],peds:[],ev:[]};if(pedal){rc.ev.push([0,2,1]);rc.peds.push({k:0,s:"Ped."})}
   audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume();a0=audio.currentTime+.15;nextClick=0;t0=performance.now()+150+beats*e8*2;on_=true;tick.said=null;

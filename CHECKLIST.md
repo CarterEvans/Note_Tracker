@@ -58,7 +58,7 @@ You confirmed that the piano playback worked and the sheet music appears.
 - [ ] 4.8c The sheet follows you with no visible scroll bars. Try each **Sheet size**.
 - [ ] 4.8d **Full screen** and **☰ Settings** work, and the sheet redraws to fit.
 - [ ] 4.8e The piano pictures in free and music practice fill the bottom of your laptop screen.
-- [ ] 4.8f The spoken count-in finishes before the first note.
+- [ ] 4.8f The count-in clicks are quarter, quarter, quarter, eighth, eighth (in 4/4), then the normal metronome.
 - [ ] 4.9 **Audio** tab: have the P-225 play the whole piece, left only, right only, and nothing. Change volume. Stopping leaves no stuck notes.
 - [ ] 4.10 Tap a trouble measure in the results to practice it.
 

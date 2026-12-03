@@ -38,6 +38,7 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
   const msq=60000/bpm,first=tl.bars[0],beatQ=4/first.type,countBeats=countIn?first.beats:0,lead=300+countBeats*beatQ*msq;
   const t0=startAt??performance.now()+lead,expected=tl.notes.map(n=>({...n,ms:n.at*msq,end:(n.at+n.dur)*msq})),played=[],taken=new Set();
   const clicks=[];for(let b=-countBeats;b<0;b++)clicks.push({q:b*beatQ,accent:b===-countBeats,count:true,n:b+countBeats+1});
+  if(countBeats)clicks.push({q:-beatQ/2,count:true,half:true});
   for(const bar of tl.bars){const q=4/bar.type,full=bar.beats*q,written=bar.written??bar.length,offset=written<full-.01?full-written:0;
     for(let b=0;b<bar.beats;b++){const at=b*q-offset;if(at>=-.001&&at<written-.001)clicks.push({q:bar.at+(bar.warp?bar.warp(at):at),accent:b===0,n:b+1,m:bar.i})}}
   let ac=null,ci=0,measure=-1,over=false,near=false,out=playback.length?midiOut():null,oi=0;
@@ -48,7 +49,7 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
   const timer=setInterval(()=>{
     const el=performance.now()-t0;
     while(ci<clicks.length&&clicks[ci].q*msq<=el+120){const c=clicks[ci++];if(c.count||metronome())beep(c)}
-    while(bi<clicks.length&&clicks[bi].q*msq<=el){const c=clicks[bi++];if(c.count)sayCount(countWord(c.n-1,countBeats));onBeat&&onBeat(c)}
+    while(bi<clicks.length&&clicks[bi].q*msq<=el){const c=clicks[bi++];if(!c.half&&onBeat)onBeat(c)}
     let m=null;for(const b of tl.bars)if(el>=b.at*msq)m=b.i;if(m!==null&&m!==measure){measure=m;onMeasure&&onMeasure(m)}
     try{while(oi<other.length&&other[oi][0]<=el){const[,s,n,v]=other[oi++];out.send([s,n,v])}}catch(e){oi=other.length}
     expected.forEach((e,i)=>{if(!taken.has(i)&&!shown.has(i)&&el-adjust>e.ms+HIT){shown.add(i);onJudge&&onJudge("missed",e)}});
