@@ -31,9 +31,13 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 #play{position:fixed;inset:0;display:flex;flex-direction:column;background:#14161c}#play[hidden],.drop[hidden]{display:none}
 #topBar{display:flex;align-items:center;gap:8px;padding:6px 10px;flex-wrap:wrap}#topBar b{margin-right:auto;font-size:20px}#homeStatus{font-size:13px;color:#aaa}#topBar .icon{font-size:22px;padding:4px 14px}
 .drop{position:absolute;right:10px;top:58px;z-index:4;background:#1e222d;border:1px solid #555;border-radius:12px;padding:10px;width:min(300px,calc(100% - 20px));max-height:70vh;overflow:auto;box-shadow:0 8px 30px #000a}.drop button{display:block;width:100%;margin:6px 0}.drop #midiCheck,.drop #status{font-size:13px;color:#aaa}
-#space{flex:1;min-height:0}#dock{display:flex;align-items:flex-end;gap:12px;padding:0 10px 8px;flex-wrap:wrap}#rc{text-align:left;margin:0}#names{flex:1;min-width:160px}#sheet{width:min(42%,620px);max-height:48vh;overflow:auto}
+#space{flex:1;min-height:0}#dock{display:flex;align-items:flex-end;gap:12px;padding:0 10px;flex-wrap:wrap}#rc{text-align:left;margin:0 0 4px}#rc #rec{margin-left:0}#names{flex:1;min-width:160px;margin-bottom:8px}
+.rcRow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.stepper{display:inline-flex;align-items:stretch;vertical-align:middle;border:1px solid #555;border-radius:8px;overflow:hidden}#rc .stepper input{width:56px;border:0;border-radius:0;padding:6px;text-align:center;font:inherit;-moz-appearance:textfield}.stepper input::-webkit-inner-spin-button{-webkit-appearance:none}.arrows{display:flex;flex-direction:column}.arrows button{margin:0;border:0;border-radius:0;padding:0 8px;font-size:11px;line-height:18px;flex:1;touch-action:none}
+#sigBtn{margin:0;padding:2px 6px;background:#fff;border:1px solid #555;line-height:0}
+/* the staff waits behind the keyboard until its tab is pulled */
+#drawer{width:min(42%,620px);display:flex;flex-direction:column;align-items:flex-end}#staffTab{margin:0 12px 0 0;padding:5px 18px;border-radius:10px 10px 0 0;border-bottom:0;font-size:14px}#sheetWrap{width:100%;max-height:0;overflow:hidden;visibility:hidden;transition:max-height .3s ease,visibility .3s}#drawer.open #sheetWrap{max-height:48vh;visibility:visible}#sheet{max-height:48vh;overflow:auto;border-radius:8px 8px 0 0}
 #free #freePiano #scroll{margin:0;overflow-x:auto}#free #freePiano #piano,.pianoSlot #piano{width:100%;min-width:0;height:auto}
-@media (max-width:700px){#sheet{width:100%;order:-1}#free #freePiano #piano,.pianoSlot #piano{min-width:900px}}
+@media (max-width:700px){#drawer{width:100%}#free #freePiano #piano,.pianoSlot #piano{min-width:900px}}
 #notation{max-width:1100px;margin:0 auto}
 </style></head><body>
 <div id="free"><section id="play">
@@ -41,9 +45,11 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 <div id="menu" class="drop" hidden><button id="goIv">Interval practice</button><button id="goMusic">Music practice</button><button id="goSight">Sight reading</button><button id="goImprov">Jazz improv</button><button id="goRec">Saved recordings</button></div>
 <div id="settings" class="drop" hidden><button id="goStats">📊 Statistics</button><button id="connect">Connect piano</button><div id="status">Not connected.</div><div id="midiCheck"></div><div id="tm"><label>Timing adjust (ms) <input id="adj" type="number" value="0" step="10"></label></div><button id="csv">Export CSV</button><button id="clear">Clear</button><button id="ped">Pedal: up</button></div>
 <div id="space"></div>
-<div id="dock"><div id="rc"><label>BPM <input id="bpm" type="number" min="40" max="200" value="80"></label><label>Time <select id="sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><br><label><input id="click" type="checkbox" checked> Metronome</label><br><button id="rec" title="Shift+R">● Record</button> <small>Shift+R</small><div id="beat"></div></div>
+<div id="dock"><div id="rc"><button id="rec" title="Shift+R">● Record</button> <small>Shift+R</small>
+<div class="rcRow"><div><label class="metro"><input id="click" type="checkbox" checked> Metronome</label> <span class="stepper"><input id="bpm" type="number" min="40" max="200" value="80" aria-label="Beats per minute"><span class="arrows"><button type="button" data-d="1" aria-label="Faster">▲</button><button type="button" data-d="-1" aria-label="Slower">▼</button></span></span> bpm</div>
+<button type="button" id="sigBtn" title="Change time signature"></button><select id="sig" hidden><option value="4">4/4</option><option value="3">3/4</option></select></div><div id="beat"></div></div>
 <div id="names"><div id="chord">–</div><div id="notes"></div></div>
-<div id="sheet"><svg id="staff"></svg></div></div>
+<div id="drawer"><button type="button" id="staffTab" aria-expanded="false">▲ Notation</button><div id="sheetWrap"><div id="sheet"><svg id="staff"></svg></div></div></div></div>
 <div id="freePiano"><div id="scroll"><svg id="piano" viewBox="0 0 1040 120" preserveAspectRatio="none"></svg></div></div></section>
 <section id="notation" hidden><button id="recBack">‹ Home</button><h3>Saved recordings</h3><div id="saveNote"></div><div id="sheets"></div><h3>Note log</h3>
 <table><thead><tr><th>Time (s)</th><th>Event</th><th>Name</th><th>Held (s)</th></tr></thead><tbody id="log"></tbody></table></section>
@@ -374,6 +380,17 @@ function menus(open){for(const id of ["menu","settings"])$(id).hidden=id!==open}
 $("menuBtn").onclick=()=>menus($("menu").hidden?"menu":null);$("gearBtn").onclick=()=>menus($("settings").hidden?"settings":null);
 $("space").onclick=()=>menus();
 $("goRec").onclick=()=>{menus();tab("notation")};$("recBack").onclick=()=>tab("play");
+/* metronome arrows: click for one step, hold to keep going */
+let stepT=null;const bump=d=>{const e=$("bpm");if(!e.disabled)e.value=Math.min(200,Math.max(40,(+e.value||80)+d))},letGo=()=>{clearTimeout(stepT);clearInterval(stepT)};
+document.querySelectorAll(".arrows button").forEach(b=>{const d=+b.dataset.d;b.onpointerdown=e=>{if(e.button>0)return;letGo();bump(d);stepT=setTimeout(()=>stepT=setInterval(()=>bump(d),80),400)};b.onclick=e=>{if(e.detail===0)bump(d)}});
+addEventListener("pointerup",letGo);addEventListener("pointercancel",letGo);addEventListener("blur",letGo);
+/* time signature, set out the way it appears on a staff */
+function drawSig(){const n=$("sig").value,t=(y,v)=>`<text x="22" y="${y}" text-anchor="middle" font-family="'Century Schoolbook','TeX Gyre Schola',Georgia,serif" font-weight="900" font-size="27" textLength="19" lengthAdjust="spacingAndGlyphs">${v}</text>`;
+  $("sigBtn").innerHTML='<svg width="44" height="52" viewBox="0 0 44 52" fill="#000">'+[6,16,26,36,46].map(y=>`<path d="M0 ${y}H44" stroke="#000" stroke-width="1"/>`).join("")+t(26,n)+t(46,4)+"</svg>";$("sigBtn").setAttribute("aria-label","Time signature "+n+"/4. Click to change.")}
+$("sigBtn").onclick=()=>{const e=$("sig");if(e.disabled)return;e.selectedIndex=(e.selectedIndex+1)%e.options.length;drawSig()};drawSig();
+function staffDrawer(open){$("drawer").classList.toggle("open",open);$("staffTab").textContent=(open?"▼":"▲")+" Notation";$("staffTab").setAttribute("aria-expanded",open);try{localStorage.setItem("staffOpen",open?"1":"")}catch(e){}if(open)drawScore()}
+$("staffTab").onclick=()=>staffDrawer(!$("drawer").classList.contains("open"));
+try{if(localStorage.getItem("staffOpen"))staffDrawer(true)}catch(e){}
 /* Shift+R starts and stops a recording on the home screen */
 addEventListener("keydown",e=>{if(e.code!=="KeyR"||!e.shiftKey||e.ctrlKey||e.metaKey||e.altKey||e.repeat||mode!=="free"||e.target.type==="text"||!$("saveBox").hidden)return;e.preventDefault();if($("play").hidden)tab("play");$("rec").click()});
 addEventListener("resize",()=>{if(mode==="free"&&!$("play").hidden)drawScore()});

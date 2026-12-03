@@ -130,6 +130,6 @@ Press Ctrl+F5 first.
 - [ ] Untick "Wait for the right note": it moves on with you.
 
 ## 11. New home screen
-- [ ] The app opens on free play: keyboard along the bottom (not stretched), BPM and metronome above its left, note names in the middle, notation above its right.
+- [ ] The app opens on free play: keyboard along the bottom (not stretched), record button above the metronome and time signature on the left, note names in the middle, a Notation tab on the right that slides the staff up and down.
 - [ ] Shift+R starts and stops a recording.
 - [ ] ☰ opens the other modes and saved recordings; ⚙ has Statistics, Connect piano and the other settings.
