@@ -109,3 +109,15 @@ You confirmed that the piano playback worked and the sheet music appears.
 4. Voice recognition
 5. Improv scoring rules
 6. Backlog features
+
+## 9. Measurements, breakdowns and deleting (Dec 3)
+Press Ctrl+F5 first.
+- [ ] Start a song and play nothing: nothing is saved. Stop playing for 2+ measures mid-song, then come back: the results say how many seconds were left out.
+- [ ] Results show note accuracy, timing accuracy and consistency for each hand, plus "hands together".
+- [ ] Interval practice: wait over 30 s before answering; the answer counts but its time doesn't.
+- [ ] Sight reading: tick Infinite mode; new music keeps coming until you press Stop (or stop playing).
+- [ ] Statistics → Sight reading: try the filters and the "By ..." sections.
+- [ ] Statistics → a song: change hand, measures and speed; check the coloured spots and speed findings.
+- [ ] Statistics → Intervals: pick an interval and check the 88-key picture.
+- [ ] What to practise: suggestions match how you play now.
+- [ ] Filter tab: delete one try (✕), then a filtered group. Try "Download backup, then delete".
