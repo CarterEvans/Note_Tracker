@@ -4,12 +4,12 @@ button{font:inherit;padding:10px 14px;margin:4px;border-radius:8px;border:1px so
 #chord{font-size:54px;font-weight:700;min-height:66px}#notes{font-size:22px;min-height:30px}
 table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;border-bottom:1px solid #333}
 #sheet{overflow-x:auto;background:#fff;border-radius:8px}#staff{display:block}#scroll{overflow-x:auto;margin:12px 0}#piano{width:100%;min-width:1100px;display:block}#piano rect{cursor:pointer}nav button.sel{background:#3b5fa8}#settings button{display:block;width:100%;margin:10px 0}[hidden]{display:none}#home button{display:block;width:100%;margin:14px 0;padding:34px 10px;font-size:24px;font-weight:700}#home #homeConnect{font-size:16px;padding:12px;font-weight:400}
-.back{display:block;margin:0 0 8px}#iv-prompt{font-size:52px;font-weight:700;margin:8px}.steps{display:flex;gap:8px}.st{flex:1;border:2px solid #333;border-radius:10px;padding:8px;opacity:.5}.st.active{border-color:#6ea8fe;opacity:1}.st.done{border-color:#4caf7d;opacity:1}.nm{font-size:20px;min-height:26px}#iv-msg{min-height:22px;color:#ffc66d;margin:6px}select{font:inherit;padding:8px;max-width:100%}#tm{margin-bottom:8px}#tm input[type=number]{font:inherit;width:72px;padding:6px}#tm label{margin:0 4px;display:inline-block}#tsheet{overflow-x:auto;background:#fff;border-radius:8px;margin-bottom:12px}#tstaff{display:block}#beat{min-height:24px;color:#ffc66d}</style></head><body>
+.back{display:block;margin:0 0 8px}#iv-prompt{font-size:52px;font-weight:700;margin:8px}.steps{display:flex;gap:8px}.st{flex:1;border:2px solid #333;border-radius:10px;padding:8px;opacity:.5}.st.active{border-color:#6ea8fe;opacity:1}.st.done{border-color:#4caf7d;opacity:1}.nm{font-size:20px;min-height:26px}#iv-msg{min-height:22px;color:#ffc66d;margin:6px}select{font:inherit;padding:8px;max-width:100%}#tm{margin-bottom:8px}#tm input[type=number]{font:inherit;width:72px;padding:6px}#tm label{margin:0 4px;display:inline-block}.tsheet{overflow-x:auto;background:#fff;border-radius:8px;margin-bottom:12px}.tsheet svg{display:block}#rc{margin-top:10px}#rc input[type=number],#rc select{font:inherit;width:80px;padding:6px}#rc label{margin:0 4px;display:inline-block}#beat{min-height:24px;color:#ffc66d}</style></head><body>
 <section id="home"><h1>Piano Practice</h1><button id="goFree">Free practice</button><button id="goIv">Interval practice</button><button id="homeConnect">Connect piano</button><div id="homeStatus">Not connected.</div></section>
 <div id="free" hidden><button class="back">‹ Home</button><nav><button data-tab="play" class="sel">Play</button><button data-tab="notation">Notation</button><button data-tab="settings">Settings</button></nav>
-<section id="play"><div id="chord">–</div><div id="freePiano"><div id="scroll"><svg id="piano" viewBox="0 0 1040 120"></svg></div></div></section>
-<section id="notation" hidden><div id="tm"><label>BPM <input id="bpm" type="number" min="40" max="200" value="80"></label><label>Time <select id="sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><label><input id="click" type="checkbox" checked> Click while recording</label><label>Timing adjust (ms) <input id="adj" type="number" value="0" step="10"></label><br><button id="rec">● Record</button><div id="beat"></div></div>
-<h3>Timed</h3><div id="tsheet"><svg id="tstaff"></svg></div><h3>Free</h3><div id="sheet"><svg id="staff"></svg></div><div id="notes"></div>
+<section id="play"><div id="chord">–</div><div id="rc"><label>BPM <input id="bpm" type="number" min="40" max="200" value="80"></label><label>Time <select id="sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><label><input id="click" type="checkbox" checked> Click</label><br><button id="rec">● Record</button><div id="beat"></div></div><div id="freePiano"><div id="scroll"><svg id="piano" viewBox="0 0 1040 120"></svg></div></div></section>
+<section id="notation" hidden><div id="tm"><label>Timing adjust (ms) <input id="adj" type="number" value="0" step="10"></label></div>
+<h3>Timed</h3><div id="sheets">No recordings yet. Record from the Play tab.</div><h3>Free</h3><div id="sheet"><svg id="staff"></svg></div><div id="notes"></div>
 <table><thead><tr><th>Time (s)</th><th>Event</th><th>Name</th><th>Held (s)</th></tr></thead><tbody id="log"></tbody></table></section>
 <section id="settings" hidden><button id="connect">Connect piano</button><div id="status">Not connected.</div><button id="csv">Export CSV</button><button id="clear">Clear</button><button id="ped">Pedal: up</button></section>
 </div>
@@ -53,26 +53,37 @@ function settle(){clearTimeout(pending);if(mode!=="free")return;pending=setTimeo
 function release(n){const e=held.get(n);if(e){e.d=now()-e.t;held.delete(n);}}
 let mode="home";
 const timed=(()=>{
-let on_=false,t0=0,e8=375,beats=4,notes=[],peds=[],audio,loop,nextClick=0,a0=0;
-const slot=()=>(performance.now()-t0-(+$("adj").value||0))/e8;
+let on_=false,t0=0,e8=375,beats=4,notes=[],peds=[],audio,loop,nextClick=0,a0=0,sheets=[],cur=null,base=0,player=null;
+const rel=()=>(performance.now()-t0-(+$("adj").value||0))/e8,slot=()=>base+rel();
 function click(time,accent){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=accent?1500:1000;g.gain.setValueAtTime(.3,time);g.gain.exponentialRampToValueAtTime(.001,time+.05);o.connect(g).connect(audio.destination);o.start(time);o.stop(time+.06)}
 function tick(){const q=e8*2/1000;while(a0+nextClick*q<audio.currentTime+.2){if(nextClick<beats||$("click").checked)click(a0+nextClick*q,nextClick%beats===0);nextClick++}
   const b=Math.floor((performance.now()-t0)/(e8*2));$("beat").textContent=b<0?"Count-in: "+(b+beats+1):"Measure "+(Math.floor(b/beats)+1)+", beat "+(b%beats+1);
-  const now=Math.floor(slot()/2);if(now!==tick.last){tick.last=now;draw(true)}}
-function start(){const bpm=Math.min(200,Math.max(40,+$("bpm").value||80));$("bpm").value=bpm;beats=+$("sig").value;e8=30000/bpm;notes=[];peds=[];
+  const now=Math.floor(slot()/2);if(now!==tick.last){tick.last=now;render(cur,true)}}
+function start(){const bpm=Math.min(200,Math.max(40,+$("bpm").value||80));$("bpm").value=bpm;stopPlay();beats=+$("sig").value;e8=30000/bpm;
+  cur=sheets[sheets.length-1];if(!cur||cur.bpm!==bpm||cur.beats!==beats){cur={bpm,beats,notes:[],peds:[]};addSheet(cur)}
+  notes=cur.notes;peds=cur.peds;base=Math.ceil(Math.max(0,...notes.map(x=>x.end))/(beats*2))*beats*2;
   audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();a0=audio.currentTime+.15;nextClick=0;t0=performance.now()+150+beats*e8*2;on_=true;
-  $("rec").textContent="■ Stop";$("bpm").disabled=$("sig").disabled=true;tick.last=null;draw();loop=setInterval(tick,25)}
-function stop(){if(!on_)return;for(const x of notes)if(x.end==null)x.end=Math.max(x.s+1,Math.round(slot()));on_=false;clearInterval(loop);audio.close();audio=null;$("rec").textContent="● Record";$("bpm").disabled=$("sig").disabled=false;$("beat").textContent="";draw()}
-function noteOn(n,v){if(!on_)return;off(n);const k=Math.round(slot());if(k>=0)notes.push({n,v,s:k,end:null})}
+  $("rec").textContent="■ Stop";$("bpm").disabled=$("sig").disabled=true;tick.last=null;render(cur);loop=setInterval(tick,25)}
+function stop(){if(!on_)return;for(const x of notes)if(x.end==null)x.end=Math.max(x.s+1,Math.round(slot()));on_=false;clearInterval(loop);audio.close();audio=null;$("rec").textContent="● Record";$("bpm").disabled=$("sig").disabled=false;$("beat").textContent="";if(!notes.length){sheets.splice(sheets.indexOf(cur),1);cur.box.remove();if(!sheets.length)$("sheets").textContent="No recordings yet. Record from the Play tab."}else render(cur)}
+function noteOn(n,v){if(!on_)return;off(n);if(Math.round(rel())<0)return;const k=Math.round(slot());notes.push({n,v,s:k,end:null})}
 function off(n){if(!on_)return;for(const x of notes)if(x.n===n&&x.end==null)x.end=Math.max(x.s+1,Math.round(slot()))}
-function pedalMark(v){if(on_)peds.push({k:Math.max(0,Math.round(slot())),s:v?"Ped.":"✱"})}
+function pedalMark(v){if(on_)peds.push({k:base+Math.max(0,Math.round(rel())),s:v?"Ped.":"✱"})}
 function split(pos,len,bar,rest){const out=[];while(len>0){const at=pos%bar;let d;if(rest&&at===0&&len>=bar){d=bar;out.push({pos,d,full:true})}else{d=at%2?1:[8,6,4,3,2,1].find(v=>v<=Math.min(len,bar-at)&&!(rest&&(v===6||v===3)));out.push({pos,d})}pos+=d;len-=d}return out}
 function voice(list,total,bar){const starts=[...new Set(list.map(x=>x.s))].sort((a,b)=>a-b),out=[];let at=0;
   starts.forEach((st,i)=>{const g=list.filter(x=>x.s===st),end=Math.min(Math.max(...g.map(x=>x.end??Math.max(st+1,Math.round(slot())))),starts[i+1]??total);
     if(st>at)split(at,st-at,bar,true).forEach(r=>out.push(r));
     const parts=split(st,end-st,bar);parts.forEach((r,j)=>out.push({...r,ns:[...new Set(g.map(x=>x.n))].sort((a,b)=>a-b),tie:j<parts.length-1,cont:j>0}));at=end});
   if(at<total)split(at,total-at,bar,true).forEach(r=>out.push(r));return out}
-function draw(follow){
+function addSheet(sh){if(!sheets.length)$("sheets").textContent="";sheets.push(sh);const box=document.createElement("div");
+  box.innerHTML=`<h4>Sheet ${(addSheet.n=(addSheet.n||0)+1)}: ${sh.beats}/4 at ${sh.bpm} BPM</h4><button>▶ Play</button><div class="tsheet"><svg></svg></div>`;
+  sh.box=box;sh.btn=box.querySelector("button");sh.view=box.querySelector(".tsheet");sh.svg=box.querySelector("svg");sh.btn.onclick=()=>player&&player.sh===sh?stopPlay():playSheet(sh);$("sheets").appendChild(box)}
+function stopPlay(){if(!player)return;clearInterval(player.loop);player.ac.close();player.sh.btn.textContent="▶ Play";const sh=player.sh;player=null;render(sh)}
+function playSheet(sh){if(on_)return;stopPlay();const ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();const q=30/sh.bpm,s0=ac.currentTime+.1,end=Math.max(...sh.notes.map(x=>x.end));
+  for(const x of sh.notes){const o=ac.createOscillator(),g=ac.createGain(),t=s0+x.s*q,d=(x.end-x.s)*q;o.type="triangle";o.frequency.value=440*2**((x.n-69)/12);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.25*x.v/127,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+  player={sh,ac,loop:setInterval(()=>{const k=(ac.currentTime-s0)/q;if(k>=end){stopPlay();return}const c=sh.svg.querySelector(".cursor"),x=sh.X(Math.max(0,k));c.setAttribute("x1",x);c.setAttribute("x2",x);c.setAttribute("opacity",1);sh.view.scrollLeft=Math.max(0,x-sh.view.clientWidth/2)},30)};sh.btn.textContent="■ Stop"}
+function render(sh,follow){
+  const {notes,peds,beats}=sh;
   const bar=beats*2,max=Math.max(0,...notes.map(x=>x.end??Math.round(slot())+1)),total=Math.max(1,Math.ceil(max/bar))*bar;
   const X=k=>100+k*32+Math.floor(k/bar)*22,W=X(total)+10,Y=(st,tr)=>(tr?110:190)-(st-(tr?30:18))*5;
   const line=(x1,y1,x2,y2,w=1)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="${w}"/>`;
@@ -99,11 +110,11 @@ function draw(follow){
     if(new Set(sound.map(n=>n%12)).size>2)o+=text(X(k),lo-4-(i%2)*14,identify(sound),13,'font-weight="700"');
     const d=dyn(Math.max(...at.map(x=>x.v)));if(d!==last){o+=text(X(k),hi+14,d,17,'font-style="italic" font-weight="700" font-family="serif"');last=d}});
   peds.forEach(m=>o+=text(X(m.k),hi+34,m.s,15,'font-style="italic" font-family="serif"'));
-  const top=lo-34,h=hi+44-top;$("tstaff").setAttribute("viewBox",`0 ${top} ${W} ${h}`);$("tstaff").setAttribute("width",W);$("tstaff").setAttribute("height",h);$("tstaff").innerHTML=o;
-  if(follow&&on_)$("tsheet").scrollLeft=Math.max(0,X(Math.max(0,Math.floor(slot())))-$("tsheet").clientWidth*.7)}
+  const top=lo-34,h=hi+44-top;o+=`<line class="cursor" y1="60" y2="200" stroke="#e5484d" stroke-width="2" opacity="0"/>`;sh.X=X;sh.svg.setAttribute("viewBox",`0 ${top} ${W} ${h}`);sh.svg.setAttribute("width",W);sh.svg.setAttribute("height",h);sh.svg.innerHTML=o;
+  if(follow&&on_)sh.view.scrollLeft=Math.max(0,X(Math.max(0,Math.floor(slot())))-sh.view.clientWidth*.7)}
+const draw=()=>sheets.forEach(x=>render(x));
 $("rec").onclick=()=>on_?stop():start();
-$("sig").onchange=()=>{beats=+$("sig").value;notes=[];peds=[];draw()};
-return{on:noteOn,off,pedal:pedalMark,stop,draw,clear(){stop();notes=[];peds=[];draw()}}})();
+return{on:noteOn,off,pedal:pedalMark,stop(){stop();stopPlay()},draw,clear(){stop();stopPlay();sheets=[];addSheet.n=0;$("sheets").textContent="No recordings yet. Record from the Play tab."}}})();
 function on(n,v=70){if(mode!=="free"){down.add(n);held.set(n,{t:0,d:null});render();if(mode==="interval")trainer.play(n);return}timed.on(n,v);release(n);down.add(n);const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
 function off(n){if(mode==="free")timed.off(n);down.delete(n);if(!pedal)release(n);render();settle();}
 function sustain(v){if(v===pedal)return;if(mode!=="free"){pedal=v;if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);$("ped").textContent="Pedal: "+(v?"down":"up");render();return}pedal=v;timed.pedal(v);marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");render();if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
