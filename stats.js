@@ -121,7 +121,7 @@ const stats=(()=>{
     d.innerHTML=`<div class="card" style="background:#1c1c1f;color:#eee;max-width:360px;margin:16px"><h3>Delete ${esc(what)}?</h3><p>This can't be undone unless you have a backup.</p><button data-a="backup">Download backup, then delete</button><button data-a="yes">Delete without backup</button><button data-a="no">Cancel</button></div>`;
     document.body.appendChild(d);
     d.querySelectorAll("button").forEach(b=>b.onclick=async()=>{const a=b.dataset.a;if(a!=="no"){if(a==="backup")await backup();
-      const gone=new Set(items);for(const k of kind==="all"?Object.keys(data):[kind])data[k]=kind==="all"?[]:data[k].filter(x=>!gone.has(x));save();show()}d.remove()});
+      const gone=new Set(items);for(const k of kind==="all"?Object.keys(data):[kind])data[k]=kind==="all"?[]:data[k].filter(x=>!gone.has(x));if(kind==="all")localStorage.removeItem("pianoLearn");save();show()}d.remove()});
   }
   /* delete buttons under the statistics: the exercise on screen, or everything */
   function deleters(body){
@@ -136,7 +136,7 @@ const stats=(()=>{
   }
 
   /* backup: statistics, library, saved recordings and preferences */
-  const EXTRA=["pianoTakes","ivPrefs","prPrefs","srPrefs","statViews"];
+  const EXTRA=["pianoLearn","pianoTakes","ivPrefs","prPrefs","srPrefs","statViews"];
   async function backup(){
     await library.ready();const local={};for(const k of EXTRA){try{local[k]=localStorage.getItem(k)}catch(e){}}
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"piano-practice",version:1,stats:data,pieces:library.list(),local})],{type:"application/json"}));

@@ -121,3 +121,10 @@ Press Ctrl+F5 first.
 - [ ] Statistics → Intervals: pick an interval and check the 88-key picture.
 - [ ] What to practise: suggestions match how you play now.
 - [ ] Filter tab: delete one try (✕), then a filtered group. Try "Download backup, then delete".
+
+## 10. Learn mode
+- [ ] Open a song, choose measures and a hand, press "Learn this section", then Start. The next note turns blue and waits for you.
+- [ ] Wrong notes show in red. Going back and replaying is picked up.
+- [ ] After a run-through the measures are coloured green, yellow or red. Stop shows advice with "Set it up".
+- [ ] Three clean run-throughs in a row mark the section learned and offer Refine at a suggested speed.
+- [ ] Untick "Wait for the right note": it moves on with you.
