@@ -1,14 +1,24 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Note Tracker</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piano Practice</title>
 <style>body{margin:0 auto;max-width:700px;padding:16px;background:#14161c;color:#eee;font-family:system-ui,sans-serif;text-align:center}
 button{font:inherit;padding:10px 14px;margin:4px;border-radius:8px;border:1px solid #555;background:#252935;color:#eee}
 #chord{font-size:54px;font-weight:700;min-height:66px}#notes{font-size:22px;min-height:30px}
 table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;border-bottom:1px solid #333}
-#sheet{overflow-x:auto;background:#fff;border-radius:8px}#staff{display:block}#scroll{overflow-x:auto;margin:12px 0}#piano{width:100%;min-width:1100px;display:block}#piano rect{cursor:pointer}nav button.sel{background:#3b5fa8}#settings button{display:block;width:100%;margin:10px 0}[hidden]{display:none}</style></head><body>
-<nav><button data-tab="play" class="sel">Play</button><button data-tab="notation">Notation</button><button data-tab="settings">Settings</button></nav>
-<section id="play"><div id="chord">–</div><div id="scroll"><svg id="piano" viewBox="0 0 1040 120"></svg></div></section>
+#sheet{overflow-x:auto;background:#fff;border-radius:8px}#staff{display:block}#scroll{overflow-x:auto;margin:12px 0}#piano{width:100%;min-width:1100px;display:block}#piano rect{cursor:pointer}nav button.sel{background:#3b5fa8}#settings button{display:block;width:100%;margin:10px 0}[hidden]{display:none}#home button{display:block;width:100%;margin:14px 0;padding:34px 10px;font-size:24px;font-weight:700}#home #homeConnect{font-size:16px;padding:12px;font-weight:400}
+.back{display:block;margin:0 0 8px}#iv-prompt{font-size:52px;font-weight:700;margin:8px}.steps{display:flex;gap:8px}.st{flex:1;border:2px solid #333;border-radius:10px;padding:8px;opacity:.5}.st.active{border-color:#6ea8fe;opacity:1}.st.done{border-color:#4caf7d;opacity:1}.nm{font-size:20px;min-height:26px}#iv-msg{min-height:22px;color:#ffc66d;margin:6px}select{font:inherit;padding:8px;max-width:100%}</style></head><body>
+<section id="home"><h1>Piano Practice</h1><button id="goFree">Free practice</button><button id="goIv">Interval practice</button><button id="homeConnect">Connect piano</button><div id="homeStatus">Not connected.</div></section>
+<div id="free" hidden><button class="back">‹ Home</button><nav><button data-tab="play" class="sel">Play</button><button data-tab="notation">Notation</button><button data-tab="settings">Settings</button></nav>
+<section id="play"><div id="chord">–</div><div id="freePiano"><div id="scroll"><svg id="piano" viewBox="0 0 1040 120"></svg></div></div></section>
 <section id="notation" hidden><div id="sheet"><svg id="staff"></svg></div><div id="notes"></div>
 <table><thead><tr><th>Time (s)</th><th>Event</th><th>Name</th><th>Held (s)</th></tr></thead><tbody id="log"></tbody></table></section>
 <section id="settings" hidden><button id="connect">Connect piano</button><div id="status">Not connected.</div><button id="csv">Export CSV</button><button id="clear">Clear</button><button id="ped">Pedal: up</button></section>
+</div>
+<div id="interval" hidden><button class="back">‹ Home</button>
+<select id="iv-stage"><option value="a">1a: Major 3rd / Minor 6th</option><option value="b">1b: Minor 3rd / Major 6th</option><option value="c">1c: All seven shuffled</option></select>
+<div id="iv-prompt">Ready?</div>
+<div class="steps"><div class="st" id="iv-s0"><div id="iv-t0">Lower position</div><div class="nm" id="iv-n0"></div></div><div class="st" id="iv-s1"><div id="iv-t1">Higher position</div><div class="nm" id="iv-n1"></div></div></div>
+<div id="iv-msg"></div><div id="ivPiano"></div>
+<div>Time <b id="iv-time">0.0</b>s · Streak <b id="iv-streak">0</b> · First try <b id="iv-score">0/0</b></div>
+<button id="iv-start">Start</button><button id="iv-wrong">I said it wrong</button><button id="iv-pause">Pause</button></div>
 <script>
 const N=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 const T=[["",[0,4,7]],["m",[0,3,7]],["dim",[0,3,6]],["aug",[0,4,8]],["sus2",[0,2,7]],["sus4",[0,5,7]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["dim7",[0,3,6,9]],["6",[0,4,7,9]],["m6",[0,3,7,9]],["add9",[0,2,4,7]],["9",[0,2,4,7,10]],["maj9",[0,2,4,7,11]],["m9",[0,2,3,7,10]]];
@@ -35,18 +45,19 @@ function render(){
   paint(s);
 }
 function endChord(){if(chordEv){chordEv.d=now()-chordEv.t;chordEv=null;}}
-function settle(){clearTimeout(pending);pending=setTimeout(()=>{
+function settle(){clearTimeout(pending);if(mode!=="free")return;pending=setTimeout(()=>{
   const c=held.size>1?identify([...held.keys()]):"";
   if(chordEv&&chordEv.name===c)return;
   endChord();if(c&&cols.length){cols[cols.length-1].title=c;drawScore()}if(c){chordEv={t:now(),type:"chord",name:c,d:null};events.push(chordEv);}render();},80);}
 function release(n){const e=held.get(n);if(e){e.d=now()-e.t;held.delete(n);}}
-function on(n,v=70){release(n);down.add(n);const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
+let mode="home";
+function on(n,v=70){if(mode!=="free"){down.add(n);held.set(n,{t:0,d:null});render();if(mode==="interval")trainer.play(n);return}release(n);down.add(n);const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
 function off(n){down.delete(n);if(!pedal)release(n);render();settle();}
-function sustain(v){if(v===pedal)return;pedal=v;marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");render();if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
+function sustain(v){if(v===pedal)return;if(mode!=="free"){pedal=v;if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);$("ped").textContent="Pedal: "+(v?"down":"up");render();return}pedal=v;marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");render();if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
 const BL=[1,3,6,8,10],keys=[];let wi=0,wk="",bk="";
 for(let n=21;n<=108;n++){const black=BL.includes(n%12);if(black)bk+=`<rect data-n="${n}" x="${wi*20-6}" y="0" width="12" height="75" fill="#111"/>`;else{wk+=`<rect data-n="${n}" x="${wi*20}" y="0" width="20" height="120" fill="#fff" stroke="#333"/>`+(n%12===0?`<text x="${wi*20+10}" y="113" font-size="9" text-anchor="middle" pointer-events="none">C${n/12-1}</text>`:"");wi++}}
 $("piano").innerHTML=wk+bk;
-$("piano").onclick=e=>{const n=+e.target.getAttribute("data-n");if(n)down.has(n)?off(n):on(n)};
+$("piano").onclick=e=>{const n=+e.target.getAttribute("data-n");if(!n)return;if(mode==="interval"){on(n);setTimeout(()=>off(n),250)}else down.has(n)?off(n):on(n)};
 function paint(s){const r=$("piano").querySelectorAll("rect");for(const k of r){const n=+k.getAttribute("data-n");k.setAttribute("fill",s.includes(n)?(pedal?"#e5484d":"#4d8dff"):BL.includes(n%12)?"#111":"#fff")}}
 const step=n=>(Math.floor(n/12)-1)*7+[0,0,1,2,2,3,3,4,5,5,6,6][n%12];
 const ACC=["","♯","","♭","","","♯","","♭","","♭",""];
@@ -83,13 +94,45 @@ function drawScore(){
 $("ped").onclick=()=>sustain(!pedal);
 $("clear").onclick=()=>{pedal=false;marks=[];dropped=0;$("ped").textContent="Pedal: up";clearTimeout(pending);down.clear();held.clear();events=[];chordEv=null;start=null;cols=[];drawScore();render()};
 $("csv").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["time_s,event,name,held_s\n"+events.map(e=>[e.t.toFixed(3),e.type,'"'+e.name+'"',e.d==null?"":e.d.toFixed(3)].join()).join("\n")],{type:"text/csv"}));a.download="session.csv";a.click()};
+const setStatus=t=>{$("status").textContent=t;$("homeStatus").textContent=t};
 $("connect").onclick=async()=>{
-  if(!navigator.requestMIDIAccess){$("status").textContent="No MIDI support. Use Chrome or Edge.";return}
+  if(!navigator.requestMIDIAccess){setStatus("No MIDI support. Use Chrome or Edge.");return}
   try{const m=await navigator.requestMIDIAccess();const hook=()=>{const l=[];for(const i of m.inputs.values()){if(i.state!=="connected")continue;l.push(i.name);
     i.onmidimessage=e=>{const[s,a,b]=e.data,c=s&240;if(c===144&&b>0)on(a,b);else if(c===128||c===144)off(a);else if(c===176&&a===64)sustain(b>=64)}}
-    $("status").textContent=l.length?"Connected: "+l.join(", "):"No piano found."};m.onstatechange=hook;hook()}
-  catch(e){$("status").textContent="MIDI access blocked."}
+    setStatus(l.length?"Connected: "+l.join(", "):"No piano found.")};m.onstatechange=hook;hook()}
+  catch(e){setStatus("MIDI access blocked.")}
 };
+$("homeConnect").onclick=$("connect").onclick;
+const trainer=(()=>{
+const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11},A=[["C","E"],["F","A"],["G","B"]],B=[["D","F"],["E","G"],["A","C"],["B","D"]],q=i=>$("iv-"+i);
+let pair,pos,first,missed,t0,elapsed,running=false,paused=false,waiting=false,timer,queue=[],last="",total=0,clean=0,streak=0,before;
+const gap=(x,y)=>(PC[y]-PC[x]+12)%12,label={3:"Minor 3rd",4:"Major 3rd",8:"Minor 6th",9:"Major 6th"},cur=()=>pos?[pair[1],pair[0]]:pair;
+function pick(){const v=q("stage").value,list=v==="a"?A:v==="b"?B:A.concat(B);const i=queue.findIndex(e=>e.due<=1&&e.p.join()!==last&&list.includes(e.p));let p;
+  if(i>=0)p=queue.splice(i,1)[0].p;else{const c=list.filter(x=>x.join()!==last);p=c[Math.random()*c.length|0]}queue.forEach(e=>e.due--);return p}
+function next(){clearTimeout(timer);pair=pick();last=pair.join();pos=0;first=null;missed=waiting=false;elapsed=0;t0=performance.now();q("prompt").textContent=pair.join(" + ");q("msg").textContent="";
+  for(const k of [0,1]){const [x,y]=k?[pair[1],pair[0]]:pair;q("t"+k).textContent=(k?"Higher":"Lower")+": say it, play "+x+" → "+y;q("n"+k).textContent="";q("s"+k).className="st"+(k?"":" active")}}
+function stats(){q("streak").textContent=streak;q("score").textContent=clean+"/"+total}
+function fail(m){missed=true;q("msg").textContent=m}
+function play(n){if(!running||paused||waiting)return;const [x,y]=cur();
+  if(first===null){if(n%12===PC[x]){first=n;q("msg").textContent=""}else fail("Start on "+x+".")}
+  else if(n===first+gap(x,y)){q("n"+pos).textContent=label[gap(x,y)]+" ✓";q("s"+pos).className="st done";first=null;q("msg").textContent="";if(!pos){pos=1;q("s1").className="st active"}else finish()}
+  else{first=null;fail("Not quite. Play "+x+", then the nearest "+y+" above it.")}}
+function finish(){waiting=true;elapsed+=performance.now()-t0;q("time").textContent=(elapsed/1000).toFixed(1);before={streak,clean};total++;if(missed){streak=0;queue.push({p:pair,due:3})}else{clean++;streak++}stats();timer=setTimeout(next,2000)}
+function reset(){clearTimeout(timer);queue=[];total=clean=streak=0;running=paused=waiting=false;q("pause").textContent="Pause";q("start").textContent="Start";q("prompt").textContent="Ready?";q("msg").textContent="";q("time").textContent="0.0";for(const k of [0,1]){q("t"+k).textContent=k?"Higher position":"Lower position";q("n"+k).textContent="";q("s"+k).className="st"}stats()}
+function begin(){reset();running=true;q("start").textContent="Restart";next()}
+q("start").onclick=begin;
+q("stage").onchange=()=>{q("stage").blur();running?begin():reset()};
+q("wrong").onclick=()=>{if(!running||paused)return;if(waiting){if(!missed){missed=true;clean=before.clean;streak=0;queue.push({p:pair,due:3});stats()}}else missed=true;q("msg").textContent="Marked as missed. This pair will come back."};
+q("pause").onclick=()=>{if(!running)return;paused=!paused;q("pause").textContent=paused?"Resume":"Pause";if(paused){clearTimeout(timer);if(!waiting)elapsed+=performance.now()-t0}else if(waiting)timer=setTimeout(next,2000);else t0=performance.now()};
+setInterval(()=>{if(running&&!paused&&!waiting)q("time").textContent=((elapsed+performance.now()-t0)/1000).toFixed(1)},100);
+return{play,reset}})();
+const center=()=>$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
+function go(m){clearTimeout(pending);if(mode==="free")endChord();down.clear();held.clear();trainer.reset();mode=m;
+  for(const id of ["home","free","interval"])$(id).hidden=id!==m;
+  if(m!=="home")$(m==="free"?"freePiano":"ivPiano").appendChild($("scroll"));
+  render();if(m==="free")drawScore();if(m!=="home")center()}
+$("goFree").onclick=()=>go("free");$("goIv").onclick=()=>go("interval");
+document.querySelectorAll(".back").forEach(b=>b.onclick=()=>go("home"));
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("sel",x===b));for(const id of ["play","notation","settings"])$(id).hidden=id!==b.dataset.tab;if(b.dataset.tab==="notation")drawScore();if(b.dataset.tab==="play")$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2});
 render();drawScore();$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
 </script></body></html>
