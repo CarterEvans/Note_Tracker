@@ -108,7 +108,7 @@ const stats=(()=>{
   }
 
   /* backup: statistics, library, saved recordings and preferences */
-  const EXTRA=["pianoTakes","ivPrefs","prPrefs","srPrefs"];
+  const EXTRA=["pianoTakes","ivPrefs","prPrefs","srPrefs","statViews"];
   async function backup(){
     await library.ready();const local={};for(const k of EXTRA){try{local[k]=localStorage.getItem(k)}catch(e){}}
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"piano-practice",version:1,stats:data,pieces:library.list(),local})],{type:"application/json"}));

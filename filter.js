@@ -11,7 +11,24 @@ const statFilter=(()=>{
     improv:{name:"Jazz improv",fields:[date,F("Progression","cat",a=>a.name),F("BPM","num",a=>a.bpm),F("Overall","num",a=>a.overall),F("Timing","num",a=>a.timing),F("Harmony","num",a=>a.harmony),F("Phrasing","num",a=>a.phrasing),F("Variety","num",a=>a.variety),F("Stopped early","cat",a=>yes(!!a.partial))]}
   };
   const blank=()=>({cats:{},min:{},max:{},after:"",before:"",measure:"",mhand:"any",below:"",sort:"Date",up:false});
-  let source="songs",state=blank();
+  let source="songs",state=blank(),plot={x:"Attempt",y:[],split:"",smooth:"1"};
+  const store=()=>{try{return JSON.parse(localStorage.getItem("statViews"))||[]}catch(e){return[]}},keep=v=>{try{localStorage.setItem("statViews",JSON.stringify(v))}catch(e){}};
+  const has=v=>v!==undefined&&v!==null;
+  /* plot rows: x is attempt number, date or any number; one line per measurement (and per group when comparing) */
+  function series(rows,fields,p){
+    const find=l=>fields.find(f=>f.label===l),by=find(p.split),xf=find(p.x),old=[...rows].sort((a,b)=>a.date-b.date),groups=new Map();
+    for(const a of old){const k=by?String(by.get(a)??"–"):"";if(!groups.has(k))groups.set(k,[]);groups.get(k).push(a)}
+    const days=[...new Set(old.map(a=>day(a.date)))],out=[];
+    for(const[g,list]of[...groups].slice(0,6))for(const label of p.y){const f=find(label);if(!f)continue;let pts=[];
+      list.forEach((a,i)=>{const v=f.get(a),x=p.x==="Attempt"?i+1:p.x==="Date"?days.indexOf(day(a.date)):xf&&xf.get(a);if(has(v)&&has(x))pts.push([x,v])});
+      /* date and number axes show the average at each position */
+      if(p.x!=="Attempt"){const m=new Map();for(const[x,v]of pts){if(!m.has(x))m.set(x,[]);m.get(x).push(v)}pts=[...m].map(([x,v])=>[x,v.reduce((s,n)=>s+n,0)/v.length]).sort((a,b)=>a[0]-b[0])}
+      const n=+p.smooth||1;if(n>1)pts=pts.map((pt,i)=>{const w=pts.slice(Math.max(0,i-n+1),i+1);return[pt[0],w.reduce((s,q)=>s+q[1],0)/w.length]});
+      out.push({name:[g,label].filter(Boolean).join(" · "),points:pts})}
+    return{series:out,labels:p.x==="Date"?i=>days[i].slice(5):undefined}
+  }
+  function csv(rows,fields){const cell=v=>{v=has(v)?String(v):"";if(/^[=+@]|^-(?!\d)/.test(v))v="'"+v;return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+    return[fields.map(f=>cell(f.label)).join(","),...rows.map(a=>fields.map(f=>cell(f.kind==="date"?new Date(f.get(a)).toISOString():f.get(a))).join(","))].join("\n")}
   /* share of a measure's written notes played correctly in one try; null if that try didn't record it */
   function measureScore(a,m,hand){const d=a.detail&&a.detail[m-1];if(!d)return null;let n=0,ok=0;for(const h of hand==="any"?["R","L"]:[hand])if(d[h]){n+=d[h][0];ok+=d[h][1]}return n?100*ok/n:null}
   function apply(list,fields,s){
@@ -34,22 +51,31 @@ const statFilter=(()=>{
     <label>From <input type="date" data-k="after" value="${state.after}"></label><label>To <input type="date" data-k="before" value="${state.before}"></label></fieldset>
     <fieldset><legend>Number ranges</legend>${fields.filter(f=>f.kind==="num").map(f=>`<div>${f.label} <input type="number" placeholder="min" data-min="${f.label}" value="${state.min[f.label]||""}"> <input type="number" placeholder="max" data-max="${f.label}" value="${state.max[f.label]||""}"></div>`).join("")}</fieldset>
     <fieldset><legend>Order${measures?" and measure":""}</legend><label>Sort by <select data-k="sort">${opts(fields.map(f=>f.label),state.sort)}</select></label><label><select data-k="up"><option value="">${state.sort==="Date"?"newest first":"high to low"}</option><option value="1"${state.up?" selected":""}>${state.sort==="Date"?"oldest first":"low to high"}</option></select></label><br>
-    ${measures?`<label>Measure <input type="number" min="1" data-k="measure" value="${state.measure}"></label><label>Hand <select data-k="mhand"><option value="any">either</option><option value="R"${state.mhand==="R"?" selected":""}>right</option><option value="L"${state.mhand==="L"?" selected":""}>left</option></select></label><label>Correct below % <input type="number" data-k="below" value="${state.below}"></label><small>The measure filter only finds tries that recorded measure detail.</small>`:""}<br><button data-reset="1">Clear filters</button></fieldset></div><div class="results"></div>`;
+    ${measures?`<label>Measure <input type="number" min="1" data-k="measure" value="${state.measure}"></label><label>Hand <select data-k="mhand"><option value="any">either</option><option value="R"${state.mhand==="R"?" selected":""}>right</option><option value="L"${state.mhand==="L"?" selected":""}>left</option></select></label><label>Correct below % <input type="number" data-k="below" value="${state.below}"></label><small>The measure filter only finds tries that recorded measure detail.</small>`:""}<br><button data-reset="1">Clear filters</button><button data-csv="1">Export spreadsheet</button></fieldset>
+    <fieldset><legend>My graph</legend><label>Bottom axis <select data-p="x">${opts(["Attempt","Date",...fields.filter(f=>f.kind==="num").map(f=>f.label)],plot.x)}</select></label><label>Compare by <select data-p="split">${opts(fields.filter(f=>f.kind==="cat").map(f=>f.label),plot.split,"nothing")}</select></label><label>Smoothing <select data-p="smooth"><option value="1">none</option>${[3,5,10].map(n=>`<option value="${n}"${plot.smooth==n?" selected":""}>average of ${n}</option>`).join("")}</select></label><div><b>Plot</b><br>${fields.filter(f=>f.kind==="num").map(f=>`<label><input type="checkbox" data-y="${f.label}"${plot.y.includes(f.label)?" checked":""}> ${f.label}</label>`).join("")}</div></fieldset>
+    <fieldset><legend>Saved views</legend><label>Name <input type="text" data-name="1" maxlength="40" style="font:inherit;padding:6px;width:150px"></label><button data-save="1">Save filter and graph</button><div>${store().map((v,i)=>`<div><button data-load="${i}">${esc(v.name)}</button><button data-drop="${i}" title="Delete">✕</button></div>`).join("")||"<small>None saved yet.</small>"}</div></fieldset></div><div class="myGraph"></div><div class="results"></div>`;
     const results=box.querySelector(".results");
+    function drawPlot(rows){const p=series(rows,fields,plot),pct=plot.y.every(l=>l.includes("%")&&!l.startsWith("Speed")),same=plot.y.length===1;
+      box.querySelector(".myGraph").innerHTML=plot.y.length?graphs.chart(plot.y.join(", ")+" by "+plot.x.toLowerCase(),p.series,{xName:plot.x,labels:p.labels,max:pct?100:0,unit:pct?"%":"",trend:same&&plot.x==="Attempt"})||"<p>No data for that graph.</p>":""}
     function draw(){
-      const rows=apply(list,fields,state),nums=fields.filter(f=>f.kind==="num"&&!/measure/i.test(f.label));
+      const rows=apply(list,fields,state);drawPlot(rows);const nums=fields.filter(f=>f.kind==="num"&&!/measure/i.test(f.label));
       const avg=f=>{const v=rows.map(f.get).filter(x=>x!==undefined&&x!==null);return v.length?Math.round(10*v.reduce((a,b)=>a+b,0)/v.length)/10:"–"};
       const extra=state.measure?["Measure "+state.measure+" %"]:[];
       results.innerHTML=`<p><b>${rows.length}</b> of ${list.length} match.${rows.length?" Averages: "+nums.slice(0,4).map(f=>f.label+" "+avg(f)).join(" · "):""}</p>`+(rows.length?`<div class="tw"><table><tr>${fields.map(f=>`<th data-h="${f.label}">${f.label}${state.sort===f.label?(state.up?" ▲":" ▼"):""}</th>`).join("")}${extra.map(t=>"<th>"+t+"</th>").join("")}</tr>${rows.slice(0,200).map(a=>"<tr>"+fields.map(f=>{const v=f.get(a);return"<td>"+(v===undefined||v===null?"–":f.kind==="date"?new Date(v).toLocaleString([],{dateStyle:"short",timeStyle:"short"}):esc(String(v)))+"</td>"}).join("")+(state.measure?"<td>"+Math.round(measureScore(a,+state.measure,state.mhand))+"</td>":"")+"</tr>").join("")}</table></div>`+(rows.length>200?"<p><small>Showing the first 200.</small></p>":""):"");
       results.querySelectorAll("th[data-h]").forEach(h=>h.onclick=()=>{state.up=state.sort===h.dataset.h?!state.up:false;state.sort=h.dataset.h;mount(box,data)});
     }
     box.querySelectorAll("input,select").forEach(e=>e.oninput=()=>{const d=e.dataset;
-      if(d.k==="source"){source=e.value;state=blank();return mount(box,data)}
+      if(d.name)return;if(d.p){plot[d.p]=e.value;return draw()}if(d.y){plot.y=[...box.querySelectorAll("[data-y]:checked")].map(x=>x.dataset.y);return draw()}
+      if(d.k==="source"){source=e.value;state=blank();plot={x:"Attempt",y:[],split:"",smooth:"1"};return mount(box,data)}
       if(d.cat)state.cats[d.cat]=e.value;else if(d.min)state.min[d.min]=e.value;else if(d.max)state.max[d.max]=e.value;else state[d.k]=d.k==="up"?!!e.value:e.value;
       if(d.k==="sort")return mount(box,data);draw()});
     box.querySelector("[data-reset]").onclick=()=>{state=blank();mount(box,data)};
+    box.querySelector("[data-csv]").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv(apply(list,fields,state),fields)],{type:"text/csv"}));a.download="piano-"+source+".csv";a.click()};
+    box.querySelector("[data-save]").onclick=()=>{const name=box.querySelector("[data-name]").value.trim()||"View "+(store().length+1);keep([...store().filter(v=>v.name!==name),{name,source,state,plot}]);mount(box,data)};
+    box.querySelectorAll("[data-load]").forEach(b=>b.onclick=()=>{const v=JSON.parse(JSON.stringify(store()[+b.dataset.load]));source=v.source;state=v.state;plot=v.plot;mount(box,data)});
+    box.querySelectorAll("[data-drop]").forEach(b=>b.onclick=()=>{const v=store();if(!confirm('Delete "'+v[+b.dataset.drop].name+'"?'))return;v.splice(+b.dataset.drop,1);keep(v);mount(box,data)});
     draw();
   }
-  return{mount,apply,SOURCES};
+  return{series,csv,mount,apply,SOURCES};
 })();
 window.statFilter=statFilter;
