@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Note Tracker</title>
+<style>body{margin:0 auto;max-width:700px;padding:16px;background:#14161c;color:#eee;font-family:system-ui,sans-serif;text-align:center}
+button{font:inherit;padding:10px 14px;margin:4px;border-radius:8px;border:1px solid #555;background:#252935;color:#eee}
+#chord{font-size:54px;font-weight:700;min-height:66px}#notes{font-size:22px;min-height:30px}
+table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;border-bottom:1px solid #333}
+#sheet{overflow-x:auto;background:#fff;border-radius:8px}#staff{display:block}#scroll{overflow-x:auto;margin:12px 0}#piano{width:100%;min-width:1100px;display:block}#piano rect{cursor:pointer}</style></head><body>
+<button id="connect">Connect piano</button><button id="ped">Pedal: up</button><button id="csv">Export CSV</button><button id="clear">Clear</button>
+<div id="status">Not connected. Tap piano keys to test (tap again to release).</div>
+<div id="chord">–</div><div id="notes"></div><div id="sheet"><svg id="staff"></svg></div><div id="scroll"><svg id="piano" viewBox="0 0 1040 120"></svg></div>
+<table><thead><tr><th>Time (s)</th><th>Event</th><th>Name</th><th>Held (s)</th></tr></thead><tbody id="log"></tbody></table>
+<script>
+const N=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
+const T=[["",[0,4,7]],["m",[0,3,7]],["dim",[0,3,6]],["aug",[0,4,8]],["sus2",[0,2,7]],["sus4",[0,5,7]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["dim7",[0,3,6,9]],["6",[0,4,7,9]],["m6",[0,3,7,9]],["add9",[0,2,4,7]],["9",[0,2,4,7,10]],["maj9",[0,2,4,7,11]],["m9",[0,2,3,7,10]]];
+const IV=["unison","minor 2nd","major 2nd","minor 3rd","major 3rd","perfect 4th","tritone","perfect 5th","minor 6th","major 6th","minor 7th","major 7th"];
+const $=i=>document.getElementById(i),name=n=>N[n%12]+(Math.floor(n/12)-1);
+function identify(ns){
+  if(!ns.length)return"";
+  const s=[...ns].sort((a,b)=>a-b),bass=s[0]%12,pc=[...new Set(s.map(n=>n%12))];
+  if(pc.length===1)return"";
+  if(pc.length===2){const o=pc.find(p=>p!==bass);return IV[(o-bass+12)%12];}
+  for(const r of [bass,...pc]){
+    const k=pc.map(p=>(p-r+12)%12).sort((a,b)=>a-b).join();
+    const m=T.find(t=>t[1].join()===k);
+    if(m)return N[r]+m[0]+(r===bass?"":"/"+N[bass]);
+  }
+  return"Unknown chord";
+}
+const down=new Set(),held=new Map();let pedal=false,start=null,events=[],chordEv=null,pending;
+const now=()=>{if(start===null)start=performance.now();return(performance.now()-start)/1000};
+function render(){
+  $("log").innerHTML=events.slice(-100).reverse().map(e=>`<tr><td>${e.t.toFixed(2)}</td><td>${e.type}</td><td>${e.name}</td><td>${e.d==null?"…":e.d.toFixed(2)}</td></tr>`).join("");
+  const s=[...held.keys()].sort((a,b)=>a-b);
+  $("notes").textContent=s.map(name).join("  ");$("chord").textContent=identify(s)||(s.length?N[s[0]%12]:"–");
+  paint(s);
+}
+function endChord(){if(chordEv){chordEv.d=now()-chordEv.t;chordEv=null;}}
+function settle(){clearTimeout(pending);pending=setTimeout(()=>{
+  const c=held.size>1?identify([...held.keys()]):"";
+  if(chordEv&&chordEv.name===c)return;
+  endChord();if(c&&cols.length){cols[cols.length-1].title=c;drawScore()}if(c){chordEv={t:now(),type:"chord",name:c,d:null};events.push(chordEv);}render();},80);}
+function release(n){const e=held.get(n);if(e){e.d=now()-e.t;held.delete(n);}}
+function on(n,v=70){release(n);down.add(n);const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
+function off(n){down.delete(n);if(!pedal)release(n);render();settle();}
+function sustain(v){if(v===pedal)return;pedal=v;marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
+const BL=[1,3,6,8,10],keys=[];let wi=0,wk="",bk="";
+for(let n=21;n<=108;n++){const black=BL.includes(n%12);if(black)bk+=`<rect data-n="${n}" x="${wi*20-6}" y="0" width="12" height="75" fill="#111"/>`;else{wk+=`<rect data-n="${n}" x="${wi*20}" y="0" width="20" height="120" fill="#fff" stroke="#333"/>`+(n%12===0?`<text x="${wi*20+10}" y="113" font-size="9" text-anchor="middle" pointer-events="none">C${n/12-1}</text>`:"");wi++}}
+$("piano").innerHTML=wk+bk;
+$("piano").onclick=e=>{const n=+e.target.getAttribute("data-n");if(n)down.has(n)?off(n):on(n)};
+function paint(s){const r=$("piano").querySelectorAll("rect");for(const k of r){const n=+k.getAttribute("data-n");k.setAttribute("fill",s.includes(n)?"#4d8dff":BL.includes(n%12)?"#111":"#fff")}}
+const step=n=>(Math.floor(n/12)-1)*7+[0,0,1,2,2,3,3,4,5,5,6,6][n%12];
+const ACC=["","♯","","♭","","","♯","","♭","","♭",""];
+let cols=[],lastOn=-1e9,marks=[],dropped=0;
+const dyn=v=>v<32?"pp":v<48?"p":v<64?"mp":v<80?"mf":v<100?"f":"ff";
+function addToScore(n,v){const t=performance.now();if(!cols.length||t-lastOn>60)cols.push({ns:[],title:""});lastOn=t;const c=cols[cols.length-1];if(!c.ns.includes(n))c.ns.push(n);c.v=Math.max(c.v||0,v);if(cols.length>200){cols.shift();dropped++;marks=marks.filter(m=>m.at>=dropped)}drawScore()}
+function drawScore(){
+  const W=Math.max($("sheet").clientWidth||380,140+cols.length*60);
+  const line=(y,x1,x2)=>`<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="#000"/>`;
+  const Y=(st,tr)=>(tr?110:170)-(st-(tr?30:18))*5;
+  let o="",lo=30,hi=210;
+  for(const tr of [true,false]){const b=tr?30:18;for(let i=0;i<5;i++)o+=line(Y(b+i*2,tr),10,W-5);
+    o+=`<text x="14" y="${tr?Y(b,tr)+6:Y(b+4,tr)+12}" font-size="${tr?52:40}">${tr?"𝄞":"𝄢"}</text>`}
+  o+=`<line x1="10" x2="10" y1="70" y2="170" stroke="#000"/>`;
+  cols.forEach((c,i)=>{const cx=95+i*60;let prev=-99,shift=false,acc=0,ax=-99;
+    for(const n of [...c.ns].sort((a,b)=>a-b)){
+      const tr=n>=60,st=step(n),y=Y(st,tr),b=tr?30:18;shift=st-prev===1&&!shift;prev=st;const x=cx+(shift?13:0);
+      for(let l=b-2;l>=st;l-=2)o+=line(Y(l,tr),x-11,x+11);
+      for(let l=b+10;l<=st;l+=2)o+=line(Y(l,tr),x-11,x+11);
+      o+=`<ellipse cx="${x}" cy="${y}" rx="7" ry="5" fill="#000"/>`;
+      if(ACC[n%12]){acc=st-ax<6?(acc+1)%3:0;ax=st;o+=`<text x="${cx-17-acc*10}" y="${y+5}" font-size="16" text-anchor="middle">${ACC[n%12]}</text>`}
+      lo=Math.min(lo,y-14);hi=Math.max(hi,y+14);
+    }
+    c.low=0;
+  });
+  const top=lo-24;
+  let last="";cols.forEach((c,i)=>{const d=dyn(c.v);if(d!==last)o+=`<text x="${95+i*60}" y="${hi+16}" font-size="18" font-style="italic" font-weight="700" font-family="serif" text-anchor="middle">${d}</text>`;last=d});
+  marks.forEach((m,j)=>{const k=marks.slice(0,j).filter(q=>q.at===m.at).length;o+=`<text x="${65+(m.at-dropped)*60+k*16}" y="${hi+38}" font-size="16" font-style="italic" font-family="serif" text-anchor="middle">${m.s}</text>`});
+  cols.forEach((c,i)=>{if(c.title)o+=`<text x="${95+i*60}" y="${top+(i%2?30:16)}" font-size="13" font-weight="700" text-anchor="middle">${c.title}</text>`});
+  const h=hi-top+48;
+  $("staff").setAttribute("viewBox",`0 ${top-16} ${W} ${h+16}`);$("staff").setAttribute("width",W);$("staff").setAttribute("height",h+16);$("staff").innerHTML=o;
+  $("sheet").scrollLeft=W;
+}
+$("ped").onclick=()=>sustain(!pedal);
+$("clear").onclick=()=>{pedal=false;marks=[];dropped=0;$("ped").textContent="Pedal: up";clearTimeout(pending);down.clear();held.clear();events=[];chordEv=null;start=null;cols=[];drawScore();render()};
+$("csv").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["time_s,event,name,held_s\n"+events.map(e=>[e.t.toFixed(3),e.type,'"'+e.name+'"',e.d==null?"":e.d.toFixed(3)].join()).join("\n")],{type:"text/csv"}));a.download="session.csv";a.click()};
+$("connect").onclick=async()=>{
+  if(!navigator.requestMIDIAccess){$("status").textContent="No MIDI support. Use Chrome or Edge.";return}
+  try{const m=await navigator.requestMIDIAccess();const hook=()=>{const l=[];for(const i of m.inputs.values()){if(i.state!=="connected")continue;l.push(i.name);
+    i.onmidimessage=e=>{const[s,a,b]=e.data,c=s&240;if(c===144&&b>0)on(a,b);else if(c===128||c===144)off(a);else if(c===176&&a===64)sustain(b>=64)}}
+    $("status").textContent=l.length?"Connected: "+l.join(", "):"No piano found."};m.onstatechange=hook;hook()}
+  catch(e){$("status").textContent="MIDI access blocked."}
+};
+render();drawScore();$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
+</script></body></html>
