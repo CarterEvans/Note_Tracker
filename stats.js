@@ -1,0 +1,94 @@
+/* Saved statistics, "Good job!" messages, overview screen and backup */
+const stats=(()=>{
+  const KEY="pianoStats";let data={songs:[],sight:[],intervals:[]},saveFailed=false;
+  try{data={...data,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}}
+  const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,pct=v=>Math.round(v)+"%",day=t=>new Date(t).toLocaleDateString();
+  const same=(a,b)=>a.piece===b.piece&&a.hand===b.hand&&a.from===b.from&&a.to===b.to&&a.repeats===b.repeats;
+  const full=a=>!a.partial;
+
+  function cheer(message){
+    const d=document.createElement("div");d.className="cheer";d.setAttribute("role","status");d.innerHTML=`<b>🎉 Good job!</b><span>${esc(message)}</span>`;
+    document.querySelectorAll(".cheer").forEach(x=>x.remove());document.body.appendChild(d);setTimeout(()=>d.remove(),4500);d.onclick=()=>d.remove();
+  }
+  /* Reasons to celebrate, comparing only attempts with the same section and hands */
+  function judge(a,before){
+    const prior=before.filter(x=>same(x,a)&&full(x)),atLeast=prior.filter(x=>x.speed<=a.speed);
+    if(!full(a)||!prior.length)return null;
+    if(atLeast.length&&a.accuracy>Math.max(...prior.filter(x=>x.speed>=a.speed).map(x=>x.accuracy),...atLeast.map(x=>x.accuracy)))return"New personal best: "+a.accuracy+"% note accuracy.";
+    const atSpeed=prior.filter(x=>x.speed===a.speed);
+    if(atSpeed.length&&a.accuracy>=80&&a.onTime>Math.max(...atSpeed.map(x=>x.onTime)))return"Your best timing yet at this speed: "+a.onTime+"% on time.";
+    if(a.accuracy>=95&&prior.some(x=>x.accuracy>=95)&&a.speed>Math.max(...prior.filter(x=>x.accuracy>=95).map(x=>x.speed)))return"Clean at a new top speed: "+a.speed+"%.";
+    const comp=[...atSpeed,a].map(x=>x.accuracy);
+    if(comp.length>=10){const now=avg(comp.slice(-5)),then=avg(comp.slice(-10,-5)),was=comp.length>10?avg(comp.slice(-11,-6))-avg(comp.slice(-6,-1)):-99;
+      if(now-then>=3&&!(comp.length>10&&-was>=3))return"Steady improvement: your last 5 tries average "+pct(now)+", up from "+pct(then)+"."}
+    /* a trouble measure played clean three times running */
+    const mine=[...prior,a];
+    if(mine.length>=4)for(const m of a.measures){const hist=mine.filter(x=>x.measures.includes(m));if(hist.length>=4&&hist.slice(-3).every(x=>!x.bad[m])&&hist[hist.length-4].bad[m])return"Measure "+(m+1)+" is clean three times in a row."}
+    return null;
+  }
+  function status(id){
+    const all=data.songs.filter(a=>a.piece===id);if(!all.length)return"New";
+    const whole=all.filter(a=>full(a)&&a.whole&&a.hand==="both");
+    if(whole.filter(a=>a.accuracy>=95&&a.onTime>=80&&a.speed>=100).length>=3)return"Mastered";
+    if(whole.some(a=>a.accuracy>=90))return"Solid";
+    return"Learning";
+  }
+  function addSong(piece,s,r){
+    if(!r.correct&&!r.extra&&!r.wrong)return{html:"<p>Nothing was played, so this try wasn't saved.</p>"};
+    const a={date:Date.now(),piece:piece.id,name:piece.name,...s,...r};
+    const praise=judge(a,data.songs);data.songs.push(a);if(data.songs.length>1500)data.songs.shift();save();
+    const prior=data.songs.filter(x=>same(x,a)&&full(x)).slice(-6);
+    return{praise,html:(saveFailed?"<p>Couldn't save: browser storage is full or blocked.</p>":"")+(prior.length>1?"<p>Recent accuracy for this section: "+prior.map(x=>x.accuracy+"% @"+x.speed+"%").join(" → ")+"</p>":"")};
+  }
+  function addSight(level,r){
+    if(!r.correct&&!r.extra&&!r.wrong)return{html:"<p>Nothing was played, so this try wasn't saved.</p>"};
+    const prior=data.sight.filter(x=>x.level===level&&!x.partial),a={date:Date.now(),level,...r};data.sight.push(a);if(data.sight.length>1000)data.sight.shift();save();
+    let praise=null;if(!r.partial&&prior.length){if(r.accuracy>Math.max(...prior.map(x=>x.accuracy)))praise="Your best level "+level+" sight read yet: "+r.accuracy+"%.";
+      else if(r.accuracy>=90&&prior.slice(-2).length===2&&prior.slice(-2).every(x=>x.accuracy>=90)&&!(prior.length>2&&prior[prior.length-3].accuracy>=90))praise="Three strong reads in a row at level "+level+"."}
+    const recent=data.sight.filter(x=>x.level===level&&!x.partial).slice(-3);
+    return{praise,html:level<3&&recent.length===3&&recent.every(x=>x.accuracy>=90)?"<p>You're ready to try level "+(level+1)+".</p>":""};
+  }
+  const trend=(vals,n,lowerIsBetter,margin)=>{if(vals.length<2*n)return"not enough data";const now=avg(vals.slice(-n)),then=avg(vals.slice(-2*n,-n)),d=(now-then)*(lowerIsBetter?-1:1);return d>margin?"▲ improving":d<-margin?"▼ slipping":"─ steady"};
+  const table=(head,rows)=>rows.length?"<div class='tw'><table><tr>"+head.map(h=>"<th>"+h+"</th>").join("")+"</tr>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("")+"</table></div>":"<p>Nothing yet.</p>";
+
+  function songsHTML(){
+    const ids=[...new Set(data.songs.map(a=>a.piece))];
+    return ids.map(id=>{const all=data.songs.filter(a=>a.piece===id),last=all[all.length-1],done=all.filter(full),bad={};
+      for(const a of all.slice(-10))for(const[m,c]of Object.entries(a.bad))bad[m]=(bad[m]||0)+c;
+      const top=Object.entries(bad).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([m])=>+m+1).join(", ");
+      const clean=done.filter(a=>a.accuracy>=95).map(a=>a.speed);
+      const comparable=done.filter(a=>same(a,last)&&a.speed===last.speed);
+      return`<div class="card"><b>${esc(last.name)}</b> · ${status(id)}<br>${all.length} tries · ${Math.round(all.reduce((s,a)=>s+a.seconds,0)/60)} min · ${new Set(all.map(a=>day(a.date))).size} day(s)<br>Best full try: ${done.length?Math.max(...done.map(a=>a.accuracy))+"%":"–"} · Latest: ${last.accuracy}% notes, ${last.onTime}% on time<br>Top clean speed: ${clean.length?Math.max(...clean)+"%":"–"} · Trend (same settings): ${trend(comparable.map(a=>a.accuracy),5,false,2)}<br>Trouble measures (last 10 tries): ${top||"none"}
+      ${table(["Date","Measures","Hands","Speed","Notes","On time"],all.slice(-6).reverse().map(a=>[day(a.date),a.from+"–"+a.to+(a.partial?" (stopped)":""),a.hand,a.speed+"%",a.accuracy+"%",a.onTime+"%"]))}</div>`}).join("")||"<p>No song attempts yet.</p>";
+  }
+  function sightHTML(){
+    return table(["Level","Tries","Best","Last 5 notes","Last 5 on time","Trend"],[1,2,3].map(l=>[l,data.sight.filter(a=>a.level===l&&!a.partial)]).filter(x=>x[1].length).map(([l,a])=>[l,a.length,Math.max(...a.map(x=>x.accuracy))+"%",pct(avg(a.slice(-5).map(x=>x.accuracy))),pct(avg(a.slice(-5).map(x=>x.onTime))),trend(a.map(x=>x.accuracy),5,false,2)]));
+  }
+  function intervalsHTML(){
+    const groups={};for(const x of data.intervals){const k=x.label+"|"+(x.split?"one at a time":"both")+"|"+(x.mic?"voice":"no mic");(groups[k]=groups[k]||[]).push(x)}
+    return table(["Set","Style","Answered","First try (last 20)","Avg time (last 20)","Speed trend"],Object.entries(groups).sort().map(([k,a])=>{const[label,style,m]=k.split("|"),r=a.slice(-20);return[label,style+", "+m,a.length,pct(100*avg(r.map(x=>x.clean?1:0))),(avg(r.map(x=>x.ms))/1000).toFixed(1)+"s",trend(a.map(x=>x.ms),20,true,200)]}));
+  }
+  function show(){$("statsBody").innerHTML="<h3>Songs</h3>"+songsHTML()+"<h3>Sight reading</h3>"+sightHTML()+"<h3>Intervals</h3>"+intervalsHTML()}
+
+  /* backup: statistics, library, saved recordings and preferences */
+  const EXTRA=["pianoTakes","ivPrefs","prPrefs"];
+  async function backup(){
+    await library.ready();const local={};for(const k of EXTRA){try{local[k]=localStorage.getItem(k)}catch(e){}}
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"piano-practice",version:1,stats:data,pieces:library.list(),local})],{type:"application/json"}));
+    a.download="piano-practice-backup.json";a.click();$("backupMsg").textContent="Backup downloaded.";
+  }
+  async function restore(file){
+    try{const b=JSON.parse(await file.text());if(b.app!=="piano-practice"||!b.stats||!Array.isArray(b.stats.songs))throw Error();
+      if(!confirm("Replace the statistics and recordings on this device with the backup?"))return;
+      await library.ready();await library.restore((b.pieces||[]).filter(p=>p&&p.id&&typeof p.xml==="string"));
+      data={songs:[],sight:[],intervals:[],...b.stats};save();for(const k of EXTRA)if(b.local&&typeof b.local[k]==="string")localStorage.setItem(k,b.local[k]);
+      location.reload();
+    }catch(e){$("backupMsg").textContent="That file couldn't be restored."}
+  }
+  $("backup").onclick=backup;$("restore").onchange=e=>{if(e.target.files[0])restore(e.target.files[0]);e.target.value=""};
+  return{addSong,addSight,status,cheer,show,judge,
+    addInterval(x){data.intervals.push({date:Date.now(),...x});if(data.intervals.length>4000)data.intervals.shift();save();return data.intervals[data.intervals.length-1]},
+    intervals:()=>data.intervals,save};
+})();
+window.stats=stats;
