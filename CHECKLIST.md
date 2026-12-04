@@ -184,5 +184,5 @@ Press Ctrl+F5 first.
 - [ ] Listen with Sound "piano": the P-225 plays the section and the notes light up blue on the sheet as they sound. Nothing is scored, even if you play along.
 - [ ] Sound "computer / headset": the same through the computer, with the piano disconnected.
 - [ ] Tick **Loop**: it goes round without a gap and the top line counts the times. Untick it to finish at the end of the pass. Stop leaves no stuck notes.
-- [ ] Changing Speed while listening restarts at the new speed.
+- [ ] Changing Speed while listening carries on from the same spot at the new speed (no restart).
 - [ ] In the advice after a run, **🔊 Hear it** also plays (with or without the piano).
