@@ -57,7 +57,7 @@ const sightGen=(()=>{
      Each note pattern is placed on the root of the chord in force when it starts. */
   function rhythmEvents(o){
     const full=o.beats*2,P=window.patternLib,events=[];
-    const cells=o.rhythms.map(code=>{const c=P.parseRhythm(code);return{code,c,len:c.reduce((t,x)=>t+x.len,0)}});
+    const cells=o.rhythms.map(code=>{const c=P.parseRhythm((P.rhythm(code)||{code}).code);return{code,c,len:c.reduce((t,x)=>t+x.len,0)}});
     for(let m=0;m<o.measures;m++){let at=0;
       while(at<full){const fits=cells.filter(x=>x.len<=full-at);
         if(fits.length){const x=pick(fits);for(const c of x.c){events.push({m,at,len:c.len,rest:c.rest,r:x.code});at+=c.len}}
@@ -80,7 +80,8 @@ const sightGen=(()=>{
   }
   function patterned(o,r,codes,template){
     const [lo,hi]=r,P=window.patternLib,events=template.map(e=>({...e}));
-    const pats=codes.map(code=>({code,steps:P.parseNotes(code)}));
+    /* settings and saved notes name patterns by id; the steps come from the pattern's current code */
+    const pats=codes.map(code=>({code,steps:P.parseNotes((P.note(code)||{code}).code)}));
     let cur=null,si=0,prev=lo+Math.floor((hi-lo)/2),inst=0;
     for(const e of events){if(e.rest)continue;
       if(!cur||si>=cur.steps.length){const f=figure(o,pats),reach=P.reach(f.steps.map(x=>x.n)),deg=PROGS[o.prog][e.m%4];
@@ -147,7 +148,7 @@ const sight=(()=>{
   const WHITE=[];for(let d=5;d<=56;d++)WHITE.push(d);   /* A0 to C8 */
   const noteOptions=sel=>WHITE.map(d=>`<option value="${d}"${d===sel?" selected":""}>${G.dName(d)}${d===28?" (middle C)":""}</option>`).join("");
   const checks=(name,list,on)=>list.map(([v,t])=>`<label><input type="checkbox" name="sr-${name}" value="${v}"${on.includes(v)?" checked":""}> ${t}</label>`).join("");
-  const PL=window.patternLib,libChecks=(name,list,on)=>list.map(p=>`<label${p.from?` title="Heard in: ${p.from}"`:""}><input type="checkbox" name="sr-${name}" value="${p.code}"${on.includes(p.code)?" checked":""}> ${PL.name(p)}${p.from?" ♪":""}</label>`).join("<br>"),
+  const PL=window.patternLib,libChecks=(name,list,on)=>list.map(p=>`<label${p.from?` title="Heard in: ${p.from}"`:""}><input type="checkbox" name="sr-${name}" value="${p.id}"${on.includes(p.id)?" checked":""}> ${PL.name(p)}${p.from?" ♪":""}</label>`).join("<br>"),
     patChecks=(name,side,on)=>libChecks(name,PL.NOTES.filter(p=>p.hand===side||p.hand==="any"),on);
   const handBox=(h,title,lo,hi)=>`<fieldset id="sr-${h}Box"><legend>${title}</legend><label>One octave <select id="sr-${h}Oct"><option value="">custom</option>${[1,2,3,4,5,6,7].map(o=>`<option value="${o}">C${o} to C${o+1}${o===4?" (from middle C)":""}</option>`).join("")}</select></label><br><label>Lowest <select id="sr-${h}Lo">${noteOptions(lo)}</select></label><label>Highest <select id="sr-${h}Hi">${noteOptions(hi)}</select></label></fieldset>`;
   $("srSetupBody").innerHTML=`<div class="cards"><fieldset><legend>What to read</legend><label>Category <select id="sr-cat">${Object.entries(G.CATS).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label><br>
