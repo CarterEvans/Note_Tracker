@@ -110,6 +110,8 @@ const learn=(()=>{
       if(st[k].notes.every(n=>got.has(n)))advance();return true}
     return{steps:st,tally:()=>T,at:()=>pos<0?null:st[pos],heard:()=>heard,
       pedal(d){ped=!!d;if(!d)pedAll=false},
+      /* start following from the first step of measure m (0-based), for when it's known where you'll start */
+      seek(m){const k=st.findIndex(x=>x.m>=m);if(k<0)return;pos=k;got=new Set();prev=null;bad=[];lastM=-1;pend=rest=null;enter(k);lastPos=k},
       note(m){const t=now();heard++;if(pos>=0)tally(st[pos].m).notes++;
         if(pos>=0&&!has(pos,m)&&isOther(st[pos].m,m))return;
         if(pos>=0&&!has(pos,m)&&(octaveOf(m,[...st[pos].notes,...(st[pos-1]?st[pos-1].notes:[])])||octaveOf(m,otherNear(st[pos]))))return;
@@ -294,13 +296,20 @@ const learn=(()=>{
     const r=box.querySelector("[data-refine]");if(r)r.onclick=()=>ctx.refine(s.hand,s.from,s.to,speed);
     box.querySelector("[data-forget]").onclick=()=>{if(!confirm("Delete the learn history for this section? Download a backup first if you want to keep it."))return;keep(load().filter(a=>!sameSection(a,s)));last=null;ctx.panel("<p>Deleted.</p>")};
   }
+  /* the piano plays along at your own pace (Carter, 2026-12-04): when you reach a step, the other hand's notes written at
+     the same moment sound with it. c.accomp: those notes ({at, midi, dur}); c.msq: ms per beat for how long they last */
+  let accAt=null,accAc=null;
+  function accompany(x){if(!ctx||!ctx.accomp||!ctx.accomp.length||x.at===undefined||accAt===x.at)return;accAt=x.at;
+    const list=ctx.accomp.filter(n=>Math.abs(n.at-x.at)<.001);if(!list.length)return;const msq=ctx.msq||600,out=midiOut();
+    if(out){try{const now=performance.now();for(const n of list){out.send([144,n.midi,60]);out.send([128,n.midi,0],now+Math.max(120,n.dur*msq*.9))}}catch(e){}return}
+    try{if(!accAc){const ac=new (window.AudioContext||window.webkitAudioContext)();accAc={ac,syn:pianoSound.voice(ac)}}accAc.ac.resume();for(const n of list)accAc.syn.on(n.midi,accAc.ac.currentTime+.01,Math.max(.12,n.dur*msq/1000*.9),60)}catch(e){}}
   function begin(c){
     ctx=c;runs=0;last=null;
     const tl=buildTimeline(c.score,{from:c.from-1,to:c.to-1,hand:c.hand});
     if(!tl.notes.length){c.msg("There are no notes for that hand in those measures.");return false}
     const s={piece:c.piece.id,name:c.piece.name,hand:c.hand,from:c.from,to:c.to};
     f=follower(tl.notes,{wait:c.wait,
-      on:(kind,x)=>{if(kind==="ok"){colorNote(ctx.view,x,"#1a9c58");painted.push(x)}else if(kind==="wrong"){ghost(ctx.view,x,s.hand);ctx.msg("✗ "+noteName(x.midi))}else{ctx.msg("");point(x)}},
+      on:(kind,x)=>{const live=!ctx.live||ctx.live();if(kind==="ok"){accompany(x);if(live){colorNote(ctx.view,x,"#1a9c58");painted.push(x)}}else if(kind==="wrong"){if(live){ghost(ctx.view,x,s.hand);ctx.msg("✗ "+noteName(x.midi))}}else{ctx.msg("");point(x)}},
       done:r=>{if(!r)return;const run=judge(r),list=load();list.push({date:Date.now(),...s,...run});keep(list);runs++;last={run,s,base:tl.base};paintMeasures(ctx.view,run.measures);
         if(r.complete){const n=streak(list,s);ctx.msg(run.clean?"✓ Clean run: "+Math.min(n,NEED)+" of "+NEED:"Run finished. Press Stop for advice, or go again.");
           /* learned: cheer, but keep looping the section until you press Stop (Carter, 2026-12-04: the loop used to end here) */
@@ -317,8 +326,9 @@ const learn=(()=>{
     spot={piece:c.piece.id,name:c.piece.name,hand:c.hand};spotM=-1;
     const show=x=>{if(!x)return;if(x.m!==spotM){clearNotes();spotM=x.m}point(x)};
     sp=spotter(tl.notes,{other:tl.other,on:(kind,x)=>{
-      if(kind==="ok"){colorNote(ctx.view,x,"#1a9c58");painted.push(x)}
-      else if(kind==="wrong"){ghost(ctx.view,x,c.hand);ctx.msg("✗ "+noteName(x.midi)+" (measure "+(x.m+1)+")")}
+      const live=!ctx.live||ctx.live();
+      if(kind==="ok"){accompany(x);if(live){colorNote(ctx.view,x,"#1a9c58");painted.push(x)}}
+      else if(kind==="wrong"){if(!live)return;ghost(ctx.view,x,c.hand);ctx.msg("✗ "+noteName(x.midi)+" (measure "+(x.m+1)+")")}
       else if(kind==="found"){ctx.msg("Found you: measure "+(x.m+1)+".");spotM=-1;show(x)}
       else if(kind==="step")show(x);
       else if(kind==="lost"){clearNotes();ctx.beat("Listening for where you are…")}
@@ -336,8 +346,8 @@ const learn=(()=>{
     const why=x=>[x.wrong&&x.wrong+" wrong note"+pl(x.wrong),x.missed&&x.missed+" skipped",x.pause&&x.pause+" pause"+pl(x.pause),x.uneven&&x.uneven+"× uneven"].filter(Boolean).join(", ");
     const saved=m=>window.patternLib&&patternLib.mine.list().notes.some(p=>p.src&&p.src.piece===s.piece&&p.src.m===m);
     const box=ctx.panel("<h3>Problem spots: "+esc(s.name||"")+", "+(s.hand==="both"?"both hands":s.hand+" hand")+"</h3>"+
-      (played?"<p>This time: "+heard+" notes heard, "+Object.values(T).filter(x=>x.plays).length+" measures played, "+sum("wrong")+" wrong note"+pl(sum("wrong"))+", "+sum("missed")+" skipped, "+sum("pause")+" pauses.</p>":"<p>"+(heard?heard+" notes heard, but they didn't match anywhere in the piece for this hand"+(spot.hand==="both"?"":" (check “I'm practising” is set to the hand being played)")+".":"No playing was detected this time.")+"</p>")+
-      (()=>{const pm=Object.entries(T||{}).filter(([m,x])=>x.heldPed).map(([m])=>+m+1);return pm.length?"<p>🦶 The sustain pedal stayed down through all of measure"+(pm.length>1?"s ":" ")+pm.join(", ")+". Notes still count when the pedal is down, but holding it across chord changes blurs them: lift and press again as each chord changes.</p>":""})()+
+      (T===null?"":played?"<p>This time: "+heard+" notes heard, "+Object.values(T).filter(x=>x.plays).length+" measures played, "+sum("wrong")+" wrong note"+pl(sum("wrong"))+", "+sum("missed")+" skipped, "+sum("pause")+" pauses.</p>":"<p>"+(heard?heard+" notes heard, but they didn't match anywhere in the piece for this hand"+(spot.hand==="both"?"":" (check “I'm practising” is set to the hand being played)")+".":"No playing was detected this time.")+"</p>")+
+      (()=>{if(!T)return"";const pm=Object.entries(T||{}).filter(([m,x])=>x.heldPed).map(([m])=>+m+1);return pm.length?"<p>🦶 The sustain pedal stayed down through all of measure"+(pm.length>1?"s ":" ")+pm.join(", ")+". Notes still count when the pedal is down, but holding it across chord changes blurs them: lift and press again as each chord changes.</p>":""})()+
       (list.length?"<p>Measures that give you trouble now (your latest times through count most, early attempts fade out; a measure leaves the list after two clean times through):</p>"+list.map((x,i)=>"<div class='card'><span style='display:inline-block;width:12px;height:12px;border-radius:3px;background:"+COL[x.colour]+"'></span> <b>Measure "+(x.m+1)+"</b>: "+why(x)+" in the last "+x.plays+" time"+pl(x.plays)+" through<br>"+
         "<button data-loop='"+i+"'>Loop it in Learn mode ›</button><button data-hear='"+i+"'>🔊 Hear it</button>"+(saved(x.m)?" <small>✓ saved as a pattern</small>":"<button data-pat='"+i+"'>＋ Save as a pattern to practise</button>")+"<div class='spmsg'></div></div>").join("")
         :"<p>No problem spots yet. Measures you get wrong more than once show up here.</p>")+
@@ -352,9 +362,16 @@ const learn=(()=>{
     const fg=box.querySelector("[data-forget]");if(fg)fg.onclick=()=>{if(!confirm("Clear the problem spot history for this piece and hand?"))return;const all=spotAll();delete all[spotKey(s.piece,s.hand)];try{localStorage.setItem(SPOT_KEY,JSON.stringify(all))}catch(e){}paintMeasures(ctx.view,[]);ctx.panel("<p>Cleared.</p>")};
   }
   const esc=t=>String(t).replace(/[<&>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+  /* ---- problem spots in the background: a spotter over the whole piece listens to whatever you practise (metronome on or
+     off) and its log is saved when you stop. Shown with spots(). ---- */
+  let bg=null;
+  function bgStart(o){if(!o)return;if(bg&&bg.piece===o.piece.id&&bg.hand===o.hand)return;bgStop();
+    const tl=buildTimeline(o.score,{hand:o.hand});if(!tl.notes.length)return;bg={piece:o.piece.id,name:o.piece.name,hand:o.hand,s:spotter(tl.notes,{other:tl.other})}}
+  function bgStop(){if(!bg)return;const b=bg;bg=null;const T=b.s.stop();if(Object.values(T).some(x=>x.plays))spotSave(b.piece,b.hand,T)}
+  function spots(c){ctx=c;spot={piece:c.piece.id,name:c.piece.name,hand:c.hand};spotReport(null,spotAll()[spotKey(spot.piece,spot.hand)],false)}
   function stop(){stopListen();if(sp){spotStop();return}if(!f)return;const g=f;g.stop();f=null;clearNotes();ctx.beat("");if(!runs)last=null;report()}
   function clear(){stopListen();f=null;sp=null;if(ctx&&ctx.view){clearNotes();paintMeasures(ctx.view,[])}last=null}
   function summary(piece){const l=learned(load(),piece);return l.length?"Learned: "+l.map(x=>"measures "+x.from+"–"+x.to+" ("+x.hand+")").join(", "):""}
-  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,lit:()=>listening?[...litKeys]:[],setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(sp)sp.note(m);else if(f)f.note(m)},pedal(d){if(sp)sp.pedal(d)},active:()=>!!(f||sp),spot:spotBegin,spotter,problems,summary,follower,judge,advise,streak,load};
+  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,lit:()=>listening?[...litKeys]:[],setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(sp)sp.note(m);else if(f)f.note(m)},pedal(d){if(sp)sp.pedal(d)},bgStart,bgStop,bgNote(m){if(bg)bg.s.note(m)},bgSeek(m){if(bg)bg.s.seek(m)},bgPedal(d){if(bg)bg.s.pedal(d)},spots,active:()=>!!(f||sp),spot:spotBegin,spotter,problems,summary,follower,judge,advise,streak,load};
 })();
 window.learn=learn;
