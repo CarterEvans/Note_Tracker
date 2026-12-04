@@ -207,3 +207,9 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Save with a name: it appears under Your patterns, and in Sight reading → Category → Carter created patterns, and in the Quick tab's pattern lists, without reloading.
 - [ ] Rename and Delete work, and Sight reading updates.
 - [ ] Playing a saved figure in Free play shows it in Statistics → Patterns.
+
+## 20. Hands by chord spread in Free play (Dec 4)
+- [ ] Free play notation: play C4 E4 G4 with the left hand and C5 E5 G5 with the right together. The left-hand chord goes on the bass staff (above it, with ledger lines) instead of the treble.
+- [ ] After a two-hand chord, a left-hand chord around middle C (F3 A3 C4) stays on the bass staff.
+- [ ] Saved recordings show the same split.
+- [ ] Statistics → Patterns: a chord pattern played by the left hand above middle C counts as left hand.

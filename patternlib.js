@@ -268,7 +268,22 @@ const patternLib=(()=>{
         seq.forEach(q=>q.midis.forEach(mi=>tags[q.m+"|"+q.rel+"|"+mi+"|"+left]=[x.p,r,ii,""]))})}
     const res={tags,found};if(cacheKey)scoreCache.set(cacheKey,res);return res;
   }
-  /* live playing in Free play and Jazz improv: notes are grouped, split into hands at middle C, and checked after a pause */
+  /* ---- which hand played each key (Carter, 2026-12-04; chords only for now) ----
+     groups: the keys struck together, in time order, each a list of MIDI numbers. Returns, for each group, "l" or "r"
+     for each of its keys. A chord wider than one hand can reach (reach, in semitones; an octave by default) splits at
+     its widest gap where both halves fit in a hand (the widest gap overall if none does). A chord that fits in one hand
+     goes to the hand that last played a chord nearest it, or by middle C before any chord. Single notes split at middle C. */
+  function hands(groups,reach=12){
+    let lastL=null,lastR=null;
+    return groups.map(g=>{const ms=[...g].sort((a,b)=>a-b),lo=ms[0],hi=ms[ms.length-1],at=new Map();
+      if(ms.length<2)return g.map(m=>m>=60?"r":"l");
+      if(hi-lo>reach){let best=-1,bg=-1,any=1,ag=-1;
+        for(let i=1;i<ms.length;i++){const d=ms[i]-ms[i-1];if(d>ag){ag=d;any=i}if(ms[i-1]-lo<=reach&&hi-ms[i]<=reach&&d>bg){bg=d;best=i}}
+        const cut=best>0?best:any;lastL=(lo+ms[cut-1])/2;lastR=(ms[cut]+hi)/2;return g.map(m=>m<ms[cut]?"l":"r")}
+      const mid=(lo+hi)/2,h=lastL!==null&&lastR!==null?(Math.abs(mid-lastL)<Math.abs(mid-lastR)?"l":"r"):lastL!==null?(Math.abs(mid-lastL)<=reach?"l":"r"):lastR!==null?(Math.abs(mid-lastR)<=reach?"r":"l"):mid>=60?"r":"l";
+      if(h==="l")lastL=mid;else lastR=mid;return g.map(()=>h)});
+  }
+  /* live playing in Free play and Jazz improv: notes are grouped, split into hands (hands() above), and checked after a pause */
   const live={notes:[],timer:null,ctx:null};
   function hear(midi,src,ctx){
     const t=performance.now();live.ctx={src,...ctx};live.notes.push({t,midi});clearTimeout(live.timer);
@@ -279,8 +294,11 @@ const patternLib=(()=>{
     const ctx=live.ctx;if(!ctx||!live.notes.length)return;
     const keep=final?0:16,use=live.notes.slice(0,live.notes.length-keep);live.notes=live.notes.slice(live.notes.length-keep);
     const unit=30000/Math.min(240,Math.max(30,ctx.bpm||80)),scale=scaleOf(ctx.fifths??guessKey(use)),plays=[];
+    /* keys within 60 ms are one chord; each chord's keys are given to a hand */
+    {const all=[];for(const n of use){const g=all[all.length-1];if(g&&n.t-g.t<60)g.ns.push(n);else all.push({t:n.t,ns:[n]})}
+      const H=hands(all.map(g=>g.ns.map(n=>n.midi)));all.forEach((g,i)=>g.ns.forEach((n,k)=>n.left=H[i][k]==="l"?1:0))}
     for(const left of[0,1]){const groups=[];
-      for(const n of use.filter(n=>(n.midi<60?1:0)===left)){const g=groups[groups.length-1];if(g&&n.t-g.t<60){if(!g.midis.includes(n.midi))g.midis.push(n.midi)}else groups.push({t:n.t,midis:[n.midi]})}
+      for(const n of use.filter(n=>n.left===left)){const g=groups[groups.length-1];if(g&&n.t-g.t<60){if(!g.midis.includes(n.midi))g.midis.push(n.midi)}else groups.push({t:n.t,midis:[n.midi]})}
       groups.forEach(g=>g.midis.sort((a,b)=>a-b));
       for(const x of recognize(groups,scale,1)){const seq=groups.slice(x.i,x.i+x.L),next=groups[x.i+x.L];
                 /* the last note's length is unknown when nothing follows soon, so it takes the length of the one before */
@@ -414,7 +432,7 @@ const patternLib=(()=>{
   /* a pattern's notes as MIDI numbers from root R in a key (fifths), one list per step: used to play a pattern back */
   const midisOf=(code,R,fifths=0,exact=false)=>{const sc=scaleOf(fifths);return stepsOf({code,exact}).map(g=>g.map(t=>R+semis(R,t,sc)))};
   loadMine();
-  return{mine,midisOf,stepsOf,rhythmSVG,GENRES,inStyle:(p,style)=>!style||!p.genres||p.genres.includes(style),NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
+  return{mine,midisOf,stepsOf,hands,rhythmSVG,GENRES,inStyle:(p,style)=>!style||!p.genres||p.genres.includes(style),NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
     noteName:c=>{const p=byCode(NOTES,c);return p?name(p):c},rhythmName:c=>{const p=byCode(RHYTHMS,c);return p?name(p):c}};
 })();
 window.patternLib=patternLib;

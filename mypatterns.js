@@ -62,16 +62,8 @@ const myPatterns=(()=>{
      A chord wider than one hand can reach is split at its widest gap where both halves fit in a hand (the widest gap
      overall if none does). A chord that fits in one hand goes to the hand that last played nearest to it, or by middle C
      before either hand has played a chord. Single notes are split at middle C. Marks each note's x.h as "r" or "l". */
-  function handsByGap(notes,reach){
-    let lastL=null,lastR=null;
-    for(const s of steps(notes)){const ms=s.notes.map(x=>x.midi),lo=ms[0],hi=ms[ms.length-1];
-      if(ms.length<2){s.notes[0].h=lo>=60?"r":"l";continue}
-      if(hi-lo>reach){let best=-1,bg=-1,any=-1,ag=-1;
-        for(let i=1;i<ms.length;i++){const g=ms[i]-ms[i-1];if(g>ag){ag=g;any=i}if(ms[i-1]-lo<=reach&&hi-ms[i]<=reach&&g>bg){bg=g;best=i}}
-        const cut=best>0?best:any;s.notes.forEach((x,k)=>x.h=k<cut?"l":"r");lastL=(lo+ms[cut-1])/2;lastR=(ms[cut]+hi)/2}
-      else{const mid=(lo+hi)/2,h=lastL!==null&&lastR!==null?(Math.abs(mid-lastL)<Math.abs(mid-lastR)?"l":"r"):lastL!==null?(Math.abs(mid-lastL)<=reach?"l":"r"):lastR!==null?(Math.abs(mid-lastR)<=reach?"r":"l"):mid>=60?"r":"l";
-        s.notes.forEach(x=>x.h=h);if(h==="l")lastL=mid;else lastR=mid}}
-  }
+  /* which hand played each key, from how far apart the keys of a chord are (patternLib.hands); marks x.h "r" or "l" */
+  function handsByGap(notes,reach){const st=steps(notes),H=PL.hands(st.map(s=>s.notes.map(x=>x.midi)),reach);st.forEach((s,i)=>s.notes.forEach((x,k)=>x.h=H[i][k]))}
   function parts(){
     const S=split(),on=take.filter(x=>x.on);
     if(S==="0")return[{id:"all",name:"Everything",hand:"any",steps:steps(on)}];
