@@ -229,4 +229,5 @@ Menu → Carter created patterns, with the piano connected.
 
 ## 22. Auto-names for chord progressions (Carter's naming style)
 - [ ] Carter created patterns: play LH root octaves under RH 7th chords (e.g. Dm7 G7 Cmaj7 Am7). The Name box fills in like "Octave Root in base all, minor 7th Root, dom 7th 2nd, major 7th Root, minor 7th Root".
-- [ ] Typing your own name stops the auto-name; it comes back after Save or Clear.
+- [ ] Each hand has its own Name box: right hand gets the chords ("minor 7th Root, dom 7th 2nd, …"), left hand the bass ("Octave Root in base all"). Typing in one keeps your name for that hand.
+- [ ] Your patterns → Note patterns lists Right hand patterns and Left hand patterns apart; each shows what it was played together with, and 🔊 both plays the two hands together.
