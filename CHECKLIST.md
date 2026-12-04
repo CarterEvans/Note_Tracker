@@ -166,3 +166,14 @@ Press Ctrl+F5 first.
 - [ ] Record and save a new one: it shows up in the folder. Rename it and delete it: the folder follows.
 - [ ] Open a .mid file in another app (MuseScore, GarageBand): it plays what you played.
 - [ ] Record some sixteenths and some triplets: the sheet shows sixteenths, and triplet eighths with a 3 over them. Plain eighths and quarters still look as before.
+
+## 16. Timing, piano click and voice (Dec 4)
+Press Ctrl+F5 first.
+- [ ] The piano connects by itself when the page opens (after you've connected once before).
+- [ ] ⚙ → **Calibrate timing**: play one key on each of the 12 clicks after the 4 count-in clicks. It says how late or early you landed and sets Timing adjust. Do it twice: the two answers should be within about 10 ms.
+- [ ] After calibrating, the Timing adjust box shows the same number in ⚙, Music practice, Sight reading and Jazz improv. Changing one changes them all.
+- [ ] Jazz improv: the click sounds steady, and playing carefully on it scores as on time. Backing chords line up with the click, and Stop leaves no stuck notes.
+- [ ] Free play: record with the click on. The click is steady and notes land where you played them on the sheet.
+- [ ] ⚙ → tick **Metronome from the piano**: the click now comes from the P-225 as a short high note in every mode. Tell me if it rings on while the sustain pedal is down, or makes no sound.
+- [ ] Learn mode → 🔊 Hear it: the rhythm sounds even, and pressing Stop leaves no stuck notes.
+- [ ] Interval practice with the headset: turn the mic on. If Chrome offers it, it downloads speech recognition once and then says "Listening (on this computer)". Answers come back faster, and it works with Wi-Fi off.

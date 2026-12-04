@@ -101,15 +101,18 @@ const improv=(()=>{
       off(n){const x=open.get(n);if(x){x.end=Math.max(x.ms+30,now());open.delete(n);rec.ev.push([x.end,128,n,0])}},
       pedal(v){rec.ev.push([Math.max(0,now()),176,64,v?127:0])},
       stop(){clearInterval(timer);const el=Math.min(length,Math.max(0,performance.now()-t0));for(const n of [...open.keys()])run.off(n);
-        try{if(out){for(const e of acc)if(e[1]===144)out.send([128,e[2],0])}}catch(e){}if(ac)setTimeout(()=>ac.close(),200);run=null;q("go").textContent="▶ Start";q("beat").textContent="";lock(false);
+        try{if(out){const later=performance.now()+AHEAD+20;for(const n of new Set(acc.filter(e=>e[1]===144).map(e=>e[2]))){out.send([128,n,0]);out.send([128,n,0],later)}}}catch(e){}if(ac)setTimeout(()=>ac.close(),200);run=null;q("go").textContent="▶ Start";q("beat").textContent="";lock(false);
         const done=el>=length-10,bars=done?s.chords.length:Math.floor(el/(s.beats*msq));finish(s,rec,bars,done,acc)}};
     if(pedal)rec.ev.push([0,176,64,127]);
+    /* clicks and backing are handed over a little ahead, stamped with when they should sound */
+    let cb=-s.beats;
     const timer=setInterval(()=>{const el=performance.now()-t0;
+      while(cb*msq<=el+120&&cb<s.chords.length*s.beats){const inBar=((cb%s.beats)+s.beats)%s.beats;
+        if(cb<0||(q("metro").checked&&(!q("two").checked||s.beats!==4||inBar%2===1)))clickAt(ac,t0+cb*msq,inBar===0);
+        if(cb===-1)clickAt(ac,t0-msq/2,false);cb++}
       while(beat*msq<=el&&beat<s.chords.length*s.beats){const inBar=((beat%s.beats)+s.beats)%s.beats;
-        if(ac&&(beat<0||(q("metro").checked&&(!q("two").checked||s.beats!==4||inBar%2===1)))){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.value=inBar===0?1500:1000;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06)}
-        if(ac&&beat===-1){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+msq/2000;o.frequency.value=1000;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06)}
         if(beat<0){q("beat").textContent="Count-in: "+countWord(inBar,s.beats)}else{const m=Math.floor(beat/s.beats);q("beat").textContent="Measure "+(m+1)+" of "+s.chords.length+", beat "+(inBar+1);if(m!==measure){measure=m;showChord(s,m)}}beat++}
-      try{while(ai<acc.length&&acc[ai][0]<=el){const[,a,b,c]=acc[ai++];out.send([a,b,c])}}catch(e){ai=acc.length}
+      try{while(ai<acc.length&&acc[ai][0]<=el+AHEAD){const[at,a,b,c]=acc[ai++];out.send([a,b,c],t0+at)}}catch(e){ai=acc.length}
       if(el>=length)run.stop()},10);
   }
   function finish(s,rec,bars,done,acc){
