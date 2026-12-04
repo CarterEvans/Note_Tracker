@@ -56,9 +56,12 @@ const learn=(()=>{
     /* the last five notes while following: the measure of each wrong one, null for a right one. Three wrong in five and you're somewhere else */
     const hist=x=>{bad.push(x);if(bad.length>5)bad.shift()};
     /* how many of the latest notes line up with the score when the newest is in step k, read backwards (a skipped note or two is allowed) */
-    function fit(k){let j=k,used=0,n=0,skip=0;
-      for(let r=recent.length-1;r>=Math.max(0,recent.length-LOOK);r--){const m=recent[r].m;
-        if(has(j,m)&&used<st[j].notes.length){n++;used++;continue}
+    /* keys struck more than 90 ms after the one before belong to a new chord: the same chord written twice in a row
+       (Carter, 2026-12-04) is then read as two chords, not one */
+    const CHORD_GAP=90;let fitAtK=0;
+    function fit(k){let j=k,used=0,n=0,skip=0;fitAtK=0;
+      for(let r=recent.length-1;r>=Math.max(0,recent.length-LOOK);r--){const m=recent[r].m,apart=r+1<recent.length&&recent[r+1].t-recent[r].t>CHORD_GAP;
+        if(has(j,m)&&used<st[j].notes.length&&!(apart&&used&&j>0&&has(j-1,m))){n++;used++;if(j===k)fitAtK++;continue}
         for(let b=1;b<=2&&j-b>=0;b++)if(has(j-b,m)){j-=b;used=1;n++;skip+=b-1;break}}
       /* notes that line up, with skipped steps as a tie-break (the closest match wins) */
       return n*10-skip}
@@ -72,15 +75,20 @@ const learn=(()=>{
           if(!slow){ratios.push(dt/d);if(ratios.length>40)ratios.shift()}}}
       prev={k,t}}
     function locate(){
-      if(recent.length<LOCK)return false;const c=where.get(recent[recent.length-1].m)||[];let best=[],bs=0;
-      for(const k of c){const v=fit(k);if(v>bs){bs=v;best=[k]}else if(v===bs)best.push(k)}
-      if(bs<LOCK*10-2)return false;
+      /* starting from the top: the piece's opening chord, played first and on its own, is enough to find you there
+         (a piece opening with two chords in a row would otherwise only be found on the second one) */
+      const s0=st[0],top=lastPos<0&&s0.notes.length>=2&&recent.length===s0.notes.length&&new Set(recent.map(r=>r.m)).size===s0.notes.length&&recent.every(r=>has(0,r.m));
+      let best=[0],bs=0;
+      if(!top){if(recent.length<LOCK)return false;const c=where.get(recent[recent.length-1].m)||[];best=[];
+        for(const k of c){const v=fit(k);if(v>bs){bs=v;best=[k]}else if(v===bs)best.push(k)}
+        if(bs<LOCK*10-2)return false}
       /* a passage written more than once: the copy that carries on from where you just were, else the first */
-      const k=best.find(x=>lastPos>=0&&x>=lastPos-1&&x<=lastPos+8)??best[0];
+      const k=top?0:best.find(x=>lastPos>=0&&x>=lastPos-1&&x<=lastPos+8)??best[0];
       /* wrong notes heard just before you were lost were you moving somewhere else, unless you came back to the same place */
       if(lost&&!(k>=lost.pos-1&&k<=lost.pos+4))for(const b of lost.bad)tally(b).wrong--;lost=null;
       pos=k;got=new Set();prev=null;bad=[];enter(k);
-      for(let r=recent.length-1;r>=0&&recent.length-r<=st[k].notes.length;r--){const n=st[k].notes.find(n=>n.midi===recent[r].m&&!got.has(n));if(n)got.add(n)}
+      /* only the keys that line up with step k itself count as played there (not the chord before it) */
+      fit(k);for(let r=recent.length-1;r>=0&&recent.length-r<=fitAtK;r--){const n=st[k].notes.find(n=>n.midi===recent[r].m&&!got.has(n));if(n)got.add(n)}
       prev={k,t:recent[recent.length-1].t};on("found",st[k]);for(const n of got)on("ok",n);
       if(st[k].notes.every(n=>got.has(n)))advance();return true}
     return{steps:st,tally:()=>T,at:()=>pos<0?null:st[pos],heard:()=>heard,
