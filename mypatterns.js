@@ -138,7 +138,7 @@ const myPatterns=(()=>{
      progression of right-hand chords; "" otherwise, so the name box stays empty */
   const INV={"root position":"Root","1st inversion":"1st","2nd inversion":"2nd","3rd inversion":"3rd","9th in the bass":"9th"};
   /* chord types in Carter's words ("minor 7th dom 7th major 7th minor 7th"; a triad says triad and its type), from Free play's chord-name suffixes */
-  const KIND={"":"major triad",m:"minor triad",dim:"diminished triad",aug:"augmented triad",sus2:"sus2",sus4:"sus4","7":"dom 7th",maj7:"major 7th",m7:"minor 7th","m7♭5":"half-dim 7th",dim7:"dim 7th","6":"major 6th",m6:"minor 6th",add9:"add 9","9":"dom 9th",maj9:"major 9th",m9:"minor 9th"};
+  const KIND={"":"major triad",m:"minor triad",dim:"diminished triad",aug:"augmented triad",sus2:"sus2",sus4:"sus4","7":"dom 7th",maj7:"major 7th",m7:"minor 7th","m7♭5":"half-dim 7th",dim7:"dim 7th","6":"major 6th",m6:"minor 6th",add9:"major add9",madd9:"minor add9",add4:"major add4",madd4:"minor add4","6add9":"major 6/9","m6add9":"minor 6/9","add9(no5)":"major add9 (no 5th)","madd9(no5)":"minor add9 (no 5th)","9":"dom 9th",maj9:"major 9th",m9:"minor 9th"};
   const TONE={0:"Root",1:"b2nd",2:"2nd",3:"3rd",4:"3rd",5:"4th",6:"b5th",7:"5th",8:"#5th",9:"6th",10:"7th",11:"7th"};
   function autoName(ps){
     if(typeof identify!=="function")return{};

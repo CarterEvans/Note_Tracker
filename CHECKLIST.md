@@ -232,3 +232,7 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Each hand has its own Name box: right hand gets the chords ("minor 7th Root, dom 7th 2nd, …"), left hand the bass ("Octave Root in base all"). Typing in one keeps your name for that hand.
 - [ ] Your patterns → Note patterns lists Right hand patterns and Left hand patterns apart; each shows what it was played together with, and 🔊 both plays the two hands together.
 - [ ] Under "Order pressed", click a key to move it to the other hand (R/L). The hand rows, notation, names and codes update. The automatic split itself is unchanged.
+
+## 23. Add chords in the chord identifier
+- [ ] Free play: C D E G shows Cadd9; C D Eb G Cmadd9; C E F G Cadd4; C Eb F G Cmadd4; C D E G A C6add9; C D E Cadd9(no5).
+- [ ] Carter created patterns: these chords auto-name as "major add9", "minor add9", "major add4", "major 6/9" with their inversion.
