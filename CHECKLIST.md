@@ -186,3 +186,10 @@ Press Ctrl+F5 first.
 - [ ] Tick **Loop**: it goes round without a gap and the top line counts the times. Untick it to finish at the end of the pass. Stop leaves no stuck notes.
 - [ ] Changing Speed while listening carries on from the same spot at the new speed (no restart).
 - [ ] In the advice after a run, **🔊 Hear it** also plays (with or without the piano).
+
+## 18. Computer piano sound (Dec 4)
+Press Ctrl+F5 first. Use the headset or computer speakers, with the sound set to Computer.
+- [ ] Music practice or Sight reading → 🔊 Listen: it sounds like a real piano, and each note fades away while held instead of staying at the same volume.
+- [ ] Notes stop soon after they end, the way they do when you let go of a key.
+- [ ] Soft and loud notes sound different (Sight reading's melody is a little louder and brighter than the accompaniment).
+- [ ] The first Listen after a refresh may wait a moment while the sound loads. After that it starts right away, even offline.
