@@ -41,7 +41,7 @@ const sightGen=(()=>{
   }
   /* what quick mode picked, by name, for the title */
   function picked(o){const P=window.patternLib,nm=id=>{const p=P.note(id);return p?p.path[p.path.length-1]+" ("+p.code+")":id},rn=id=>{if(id==="values")return"your note values";const r=P.rhythm(id);return r?r.path[r.path.length-1]+" ("+r.code+")":id};
-    const RN=["I","ii","iii","IV","V","vi","vii°"];return[o.chords?o.chords.slice(0,8).map(d=>RN[d]).join("–")+(o.chords.length>8?" …":""):o.prog,o.hand!=="left"?(o.melody?"RH melody"+(o.melodyFrom&&o.melodyFrom.length?" from "+o.melodyFrom.join(" + "):" (new)")+(o.melodyFrom&&o.melodyFrom.length===((o.chords||[]).length>8?2:1)?"":" in "+o.rhythms.map(rn).join(" + ")):"RH "+o.rpat.map(nm).join(" + ")+" in "+o.rhythms.map(rn).join(" + ")):null,o.hand!=="right"?"LH "+o.lpat.map(nm).join(" + ")+" in "+(o.lrhythms||o.rhythms).map(rn).join(" + "):null,o.sync&&o.hand==="both"?"same rhythm in both hands":null,o.song?"form "+FORMS[Math.max(1,Math.min(4,Math.round(o.measures/4)))].map(f=>f[0].toUpperCase()+(f.endsWith("!")&&f[0]==="a"&&o.measures>4?"′":"")).join(" "):null].filter(Boolean).join(" · ")}
+    const RN=["I","ii","iii","IV","V","vi","vii°"];return[o.chords?o.chords.slice(0,8).map(d=>RN[d]).join("–")+(o.chords.length>8?" …":""):o.prog,o.hand!=="left"?(o.melody?"RH melody"+(o.melodyFrom&&o.melodyFrom.length?" from "+o.melodyFrom.join(" + "):" (new)")+(o.melodyFrom&&o.melodyFrom.length===((o.chords||[]).length>8?2:1)?"":" in "+o.rhythms.map(rn).join(" + ")):"RH "+o.rpat.map(nm).join(" + ")+" in "+o.rhythms.map(rn).join(" + ")):null,o.hand!=="right"?(o.lblock&&o.melody?"LH block chords":"LH "+o.lpat.map(nm).join(" + ")+" in "+(o.lrhythms||o.rhythms).map(rn).join(" + ")):null,o.sync&&o.hand==="both"?"same rhythm in both hands":null,o.song?"form "+FORMS[Math.max(1,Math.min(4,Math.round(o.measures/4)))].map(f=>f[0].toUpperCase()+(f.endsWith("!")&&f[0]==="a"&&o.measures>4?"′":"")).join(" "):null].filter(Boolean).join(" · ")}
   function chordShapes(o,r,invs,only){
     const [lo,hi]=r,out=[];
     for(let root=lo-7;root<=hi;root++){const deg=degree(o.key,root);if(only!==undefined?deg!==only:!o.quals.includes(QUAL[deg]))continue;
@@ -367,14 +367,22 @@ const sightGen=(()=>{
     const lSong=plan&&o.hand!=="right"?song(2,o.left,o.lpat,null,{a:o.lrhythms||o.rhythms,b:o.lrhythms||o.rhythms},!o.sync,o.sync&&rSong?rSong.tmpl:null):null;
     const parts=plan?{1:rSong&&rSong.bars,2:lSong&&lSong.bars}:pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat,rhy()):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat,rhy(o.lrhythms)):null}
       :{1:o.hand!=="left"?hand(o,o.right,rh):null,2:o.hand!=="right"?hand(o,o.left,lh):null};
-    /* a melody the app wrote is filled out with block chords: on strong beats and long notes, chord tones are added
-       under the melody note (one on easy, two on medium and hard), within an octave and above the left hand */
-    if(plan&&o.melody&&parts[1]){const lhTop=o.hand==="both"?o.left[1]:-99,extraN=o.diff===1?1:2;
-      parts[1].forEach((bar,m)=>bar.forEach(e=>{if(e.rest||!e.d||e.d.length!==1||(e.alt&&e.alt[0]!==null&&e.alt[0]!==undefined))return;
-        const strong=near(e.at,0)||(!(o.diff===1)&&o.beats===4&&near(e.at,4))||e.cad;if(!strong||e.len<2)return;
-        const top=e.d[0],deg=o.chords[m],ct=d=>[0,2,4].includes(((degree(o.key,d)-deg)%7+7)%7);
-        const under=range(top-7,top-2).filter(d=>ct(d)&&d>lhTop+1&&degree(o.key,d)!==degree(o.key,top)).sort((a,b)=>b-a).slice(0,extraN);
-        if(under.length){e.d=[top,...under];e.alt=e.d.map(()=>null)}}))}
+    /* under a melody the app wrote, a left hand left to the app plays block chords: the bar's chord, three notes
+       close together, in the left hand's rhythm. Easy keeps root position; otherwise each chord takes the voicing
+       nearest the last one, so the hand barely moves */
+    if(plan&&o.melody&&o.lblock&&parts[2]){const[lo,hi]=o.left;let prev=null;
+      parts[2].forEach((bar,m)=>{const deg=o.chords[m],ct=d=>[0,2,4].includes(((degree(o.key,d)-deg)%7+7)%7),root=d=>((degree(o.key,d)-deg)%7+7)%7===0;
+        const opts=range(lo,hi).filter(ct).map(d=>{const v=[d];for(let x=d+1;v.length<3&&x<=d+7;x++)if(ct(x))v.push(x);return v})
+          .filter(v=>v[2]<=hi&&(o.diff!==1||root(v[0])));
+        const pool=opts.length?opts:range(lo-3,hi).filter(d=>ct(d)&&root(d)).map(d=>[d,d+2,d+4]);if(!pool.length)return;
+        const mid=prev?prev.reduce((a,b)=>a+b)/3:lo+(hi-lo)/3,v=pool.slice().sort((x,y)=>Math.abs(x[1]-mid)-Math.abs(y[1]-mid))[0];prev=v;
+        /* a steady chord rhythm, from the left hand's ticked note values: whole bars on easy, halves on medium,
+           quarters on hard. A bar that is already as slow keeps its own rhythm, and so does one no value fits */
+        const vals=o.sync?o.values:oL.values,ok=l=>!vals||vals.lens.some(x=>near3(x,l)),full=o.beats*2;
+        const pref=(o.diff===1?[full,4,2]:o.diff===2?[4,2,full]:[2,4,full]).filter(l=>full%l===0&&ok(l)),L=pref[0];
+        const t=bar.find(e=>!e.rest&&e.d);
+        if(!o.sync&&L&&t&&bar.some(e=>!e.rest&&e.len<L-1e-6)){bar.length=0;for(let at=0;at<full-1e-6;at+=L)bar.push({...t,at,len:L})}
+        bar.forEach(e=>{if(e.rest||!e.d)return;e.d=[...v];e.alt=v.map(()=>null)})})}
     /* a clear bass: notes sounding together low down need room. Below these MIDI notes an interval of that many
        semitones turns muddy (the usual low interval limits), so the upper note moves up an octave or is left out */
     const LIL={1:52,2:51,3:48,4:46,5:46,6:46,7:34,8:43,9:41,10:41,11:41};
@@ -537,6 +545,8 @@ const sight=(()=>{
     return{...o,cat:"patterns",quick:true,song:true,rpatB,rhythmsB:o.hand==="left"?lr:rhythmsB,diff,style,styleName:g?g.name:"",family:o.hand==="left"?lf:rf,lfam:lf,prog:wany(G.STYLE_PROGS[style]||G.STYLE_PROGS[""],x=>"prog:"+x),
       /* the right hand plays a melody unless you chose a pattern for it */
       melody:o.hand!=="left"&&!want.right.p,mel:liking(),
+      /* and with it, block chords in the left hand unless you chose a left-hand pattern */
+      lblock:o.hand==="both"&&!want.right.p&&!want.left.p,
       rpat,lpat:pats("left",lf).slice(0,1),handPicks:{right:want.right.p||want.right.r?1:0,left:want.left.p||want.left.r?1:0},
       values:o.hand==="left"?want.left.v:want.right.v,lvalues:want.left.v,
       /* a hand playing alone uses the rhythms meant for it */
@@ -663,7 +673,7 @@ const sight=(()=>{
   function rate(up){if(!ex)return;const o=ex.opts,tags=[...document.querySelectorAll("input[name=sr-tag]:checked")].map(e=>e.value);
     if(up===undefined){if(!rated)return;up=rated.up}
     const rec={t:rated?rated.t:Date.now(),up,tags,ai:!!o.ai,style:o.style||"",diff:o.diff,prog:o.prog,motifs:o.motifs||[],
-      ids:[...(o.melody?[]:o.rpat||[]),...(o.lpat||[]),...(o.rhythms||[]),...(o.lrhythms||[]),"prog:"+o.prog,...(o.motifs||[]).flatMap(id=>["motif:"+id,"tune:"+id.split(":").slice(0,-1).join(":")])]};
+      ids:[...(o.melody?[]:o.rpat||[]),...(o.lblock&&o.melody?[]:o.lpat||[]),...(o.rhythms||[]),...(o.lrhythms||[]),"prog:"+o.prog,...(o.motifs||[]).flatMap(id=>["motif:"+id,"tune:"+id.split(":").slice(0,-1).join(":")])]};
     const all=ratings().filter(x=>!rated||x.t!==rated.t);all.push(rec);try{localStorage.setItem(RATE_KEY,JSON.stringify(all.slice(-500)))}catch(e){}
     if(typeof sharedRatings!=="undefined")sharedRatings.send(rec);
     rated=rec;q("up").classList.toggle("sel",up);q("down").classList.toggle("sel",!up);q("rated").textContent="Saved. Next exercises lean toward what you like."+(typeof sharedRatings!=="undefined"&&sharedRatings.on?" Shared anonymously so the app learns from everyone.":"")}
