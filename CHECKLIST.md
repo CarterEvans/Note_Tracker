@@ -220,3 +220,9 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Saved recordings show the same split.
 - [ ] Statistics → Patterns: a chord pattern played by the left hand above middle C counts as left hand.
 - [ ] Play the same saved figure in C major and then in D major in Free play: Statistics → Patterns → Split by key shows one row for each key.
+
+## 21. Shared pattern library (same patterns in every browser)
+- [ ] Run setup/shared-patterns.sql once in the Supabase SQL editor.
+- [ ] Carter created patterns → ☁ Same patterns in every browser → Make a new code. It says "Synced N patterns".
+- [ ] In another browser, type the same code → Use. Your saved patterns appear there.
+- [ ] Rename or delete a pattern in one browser; reload the other: the change shows up.
