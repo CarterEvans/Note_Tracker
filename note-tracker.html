@@ -180,8 +180,10 @@ function engrave(tk){
     if(ts.some(t=>{const k=Math.round(t/(q/3));return k===1||k===2})&&err(q/3)+ts.length*q*.02<err(q/4))trip.add(b)}
   const snap=t=>{const b=beatOf(t),g=trip.has(b)?4:3;return b*TPB+Math.max(0,Math.round((t-b*q)/(q*g/TPB))*g)};
   const notes=raw.map(x=>({n:x.n,v:x.v,s:snap(x.t0),e:snap(x.t1)})).sort((a,b)=>a.s-b.s);
+  /* treble or bass: keys starting together are a chord, split into hands by how far apart they are (patternLib.hands) */
+  {const at=[...new Set(notes.map(x=>x.s))].map(k=>notes.filter(x=>x.s===k)),H=handGuess(at.map(g=>g.map(x=>x.n)));at.forEach((g,i)=>g.forEach((x,k)=>x.tr=H[i][k]==="r"))}
   /* a short, detached note is written as an eighth (or up to the next note in that hand), so staccato doesn't fill the page with rests */
-  for(const x of notes){const tr=x.n>=60,next=notes.find(y=>(y.n>=60)===tr&&y.s>x.s),tb=trip.has(Math.floor(x.s/TPB));
+  for(const x of notes){const tr=x.tr,next=notes.find(y=>y.tr===tr&&y.s>x.s),tb=trip.has(Math.floor(x.s/TPB));
     x.end=Math.max(x.e,x.s+Math.min(tb?4:6,next?next.s-x.s:TPB,TPB-x.s%TPB),x.s+(tb?4:3));
     /* letting go a moment early still counts as holding on: the note reaches the next note (or the next beat) when the gap is small */
     const to=next?next.s:Math.ceil(x.end/TPB)*TPB;if(to>x.end&&to-x.end<=(x.end-x.s)/4)x.end=to}
@@ -212,7 +214,7 @@ function sheetRender(sh){
     o+=text(30,tr?Y(b,tr)+6:Y(b+4,tr)+12,tr?"𝄞":"𝄢",tr?52:40)+text(58,Y(b+6,tr)+7,beats,22,'font-weight="700"')+text(58,Y(b+2,tr)+7,4,22,'font-weight="700"')}
   for(let m=0;m<=total/bar;m++){const x=m?X(m*bar)-22:10;o+=line(x,70,x,190)}
   for(const tr of [true,false]){const b=tr?30:18,mid=Y(b+4,tr),marked=new Set();
-    for(const r of voice(notes.filter(x=>(x.n>=60)===tr),total,bar,trip)){const x=X(r.pos),beat=Math.floor(r.pos/TPB);
+    for(const r of voice(notes.filter(x=>x.tr===tr),total,bar,trip)){const x=X(r.pos),beat=Math.floor(r.pos/TPB);
       /* a small 3 over (treble) or under (bass) each beat written as a triplet */
       if(trip.has(beat)&&!marked.has(beat)&&r.d===4){marked.add(beat);o+=text(X(beat*TPB+4),tr?Y(b+8,tr)-16:Y(b,tr)+26,"3",13,'font-style="italic" font-weight="700"')}
       if(!r.ns){if(r.full){const cx=(x+X(r.pos+r.d-1))/2;o+=`<rect x="${cx-7}" y="${mid-10}" width="14" height="5"/>`}
@@ -226,7 +228,7 @@ function sheetRender(sh){
         if(r.tie){const x2=X(r.pos+r.d);o+=`<path d="M${nx+5} ${y+6} Q${(nx+x2)/2} ${y+16} ${x2-5} ${y+6}" fill="none" stroke="#000"/>`}});
       if(r.d<48){const sx=up?x+6:x-6,y1=Y(up?sts[0]:sts[sts.length-1],tr),y2=Y(up?sts[sts.length-1]:sts[0],tr)+(up?-30:30);o+=line(sx,y1,sx,y2,1.5);
         for(let f=0;f<(r.d===3?2:r.d<12?1:0);f++){const fy=y2+(up?f*8:-f*8);o+=`<path d="M${sx} ${fy} q12 ${up?8:-8} 7 ${up?20:-20}" fill="none" stroke="#000" stroke-width="2"/>`}}}}
-  const ys=notes.map(x=>Y(step(x.n),x.n>=60)),lo=Math.min(40,...ys.map(y=>y-36)),hi=Math.max(220,...ys.map(y=>y+36));
+  const ys=notes.map(x=>Y(step(x.n),x.tr)),lo=Math.min(40,...ys.map(y=>y-36)),hi=Math.max(220,...ys.map(y=>y+36));
   let last="";[...new Set(notes.map(x=>x.s))].sort((a,b)=>a-b).forEach((k,i)=>{const at=notes.filter(x=>x.s===k),sound=notes.filter(x=>x.s<=k&&(x.end??1e9)>k).map(x=>x.n);
     if(new Set(sound.map(n=>n%12)).size>2&&identify(sound)!=="Unknown chord")o+=text(X(k),lo-4-(i%2)*14,identify(sound),13,'font-weight="700"');
     const d=dyn(Math.max(...at.map(x=>x.v)));if(d!==last){o+=text(X(k),hi+14,d,17,'font-style="italic" font-weight="700" font-family="serif"');last=d}});
@@ -301,6 +303,8 @@ $("piano").onclick=e=>{const n=+e.target.getAttribute("data-n");if(!n)return;if(
 function paint(s){const live=ready&&timed.lit(),ped=live?live.ped:pedal;if(live)s=live.notes;if(mode==="improv"&&window.improv&&improv.lit())s=improv.lit();if(window.learn&&learn.listening()){const l=learn.lit();if(l.length)s=[...new Set([...s,...l])]}const r=$("piano").querySelectorAll("rect");for(const k of r){const n=+k.getAttribute("data-n");k.setAttribute("fill",s.includes(n)?((mode==="music"&&window.practice&&practice.color(n))||(mode==="sight"&&window.sight&&sight.color(n))||(ped?"#e5484d":"#4d8dff")):BL.includes(n%12)?"#111":"#fff")}}
 const step=n=>(Math.floor(n/12)-1)*7+[0,0,1,2,2,3,3,4,5,5,6,6][n%12];
 const ACC=["","♯","","♭","","","♯","","♭","","♭",""];
+/* which hand played each key of each chord (patternlib.js loads after this script; middle C until it has) */
+const handGuess=gs=>window.patternLib&&patternLib.hands?patternLib.hands(gs):gs.map(g=>g.map(n=>n>=60?"r":"l"));
 let cols=[],lastOn=-1e9,marks=[],dropped=0;
 const dyn=v=>v<32?"pp":v<48?"p":v<64?"mp":v<80?"mf":v<100?"f":"ff";
 function addToScore(n,v){const t=performance.now();if(!cols.length||t-lastOn>60)cols.push({ns:[],title:""});lastOn=t;const c=cols[cols.length-1];if(!c.ns.includes(n))c.ns.push(n);c.v=Math.max(c.v||0,v);if(cols.length>200){cols.shift();dropped++;marks=marks.filter(m=>m.at>=dropped)}drawScore()}
@@ -312,9 +316,10 @@ function drawScore(){
   for(const tr of [true,false]){const b=tr?30:18;for(let i=0;i<5;i++)o+=line(Y(b+i*2,tr),10,W-5);
     o+=`<text x="14" y="${tr?Y(b,tr)+6:Y(b+4,tr)+12}" font-size="${tr?52:40}">${tr?"𝄞":"𝄢"}</text>`}
   o+=`<line x1="10" x2="10" y1="70" y2="170" stroke="#000"/>`;
+  const HS=handGuess(cols.map(c=>[...c.ns].sort((a,b)=>a-b)));
   cols.forEach((c,i)=>{const cx=95+i*60;let prev=-99,shift=false,acc=0,ax=-99;
-    for(const n of [...c.ns].sort((a,b)=>a-b)){
-      const tr=n>=60,st=step(n),y=Y(st,tr),b=tr?30:18;shift=st-prev===1&&!shift;prev=st;const x=cx+(shift?13:0);
+    for(const [k,n] of [...c.ns].sort((a,b)=>a-b).entries()){
+      const tr=HS[i][k]==="r",st=step(n),y=Y(st,tr),b=tr?30:18;shift=st-prev===1&&!shift;prev=st;const x=cx+(shift?13:0);
       for(let l=b-2;l>=st;l-=2)o+=line(Y(l,tr),x-11,x+11);
       for(let l=b+10;l<=st;l+=2)o+=line(Y(l,tr),x-11,x+11);
       o+=`<ellipse cx="${x}" cy="${y}" rx="7" ry="5" fill="#000"/>`;
