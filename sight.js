@@ -29,7 +29,10 @@ const sightGen=(()=>{
     const parts=[hands.join(", "),o.key+" major",o.beats+"/4"];
     /* quick mode keeps one label per genre and difficulty, so its tries group together in Statistics */
     if(o.quick)return["Quick",(o.styleName||"Any style")+", "+["","easy","medium","hard"][o.diff],...parts].join(" · ");
-    if(o.cat==="patterns"){parts.push(o.prog);if(o.hand!=="right")parts.push("LH "+(o.lpat||[]).join(" / "));if(o.hand!=="left")parts.push("RH "+(o.rpat||[]).join(" / "));parts.push("rhythm "+(o.rhythms||[]).join(" / "));if(o.blend)parts.push("blended");if(o.sync&&o.hand==="both")parts.push("hands share the rhythm");return parts.join(" · ")}
+    if(o.cat==="patterns"){
+      /* Carter created patterns have "mine:" ids, so they are shown by their code like the library's own */
+      const PLx=window.patternLib,lab=l=>(l||[]).map(id=>{const x=PLx&&(PLx.note(id)||PLx.rhythm(id));return x&&x.mine?x.code:id}).join(" / ");
+      parts.push(o.prog);if(o.hand!=="right")parts.push("LH "+lab(o.lpat));if(o.hand!=="left")parts.push("RH "+lab(o.rpat));parts.push("rhythm "+lab(o.rhythms));if(o.blend)parts.push("blended");if(o.sync&&o.hand==="both")parts.push("hands share the rhythm");return parts.join(" · ")}
     parts.push(lengths(o.lengths)+" notes");
     if(o.cat==="single")parts.push("jumps up to "+IVS[o.jump].replace(/s$/,""));
     if(o.cat==="intervals")parts.push(o.ivs.map(i=>IVS[i]).join(" ")+(o.together?" together":" one after another"));
@@ -718,6 +721,29 @@ const sight=(()=>{
     q("summary").textContent=(fam||G.CATS[c])+": "+G.describe(options());q("warn").textContent="";
   }
   q("modeTabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;q("mode").value=b.dataset.mode;refresh();save()});
+  /* Carter created patterns (mypatterns.js) can be saved while the app is open: their boxes and menu entries are
+     rebuilt in place, keeping what was ticked */
+  function syncMine(){
+    const F=PL.mine.FAMILY,box=$("srSetupBody"),isMine=v=>String(v).startsWith("mine:");
+    const kept=new Set([...box.querySelectorAll("input[type=checkbox]")].filter(e=>e.checked&&isMine(e.value)).map(e=>e.name+"="+e.value));
+    const picked={};for(const k of["rPat","lPat","rRhy","lRhy","cat","lfam"])picked[k]=q(k).value;
+    box.querySelectorAll("input[type=checkbox]").forEach(e=>{if(isMine(e.value))e.parentElement.remove()});
+    box.querySelectorAll("option").forEach(o=>{if(isMine(o.value)||o.value==="fam:"+F||(o.parentElement===q("lfam")&&o.value===F))o.remove()});
+    box.querySelectorAll("optgroup").forEach(g=>{if(g.label===F)g.remove()});
+    const mineN=PL.NOTES.filter(p=>p.mine),mineR=PL.RHYTHMS.filter(r=>r.mine),add=(el,html,before)=>{const t=document.createElement("template");t.innerHTML=html;el.insertBefore(t.content,before||null)};
+    const i=FAMS.indexOf(F);if(i>=0)FAMS.splice(i,1);if(mineN.length)FAMS.push(F);
+    for(const [side,k] of[["right","r"],["left","l"]]){const l=mineN.filter(suits(side));
+      add(q(k+"patBox"),libChecks(k+"pat",l,[],inFam));
+      if(l.length)add(q(k+"Pat"),`<optgroup label="${esc(F)}"><option value="fam:${esc(F)}">any ${esc(F).toLowerCase()}</option>${l.map(p=>`<option value="${esc(p.id)}">${esc(p.path.slice(1).join(" › "))} · ${esc(p.code)}</option>`).join("")}</optgroup>`);
+      add(q(k+"Rhy"),mineR.map(r=>`<option value="${esc(r.id)}">${esc(r.path.join(" › "))} · ${esc(r.code)}</option>`).join(""))}
+    if(mineN.length){const g=[...q("cat").querySelectorAll("optgroup")].find(x=>x.label==="Patterns");if(g)add(g,`<option value="fam:${esc(F)}">${esc(F)}</option>`);
+      if(mineN.some(suits("left")))add(q("lfam"),`<option value="${esc(F)}">${esc(F)}</option>`)}
+    const rf=box.querySelector("input[name=sr-rhy]");if(rf){const fs=rf.closest("fieldset");add(fs,libChecks("rhy",mineR,[],r=>PL.rhythmSVG(r.code)+" "+esc(r.path.join(" › "))),fs.querySelector("small"))}
+    box.querySelectorAll("input[type=checkbox]").forEach(e=>{if(isMine(e.value)&&kept.has(e.name+"="+e.value))e.checked=true});
+    for(const k in picked){const sel=q(k);if([...sel.options].some(o=>o.value===picked[k]))sel.value=picked[k]}
+    refresh();
+  }
+  addEventListener("patternlib-change",syncMine);
   $("srSetupBody").addEventListener("change",e=>{const m=e.target.id.match(/^sr-(right|left)(Oct|Lo|Hi)$/);
     if(m){if(m[2]==="Oct"){if(e.target.value){q(m[1]+"Lo").value=7*+e.target.value;q(m[1]+"Hi").value=7*+e.target.value+7}}else q(m[1]+"Oct").value=""}
     refresh();save()});

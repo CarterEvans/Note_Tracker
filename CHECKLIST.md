@@ -193,3 +193,15 @@ Press Ctrl+F5 first. Use the headset or computer speakers, with the sound set to
 - [ ] Notes stop soon after they end, the way they do when you let go of a key.
 - [ ] Soft and loud notes sound different (Sight reading's melody is a little louder and brighter than the accompaniment).
 - [ ] The first Listen after a refresh may wait a moment while the sound loads. After that it starts right away, even offline.
+
+## 19. Carter created patterns (Dec 4)
+Menu → Carter created patterns, with the piano connected.
+- [ ] Play a short figure: each key shows up under Right hand or Left hand (split at middle C), chords as one step.
+- [ ] Clicking a step leaves it out; clicking it under "Left out" puts it back.
+- [ ] After a 3 second pause, playing again starts a new take (untick the box to keep adding).
+- [ ] 🔊 Hear it plays back the chosen part as you played it.
+- [ ] The pattern code reads right from the root (change Root or Key and it updates; you can also type it).
+- [ ] Set the BPM you played at: the rhythm shows as notes; "Also save this rhythm" saves it too.
+- [ ] Save with a name: it appears under Your patterns, and in Sight reading → Category → Carter created patterns, and in the Quick tab's pattern lists, without reloading.
+- [ ] Rename and Delete work, and Sight reading updates.
+- [ ] Playing a saved figure in Free play shows it in Statistics → Patterns.
