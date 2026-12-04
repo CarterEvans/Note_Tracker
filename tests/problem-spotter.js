@@ -100,9 +100,9 @@ const T2=sp.tally();out.jumpedTo=sp.at()&&sp.at().m+1;
   if(!out.ticked.includes(id))bad("pattern not ticked in sight reading");
   document.getElementById("sr-open").click();await new Promise(r=>setTimeout(r,300));out.sightWarn=document.getElementById("sr-warn").textContent;
   /* the button on the Learn setup */
-  go("music");await music.goTo("minuet",{hand:"both",from:1,to:4,speed:60});out.spotBtn=!!document.getElementById("pr-spot");if(!out.spotBtn)bad("no spot button");
+  go("music");await music.goTo("minuet",{hand:"both",from:1,to:4,speed:60});out.spotBtn=!!document.getElementById("pr-spot2");if(!out.spotBtn)bad("no problem spots switch");
   /* through the real MIDI path with the pedal down: on() / off() / sustain() as the piano sends them */
-  document.getElementById("pr-hand").value="right";document.getElementById("pr-spot").click();
+  document.getElementById("pr-hand").value="right";document.getElementById("pr-open").click();
   if(learn.spot({piece:{id:"minuet",name:"Minuet"},score,view:{},hand:"right",msg:()=>{},beat:()=>{},panel:h=>{const d=document.createElement("div");d.innerHTML=h;document.body.appendChild(d);out.pedalReport=d.innerText.slice(0,500);return d},setSection:()=>{},refine:()=>{}})){
     sustain(true);for(let k=0;k<12;k++)for(const n of st[k].notes){on(n.midi,60);off(n.midi)}sustain(false);learn.stop();
     if(!/12 notes heard/.test(out.pedalReport||""))bad("pedal run not reported: "+out.pedalReport)}
