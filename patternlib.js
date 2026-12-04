@@ -173,9 +173,9 @@ const patternLib=(()=>{
   const mine={
     FAMILY:MINE_FAM,RFAMILY:MINE_RFAM,list:mineStore,
     /* adds a note pattern: {name, group?, code, hand, rhythm?} — returns the saved entry */
-    add({name,group,code,desc,hand="any",rhythm,genres,exact,played}){
+    add({name,group,code,desc,hand="any",rhythm,genres,exact,played,pair}){
       parseNotes(code);const m=mineStore(),p={id:newId(),path:[MINE_FAM,...(group?[group]:[]),name],code,hand,made:Date.now()};
-      if(exact)p.exact=true;if(desc)p.desc=desc;if(played&&played.length)p.played=played;if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
+      if(exact)p.exact=true;if(desc)p.desc=desc;if(played&&played.length)p.played=played;if(pair)p.pair=pair;if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
     addRhythm({name,code,level=2}){
       parseRhythm(code);const m=mineStore(),r={id:newId(),path:[MINE_RFAM,name],code,level,made:Date.now()};m.rhythms.push(r);return saveMine(m)?r:null},
     /* changes the name, group, code or hand of one of them; its id (and so its statistics) stays */
@@ -272,15 +272,23 @@ const patternLib=(()=>{
      groups: the keys struck together, in time order, each a list of MIDI numbers. Returns, for each group, "l" or "r"
      for each of its keys. A chord wider than one hand can reach (reach, in semitones; an octave by default) splits at
      its widest gap where both halves fit in a hand (the widest gap overall if none does). A chord that fits in one hand
-     goes to the hand that last played a chord nearest it, or by middle C before any chord. Single notes split at middle C. */
+     goes to the hand that last played nearest it, or by middle C before either hand has played. Once both hands have
+     played, every key (single notes too) goes to the hand that last played nearest it. */
   function hands(groups,reach=12){
-    let lastL=null,lastR=null;
-    return groups.map(g=>{const ms=[...g].sort((a,b)=>a-b),lo=ms[0],hi=ms[ms.length-1],at=new Map();
-      if(ms.length<2)return g.map(m=>m>=60?"r":"l");
+    let lastL=null,lastR=null;const mean=a=>a.reduce((t,x)=>t+x,0)/a.length;
+    return groups.map(g=>{const ms=[...g].sort((a,b)=>a-b),lo=ms[0],hi=ms[ms.length-1];
       if(hi-lo>reach){let best=-1,bg=-1,any=1,ag=-1;
         for(let i=1;i<ms.length;i++){const d=ms[i]-ms[i-1];if(d>ag){ag=d;any=i}if(ms[i-1]-lo<=reach&&hi-ms[i]<=reach&&d>bg){bg=d;best=i}}
-        const cut=best>0?best:any;lastL=(lo+ms[cut-1])/2;lastR=(ms[cut]+hi)/2;return g.map(m=>m<ms[cut]?"l":"r")}
-      const mid=(lo+hi)/2,h=lastL!==null&&lastR!==null?(Math.abs(mid-lastL)<Math.abs(mid-lastR)?"l":"r"):lastL!==null?(Math.abs(mid-lastL)<=reach?"l":"r"):lastR!==null?(Math.abs(mid-lastR)<=reach?"r":"l"):mid>=60?"r":"l";
+        const cut=best>0?best:any;lastL=mean(ms.slice(0,cut));lastR=mean(ms.slice(cut));return g.map(m=>m<ms[cut]?"l":"r")}
+      /* once both hands have played, the keys go to the hands that last played nearest them (the right hand's keys never
+         below the left hand's), so two hands playing single notes or close chords at the same moment are told apart */
+      /* (splitting a chord that one hand could reach costs a little, so a close chord stays in one hand) */
+      if(lastL!==null&&lastR!==null){let cut=ms.length,bc=Infinity;
+        for(let c=0;c<=ms.length;c++){const L=ms.slice(0,c),R=ms.slice(c);if(L.length&&L[L.length-1]-L[0]>reach||R.length&&R[R.length-1]-R[0]>reach)continue;
+          const cost=L.reduce((t,m)=>t+Math.abs(m-lastL),0)+R.reduce((t,m)=>t+Math.abs(m-lastR),0)+(L.length&&R.length?6:0);if(cost<bc){bc=cost;cut=c}}
+        const L=ms.slice(0,cut),R=ms.slice(cut);if(L.length)lastL=mean(L);if(R.length)lastR=mean(R);return g.map(m=>ms.indexOf(m)<cut?"l":"r")}
+      if(ms.length<2){const h=lastL!==null?(Math.abs(lo-lastL)<=reach?"l":"r"):lastR!==null?(Math.abs(lo-lastR)<=reach?"r":"l"):lo>=60?"r":"l";if(h==="l")lastL=lo;else lastR=lo;return[h]}
+      const mid=(lo+hi)/2,h=lastL!==null?(Math.abs(mid-lastL)<=reach?"l":"r"):lastR!==null?(Math.abs(mid-lastR)<=reach?"r":"l"):mid>=60?"r":"l";
       if(h==="l")lastL=mid;else lastR=mid;return g.map(()=>h)});
   }
   /* live playing in Free play and Jazz improv: notes are grouped, split into hands (hands() above), and checked after a pause */

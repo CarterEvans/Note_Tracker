@@ -196,6 +196,7 @@ Press Ctrl+F5 first. Use the headset or computer speakers, with the sound set to
 
 ## 19. Carter created patterns (Dec 4)
 Menu → Carter created patterns, with the piano connected.
+- [ ] Play with both hands at once: each hand gets its own row, the Notation staff shows both hands together, and Save stores two patterns ("Name (right hand)", "Name (left hand)"); 🔊 both plays them together. Untick a hand to save only the other.
 - [ ] Play a short figure: each key shows up under Right hand or Left hand, chords as one step.
 - [ ] Hands → "chords split by how far apart the keys are": a two-hand chord splits at its widest gap even above or below middle C (e.g. C4 E4 G4 + C5 E5 G5); a one-hand chord goes to the hand that last played near it. Try "One hand reaches" if your span is wider than an octave.
 - [ ] Clicking a step leaves it out; clicking it under "Left out" puts it back.

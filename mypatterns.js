@@ -12,7 +12,9 @@ const myPatterns=(()=>{
   const PC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],nm=n=>PC[n%12]+(Math.floor(n/12)-1);
   const KEYS=[];for(let f=-6;f<=6;f++){const t=((f*7)%12+12)%12;KEYS.push({f,name:PC[t]+" major"})}
   const GAP=50,NEW_TAKE=3000;
-  let take=[],held=new Map(),last=0,hearing=null,keyTouched=false,handTouched=false,descTouched=false,rootTouched=false,codeTouched=false;
+  let take=[],held=new Map(),last=0,hearing=null,keyTouched=false;
+  /* one save card per hand (r, l) or for the whole take (a); each remembers which of its boxes you changed by hand */
+  const CARDS={r:"right",l:"left",a:"all"},fresh=()=>({root:false,code:false,desc:false,hand:false,use:false});let touched={r:fresh(),l:fresh(),a:fresh()};
 
   /* ---- the page ---- */
   const page=document.createElement("div");page.id="mypatpage";page.hidden=true;
@@ -20,25 +22,26 @@ const myPatterns=(()=>{
 #mypatpage .step{border:1px solid #555;border-radius:8px;padding:4px 8px;background:#1d2029;cursor:pointer}#mypatpage .step.off{opacity:.35;text-decoration:line-through}#mypatpage .step small{display:block;color:#9fc3ff}
 #mypatpage .hrow{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;text-align:left;border-bottom:1px solid #333;padding:6px 0}
 #mypatpage fieldset{text-align:left;border:1px solid #444;border-radius:10px;margin:10px 0}#mypatpage label{display:inline-block;margin:4px 12px 4px 0;line-height:2}#mypatpage input[type=text],#mypatpage input[type=number],#mypatpage select{font:inherit;padding:4px}
-#mp-code{width:16em;font-family:ui-monospace,monospace}#mp-msg{min-height:22px;color:#9fc3ff}#mp-msg.bad{color:#ffb020}#mp-list td{vertical-align:middle}#mp-list code{white-space:nowrap}</style>
+#mypatpage .mpcode{width:16em;font-family:ui-monospace,monospace}#mypatpage .mpcard{border:1px solid #3a3f4d;border-radius:8px;padding:6px 10px;margin:8px 0}#mp-msg{min-height:22px;color:#9fc3ff}#mp-msg.bad{color:#ffb020}#mp-list td{vertical-align:middle}#mp-list code{white-space:nowrap}</style>
 <button class="back" id="mp-back">‹ Home</button><h2>Carter created patterns</h2>
-<p>Play a figure on the piano. Every key you press shows up below, split into hands (for chords, by how far apart the keys are). Click a step to leave it out. Then name it and save it. Saved patterns appear in Sight reading under <b>Carter created patterns</b> and are spotted while you play in Free play.</p>
+<p>Play a figure on the piano. Every key you press shows up below, split into hands (for chords, by how far apart the keys are). Click a step to leave it out. Both hands are saved as separate patterns from the same take (untick a hand to save only the other). Then name it and save it. Saved patterns appear in Sight reading under <b>Carter created patterns</b> and are spotted while you play in Free play.</p>
 <div id="mp-take"></div>
 <div><button id="mp-clear">Start over</button><button id="mp-hear">🔊 Hear it</button>
 <label><input type="checkbox" id="mp-auto" checked> Start a new take when I play after a 3 second pause</label>
 <label>Hands <select id="mp-split"><option value="gap">chords split by how far apart the keys are</option><option value="60">split at middle C</option><option value="0">one hand only (no split)</option></select></label><label id="mp-reachBox">One hand reaches <select id="mp-reach"><option value="12">an octave</option><option value="13">a 9th (minor)</option><option value="14">a 9th</option><option value="16">a 10th</option></select></label></div>
 <div id="mypatPiano"></div>
-<fieldset><legend>Save as a pattern</legend>
-<label>Part <select id="mp-part"></select></label>
-<label><input type="checkbox" id="mp-exact" checked> Same intervals in every key</label> <label id="mp-keyBox">Key <select id="mp-key">${KEYS.map(k=>`<option value="${k.f}">${k.name}</option>`).join("")}</select></label>
-<label>Root <select id="mp-root">${PC.map((p,i)=>`<option value="${i}">${p}</option>`).join("")}</select></label><br>
-<label>Pattern code <input type="text" id="mp-code" spellcheck="false"></label> <span id="mp-codeNote"></span><br>
+<fieldset><legend>Save as patterns</legend>
 <label>Name <input type="text" id="mp-name" maxlength="60" placeholder="e.g. My rolling arpeggio"></label>
-<label>Group (optional) <input type="text" id="mp-group" maxlength="40" list="mp-groups" placeholder="e.g. Left hand grooves"></label><datalist id="mp-groups"></datalist>
-<label>Description <input type="text" id="mp-desc" maxlength="120" style="width:22em" placeholder="filled in from the chord and inversion"></label><br><label>Played by <select id="mp-hand"><option value="right">right hand</option><option value="left">left hand</option><option value="any">either hand</option></select></label><br>
-<label>BPM <input type="number" id="mp-bpm" min="30" max="240" value="80" style="width:5em"></label> Rhythm: <span id="mp-rhy"></span>
-<label><input type="checkbox" id="mp-saveRhy"> Also save this rhythm</label><br>
-<button id="mp-save" class="big">Save pattern</button><div id="mp-msg"></div>
+<label>Group (optional) <input type="text" id="mp-group" maxlength="40" list="mp-groups" placeholder="e.g. Left hand grooves"></label><datalist id="mp-groups"></datalist><br>
+<label><input type="checkbox" id="mp-exact" checked> Same intervals in every key</label> <label id="mp-keyBox">Key <select id="mp-key">${KEYS.map(k=>`<option value="${k.f}">${k.name}</option>`).join("")}</select></label>
+<label>BPM <input type="number" id="mp-bpm" min="30" max="240" value="80" style="width:5em"></label>
+<div class="mpcards">${Object.entries({r:"Right hand",l:"Left hand",a:"Everything"}).map(([k,t])=>`<div class="mpcard" id="mp-${k}-card"><label><input type="checkbox" id="mp-${k}-use" checked> <b>Save the ${t.toLowerCase()} part</b></label> <span id="mp-${k}-steps"></span><br>
+<label>Root <select id="mp-${k}-root">${PC.map((p,i)=>`<option value="${i}">${p}</option>`).join("")}</select></label>
+<label>Code <input type="text" id="mp-${k}-code" class="mpcode" spellcheck="false"></label> <span id="mp-${k}-codeNote"></span><br>
+<label>Description <input type="text" id="mp-${k}-desc" maxlength="120" style="width:22em" placeholder="filled in from the chord and inversion"></label>
+<label>Played by <select id="mp-${k}-hand"><option value="right">right hand</option><option value="left">left hand</option><option value="any">either hand</option></select></label><br>
+Rhythm: <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}-saveRhy"> Also save this rhythm</label><div id="mp-${k}-sheet"></div></div>`).join("")}</div>
+<button id="mp-save" class="big">Save</button><div id="mp-msg"></div>
 <small>Pattern code: numbers count from the root (1 root, 3 third, 5 fifth, 8 the root an octave up), [ ] are notes played together, ' raises a note an octave. With “Same intervals in every key” ticked, the pattern is moved as a whole to any key or chord: same inversion, same distances between the keys you pressed (C E G becomes D F# A on D). Unticked, plain numbers follow the key instead (on D in C major, 1 3 5 becomes D F A) and only b and # stay fixed. You can edit the code before saving.</small></fieldset>
 <h3>Your patterns</h3><label>🔊 plays them in <select id="mp-hearKey">${PC.map((p,i)=>`<option value="${i}">${p} major</option>`).join("")}</select></label><div id="mp-list"></div>`;
   document.body.insertBefore(page,document.getElementById("saveBox"));
@@ -51,7 +54,7 @@ const myPatterns=(()=>{
     const x={midi:n,v,t,end:null,on:true};take.push(x);held.set(n,x);last=t;draw();
   }
   function off(n){const x=held.get(n);if(!x)return;x.end=performance.now();held.delete(n);last=Math.max(last,x.end);draw()}
-  function reset(redraw=true){take=[];held.clear();keyTouched=rootTouched=codeTouched=handTouched=descTouched=false;if(redraw)draw()}
+  function reset(redraw=true){take=[];held.clear();keyTouched=false;touched={r:fresh(),l:fresh(),a:fresh()};if(redraw)draw()}
 
   /* the take split into hands: each a list of steps, a step being the keys struck together */
   const split=()=>$$("split").value;
@@ -71,7 +74,6 @@ const myPatterns=(()=>{
     if(S==="gap")handsByGap(on,+$$("reach").value);else on.forEach(x=>x.h=x.midi>=60?"r":"l");
     return[{id:"right",name:"Right hand",hand:"right",steps:steps(on.filter(x=>x.h==="r"))},{id:"left",name:"Left hand",hand:"left",steps:steps(on.filter(x=>x.h==="l"))}];
   }
-  const part=()=>{const ps=parts();return ps.find(p=>p.id===$$("part").value)||ps.find(p=>p.steps.length)||ps[0]};
 
   /* ---- turning the played keys into a code ---- */
   const MAJ=[0,2,4,5,7,9,11];
@@ -158,42 +160,41 @@ const myPatterns=(()=>{
   }
 
   /* ---- drawing ---- */
+  const kOf=p=>p.id[0];   /* right → r, left → l, all → a */
   function draw(){
     if(page.hidden)return;
-    const ps=parts(),sel=$$("part").value;
-    $$("part").innerHTML=ps.map(p=>`<option value="${p.id}"${p.steps.length?"":" disabled"}>${p.name}${p.steps.length?" ("+p.steps.length+" steps)":" (nothing played)"}</option>`).join("");
-    if(ps.some(p=>p.id===sel&&p.steps.length))$$("part").value=sel;else{const f=ps.find(p=>p.steps.length);if(f)$$("part").value=f.id}
+    const ps=parts(),offs=take.filter(x=>!x.on),order=take.filter(x=>x.on).sort((a,b)=>a.t-b.t);
     const rowOf=p=>`<div class="hrow"><b>${p.name}</b><div class="chips">${p.steps.length?p.steps.map(s=>`<span class="step" data-t="${s.t}" title="Click to leave this out">${s.notes.map(x=>nm(x.midi)).join(" + ")}<small title="how hard each key was struck (velocity)">${s.notes.map(x=>x.v).join("/")}</small></span>`).join(""):"<i>nothing yet</i>"}</div></div>`;
-    const offs=take.filter(x=>!x.on);
-    const order=take.filter(x=>x.on).sort((a,b)=>a.t-b.t);
-    const pp=part(),hOf=x=>pp.id==="left"?"l":pp.id==="right"?"r":(x.h||(x.midi>=60?"r":"l"));
-    const sheet=pp.steps.length?`<div class="hrow"><b>Notation</b><div>${staffSVG(pp.steps.map(st=>st.notes.map(x=>({midi:x.midi,h:hOf(x)}))),{h:150})}</div></div>`:"";
+    /* the whole take on one grand staff: right hand on the treble, left hand on the bass, as played together */
+    const sheet=order.length?`<div class="hrow"><b>Notation</b><div>${staffSVG(steps(order).map(st=>st.notes.map(x=>({midi:x.midi,h:x.h||(x.midi>=60?"r":"l")}))),{h:150})}</div></div>`:"";
     $$("take").innerHTML=(take.length?ps.map(rowOf).join("")+`<div class="hrow"><b>Order pressed</b><div class="chips" style="gap:2px 10px">${order.map((x,i)=>`<span><small>${i+1}.</small> ${nm(x.midi)}</span>`).join("")}</div></div>`+sheet:"<p><i>Waiting for you to play…</i></p>")+(offs.length?`<div class="hrow"><b>Left out</b><div class="chips">${steps(offs).map(s=>`<span class="step off" data-t="${s.t}" title="Click to put it back">${s.notes.map(x=>nm(x.midi)).join(" + ")}</span>`).join("")}</div></div>`:"");
     $$("take").querySelectorAll(".step").forEach(el=>el.onclick=()=>{const t=+el.dataset.t,back=el.classList.contains("off");
-      for(const s of steps(take.filter(x=>x.on===back)))if(s.t===t)s.notes.forEach(x=>x.on=!back);codeTouched=false;draw()});
-    const p=part(),all=p.steps.flatMap(s=>s.notes.map(x=>x.midi));
-    if(all.length){
-      if(!keyTouched)$$("key").value=String(guessKey(take.filter(x=>x.on).map(x=>x.midi)));
-      if(!rootTouched)$$("root").value=String(guessRoot(all));
-      const exact=$$("exact").checked;$$("keyBox").hidden=exact;
-      if(!codeTouched){const pc=+$$("root").value;let c=codeFor(p,pc,exact?rootKey(pc):+$$("key").value);
-        /* a note this key can't write (such as a major 2nd above a root whose 2nd is minor in the key): read the figure
-           in the root's own major key instead, where every note can be written */
-        if(c===null){const f=PL.fifthsOf(pc),k=KEYS.find(x=>x.f===f)?f:f-12*Math.sign(f);$$("key").value=String(k);c=codeFor(p,pc,k);
-          $$("msg").textContent="Switched the key to "+KEYS.find(x=>x.f===k).name+" so every note you played can be written from this root.";$$("msg").className=""}
-        $$("code").value=c||""}
-      if(!handTouched)$$("hand").value=p.hand;
-      if(!descTouched)$$("desc").value=describeChords(p);
-    }else{if(!codeTouched)$$("code").value="";if(!descTouched)$$("desc").value=""}
-    checkCode();
-    const r=rhythmFor(p),ok=r&&!r.includes("~");
-    $$("rhy").innerHTML=r?(ok?PL.rhythmSVG(r)+" <code>"+r+"</code>":"<code>"+r+"</code> <small>(~ is a length that doesn't match a written note at this BPM; set the BPM you played at)</small>"):"<i>none yet</i>";
-    $$("saveRhy").disabled=!ok;if(!ok)$$("saveRhy").checked=false;
+      for(const s of steps(take.filter(x=>x.on===back)))if(s.t===t)s.notes.forEach(x=>x.on=!back);for(const k in touched)touched[k].code=false;draw()});
+    const exact=$$("exact").checked;$$("keyBox").hidden=exact;
+    if(!keyTouched&&order.length)$$("key").value=String(guessKey(order.map(x=>x.midi)));
+    for(const k in CARDS){const f=id=>$$(k+"-"+id),p=ps.find(x=>kOf(x)===k),T=touched[k];
+      f("card").hidden=!p;if(!p)continue;const all=p.steps.flatMap(s=>s.notes.map(x=>x.midi));
+      f("steps").textContent=p.steps.length?"("+p.steps.length+" steps)":"(nothing played)";
+      if(!T.use)f("use").checked=!!p.steps.length;
+      if(all.length){
+        if(!T.root)f("root").value=String(guessRoot(all));
+        if(!T.code){const pc=+f("root").value;let c=codeFor(p,pc,exact?rootKey(pc):+$$("key").value);
+          /* a note the key can't write (such as a major 2nd above a root whose 2nd is minor in the key): read this hand
+             in the root's own major key, where every note can be written */
+          if(c===null)c=codeFor(p,pc,rootKey(pc));f("code").value=c||""}
+        if(!T.hand)f("hand").value=p.hand;
+        if(!T.desc)f("desc").value=describeChords(p);
+      }else{if(!T.code)f("code").value="";if(!T.desc)f("desc").value=""}
+      checkCode(k);
+      const r=rhythmFor(p),ok=r&&!r.includes("~");
+      f("rhy").innerHTML=r?(ok?PL.rhythmSVG(r)+" <code>"+r+"</code>":"<code>"+r+"</code> <small>(~ is a length that doesn't match a written note at this BPM; set the BPM you played at)</small>"):"<i>none yet</i>";
+      f("saveRhy").disabled=!ok;if(!ok)f("saveRhy").checked=false;
+      f("sheet").innerHTML=p.steps.length&&k!=="a"?staffSVG(p.steps.map(st=>st.notes.map(x=>({midi:x.midi,h:k==="l"?"l":"r"}))),{h:90}):"";}
   }
-  function checkCode(){
-    const c=$$("code").value.trim();let msg="";
+  function checkCode(k){
+    const c=$$(k+"-code").value.trim();let msg="";
     if(c){try{PL.parseNotes(c);const same=PL.NOTES.find(p=>p.code===c);if(same)msg="Same notes as "+esc(PL.name(same))+". You can still save it under your own name."}catch(e){msg="<span class='warn'>"+esc(e.message)+"</span>"}}
-    $$("codeNote").innerHTML=msg?"<small>"+msg+"</small>":"";
+    $$(k+"-codeNote").innerHTML=msg?"<small>"+msg+"</small>":"";
   }
   function list(){
     const m=M.list(),groups=[...new Set(m.notes.map(p=>p.path.length>2?p.path[1]:"").filter(Boolean))];
@@ -201,7 +202,7 @@ const myPatterns=(()=>{
     if(!m.notes.length&&!m.rhythms.length){$$("list").innerHTML="<p><i>No patterns saved yet.</i></p>";return}
     const hand={right:"right",left:"left",any:"either"};
     $$("list").innerHTML="<div class='tw'><table><tr><th>Pattern</th><th>Code</th><th>Hand</th><th></th></tr>"+
-      m.notes.map(p=>`<tr><td>${esc(p.path.slice(1).join(" › "))}${p.desc?"<br><small>"+esc(p.desc)+"</small>":""}${p.played?"<br><small>Pressed: "+p.played.map(x=>nm(x[0])).join(" ")+"</small>":""}<br>${staffSVG(savedGroups(p),{h:80})}</td><td><code>${esc(p.code)}</code>${p.rhythm?" "+PL.rhythmSVG(p.rhythm,{h:20}):""}</td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td><button data-hear="${esc(p.id)}">🔊</button><button data-edit="${esc(p.id)}">Rename</button><button data-desc="${esc(p.id)}">Describe</button><button data-del="${esc(p.id)}">Delete</button></td></tr>`).join("")+
+      m.notes.map(p=>`<tr><td>${esc(p.path.slice(1).join(" › "))}${p.desc?"<br><small>"+esc(p.desc)+"</small>":""}${p.played?"<br><small>Pressed: "+p.played.map(x=>nm(x[0])).join(" ")+"</small>":""}<br>${staffSVG(savedGroups(p),{h:80})}</td><td><code>${esc(p.code)}</code>${p.rhythm?" "+PL.rhythmSVG(p.rhythm,{h:20}):""}</td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td><button data-hear="${esc(p.id)}" title="${p.pair?"Play both hands together":"Play it"}">🔊${p.pair?" both":""}</button><button data-edit="${esc(p.id)}">Rename</button><button data-desc="${esc(p.id)}">Describe</button><button data-del="${esc(p.id)}">Delete</button></td></tr>`).join("")+
       m.rhythms.map(r=>`<tr><td>${esc(r.path.join(" › "))}</td><td>${PL.rhythmSVG(r.code,{h:20})} <code>${esc(r.code)}</code></td><td>rhythm</td><td><button data-edit="${esc(r.id)}">Rename</button><button data-del="${esc(r.id)}">Delete</button></td></tr>`).join("")+"</table></div>";
     const find=id=>m.notes.find(x=>x.id===id)||m.rhythms.find(x=>x.id===id);
     $$("list").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.del);if(p&&confirm("Delete “"+p.path[p.path.length-1]+"”? Its statistics stay in your history."))M.remove(p.id)});
@@ -217,52 +218,57 @@ const myPatterns=(()=>{
     if(hearing)$$("hear").textContent="■ Stop";
   }
   function stopHear(){if(hearing){const h=hearing;hearing=null;h.stop()}$$("hear").textContent="🔊 Hear it"}
-  /* what you played, as you played it (only the steps kept, in the part chosen to save) */
+  /* what you played, as you played it (every key kept, both hands) */
   function hearTake(){
-    if(hearing){stopHear();return}const p=part();if(!p.steps.length)return;const t0=p.steps[0].t;
-    const notes=p.steps.flatMap(s=>s.notes.map(x=>({midi:x.midi,at:x.t-t0,dur:Math.max(80,(x.end??performance.now())-x.t),m:0,rel:0,staff:x.midi>=60?1:2})));
+    if(hearing){stopHear();return}const kept=take.filter(x=>x.on);if(!kept.length)return;const t0=Math.min(...kept.map(x=>x.t));
+    const notes=kept.map(x=>({midi:x.midi,at:x.t-t0,dur:Math.max(80,(x.end??performance.now())-x.t),m:0,rel:0,staff:x.h==="l"?2:1}));
     playTimeline(notes,Math.max(...notes.map(n=>n.at+n.dur))+200,1);
   }
-  /* a saved pattern from C (middle C for the right hand, an octave lower for the left) in its rhythm, or quarters */
+  /* a saved pattern from C (middle C for the right hand, an octave lower for the left) in its rhythm, or quarters.
+     Both hands saved from one take (same "pair") play together. */
   function hearSaved(p){
-    const pc=+$$("hearKey").value,R=(p.hand==="left"?48:60)+(pc>6?pc-12:pc),steps=PL.midisOf(p.code,R,rootKey(pc),!!p.exact),r=p.rhythm?PL.parseRhythm(p.rhythm):null,notes=[];let at=0,i=0,k=0;
-    while(i<steps.length&&k<500){const L=r?r[k%r.length]:{len:2,rest:false},len=L.len/2;k++;
-      if(!L.rest){steps[i].forEach(m=>notes.push({midi:m,at,dur:len,m:0,rel:at,staff:R>=60?1:2}));i++}at+=len}
-    playTimeline(notes,at+.5,60000/(+$$("bpm").value||80));
+    const pc=+$$("hearKey").value,all=p.pair?M.list().notes.filter(x=>x.pair===p.pair):[p],notes=[];let end=0;
+    for(const q of all){const R=(q.hand==="left"?48:60)+(pc>6?pc-12:pc),steps=PL.midisOf(q.code,R,rootKey(pc),!!q.exact),r=q.rhythm?PL.parseRhythm(q.rhythm):null;let at=0,i=0,k=0;
+      while(i<steps.length&&k<500){const L=r?r[k%r.length]:{len:2,rest:false},len=L.len/2;k++;
+        if(!L.rest){steps[i].forEach(m=>notes.push({midi:m,at,dur:len,m:0,rel:at,staff:R>=60?1:2}));i++}at+=len}end=Math.max(end,at)}
+    notes.sort((a,b)=>a.at-b.at);playTimeline(notes,end+.5,60000/(+$$("bpm").value||80));
   }
 
   /* ---- saving ---- */
+  /* every ticked hand is saved as its own pattern; two hands saved together share a "pair" id */
   function save(){
     const msg=(t,bad)=>{$$("msg").textContent=t;$$("msg").className=bad?"bad":""};
-    const code=$$("code").value.trim().replace(/\s+/g," "),name=$$("name").value.trim(),group=$$("group").value.trim();
-    if(!code)return msg("Play something first, or type a pattern code.",true);
-    try{PL.parseNotes(code)}catch(e){return msg(e.message,true)}
+    const name=$$("name").value.trim(),group=$$("group").value.trim(),ps=parts();
+    const todo=ps.map(p=>({p,k:kOf(p)})).filter(({p,k})=>$$(k+"-use").checked&&!$$(k+"-card").hidden).map(x=>({...x,code:$$(x.k+"-code").value.trim().replace(/\s+/g," ")})).filter(x=>x.code);
+    if(!todo.length)return msg("Play something first (and tick a hand to save), or type a pattern code.",true);
+    for(const x of todo)try{PL.parseNotes(x.code)}catch(e){return msg(CARDS[x.k]+" hand: "+e.message,true)}
     if(!name)return msg("Give it a name first.",true);
-    const p=part(),r=rhythmFor(p),withR=$$("saveRhy").checked&&r&&!r.includes("~");
-    if(M.list().notes.some(x=>x.path[x.path.length-1]===name&&(x.path.length>2?x.path[1]:"")===group))return msg("You already have a pattern called “"+name+"”"+(group?" in "+group:"")+". Pick another name.",true);
-    /* the keys exactly as pressed, in the order they went down: [MIDI, ms after the first key, ms held, velocity, hand] */
-    const notes=p.steps.flatMap(s=>s.notes).sort((a,b)=>a.t-b.t||a.midi-b.midi),t0=notes.length?notes[0].t:0;
-    const played=notes.map(x=>[x.midi,Math.round(x.t-t0),Math.round((x.end??performance.now())-x.t),x.v,x.h||(x.midi>=60?"r":"l")]);
-    const saved=M.add({name,group,code,played,desc:$$("desc").value.trim(),hand:$$("hand").value,rhythm:withR?r:undefined,exact:$$("exact").checked});
-    if(!saved)return msg("Couldn't save: browser storage is full or blocked.",true);
-    if(withR&&!PL.RHYTHMS.some(x=>x.code===r))M.addRhythm({name,code:r,level:/[s3]/.test(r)?3:/\./.test(r)?2:1});
-    msg("Saved “"+name+"” as "+code+(withR?" with its rhythm":"")+". Find it in Sight reading under Carter created patterns.");
+    const two=todo.length>1,nameOf=x=>two?name+" ("+CARDS[x.k]+" hand)":name;
+    for(const x of todo)if(M.list().notes.some(y=>y.path[y.path.length-1]===nameOf(x)&&(y.path.length>2?y.path[1]:"")===group))return msg("You already have a pattern called “"+nameOf(x)+"”"+(group?" in "+group:"")+". Pick another name.",true);
+    const pair=two?"pair:"+Date.now().toString(36):undefined,done=[];
+    for(const x of todo){const{p,k}=x,f=id=>$$(k+"-"+id),r=rhythmFor(p),withR=f("saveRhy").checked&&r&&!r.includes("~");
+      /* the keys exactly as pressed, in the order they went down: [MIDI, ms after the first key, ms held, velocity, hand] */
+      const notes=p.steps.flatMap(s=>s.notes).sort((a,b)=>a.t-b.t||a.midi-b.midi),t0=notes.length?notes[0].t:0;
+      const played=notes.map(n=>[n.midi,Math.round(n.t-t0),Math.round((n.end??performance.now())-n.t),n.v,n.h||(n.midi>=60?"r":"l")]);
+      const saved=M.add({name:nameOf(x),group,code:x.code,played,pair,desc:f("desc").value.trim(),hand:f("hand").value,rhythm:withR?r:undefined,exact:$$("exact").checked});
+      if(!saved)return msg("Couldn't save: browser storage is full or blocked.",true);
+      if(withR&&!PL.RHYTHMS.some(y=>y.code===r))M.addRhythm({name:nameOf(x),code:r,level:/[s3]/.test(r)?3:/\./.test(r)?2:1});
+      done.push("“"+nameOf(x)+"” as "+x.code)}
+    msg("Saved "+done.join(" and ")+". Find "+(two?"them":"it")+" in Sight reading under Carter created patterns.");
     $$("name").value="";
   }
 
   $$("clear").onclick=()=>{stopHear();reset();$$("msg").textContent=""};
   $$("hear").onclick=hearTake;
   $$("save").onclick=save;
-  $$("split").onchange=$$("reach").onchange=()=>{codeTouched=false;$$("reachBox").hidden=$$("split").value!=="gap";try{localStorage.setItem("mpHands",$$("split").value+"|"+$$("reach").value)}catch(e){}draw()};
+  $$("split").onchange=$$("reach").onchange=()=>{for(const k in touched)touched[k].code=false;$$("reachBox").hidden=$$("split").value!=="gap";try{localStorage.setItem("mpHands",$$("split").value+"|"+$$("reach").value)}catch(e){}draw()};
   try{const [a,b]=(localStorage.getItem("mpHands")||"").split("|");if(a&&[...$$("split").options].some(o=>o.value===a))$$("split").value=a;if(b&&[...$$("reach").options].some(o=>o.value===b))$$("reach").value=b}catch(e){}
   $$("reachBox").hidden=$$("split").value!=="gap";
-  $$("part").onchange=()=>{rootTouched=codeTouched=handTouched=false;draw()};
-  $$("hand").onchange=()=>handTouched=true;
-  $$("desc").oninput=()=>descTouched=true;
-  $$("key").onchange=()=>{keyTouched=true;codeTouched=false;draw()};
-  $$("exact").onchange=()=>{codeTouched=false;draw()};
-  $$("root").onchange=()=>{rootTouched=true;codeTouched=false;draw()};
-  $$("code").oninput=()=>{codeTouched=true;checkCode()};
+  for(const k in CARDS){const f=id=>$$(k+"-"+id),T=()=>touched[k];
+    f("use").onchange=()=>T().use=true;f("hand").onchange=()=>T().hand=true;f("desc").oninput=()=>T().desc=true;
+    f("root").onchange=()=>{T().root=true;T().code=false;draw()};f("code").oninput=()=>{T().code=true;checkCode(k)}}
+  $$("key").onchange=()=>{keyTouched=true;for(const k in touched)touched[k].code=false;draw()};
+  $$("exact").onchange=()=>{for(const k in touched)touched[k].code=false;draw()};
   $$("bpm").oninput=draw;
   addEventListener("patternlib-change",list);
 
