@@ -52,9 +52,9 @@ const learn=(()=>{
     /* the sustain pedal only changes how notes sound: they are still judged by when each key goes down. A measure played
        with the pedal down from start to finish (never lifted) is counted, as that blurs the harmony (Carter, 2026-12-04) */
     let ped=false,pedAll=false;
-    let pos=-1,got=new Set(),recent=[],bad=[],lastM=-1,prev=null,ratios=[],uneven=false,lost=null,lastPos=-1,ahead=null,heard=0;
-    /* the last five notes while following: the measure of each wrong one, null for a right one. Three wrong in five and you're somewhere else */
-    const hist=x=>{bad.push(x);if(bad.length>5)bad.shift()};
+    let pos=-1,got=new Set(),recent=[],bad=[],lastM=-1,prev=null,ratios=[],uneven=false,lost=null,lastPos=-1,pend=null,heard=0;
+    /* the last eight notes while following: the measure of each wrong one, null for a right one. a run of wrong ones may mean you jumped */
+    const hist=x=>{bad.push(x);if(bad.length>8)bad.shift()};
     /* how many of the latest notes line up with the score when the newest is in step k, read backwards (a skipped note or two is allowed) */
     /* keys struck more than 90 ms after the one before belong to a new chord: the same chord written twice in a row
        (Carter, 2026-12-04) is then read as two chords, not one */
@@ -99,24 +99,28 @@ const learn=(()=>{
         if(pos<0&&!where.has(m))return;
         recent.push({m,t});if(recent.length>12)recent.shift();
         if(pos<0){locate();return}
-        /* the last note jumped a step or two ahead; if this one belongs where you were instead, that was a wrong note, not a skip */
-        if(ahead){const A=ahead;ahead=null;
-          if(!has(pos,m)&&(A.got.size<st[A.pos].notes.length&&st[A.pos].notes.some(n=>n.midi===m&&!A.got.has(n)))){
-            for(const i of A.miss)tally(st[i].m).missed--;if(A.counted)tally(st[A.counted].m).plays--;
-            pos=A.pos;got=A.got;lastM=A.lastM;prev=A.prev;uneven=A.uneven;tally(st[pos].m).wrong++;hist(st[pos].m);on("wrong",{midi:A.m,m:st[pos].m,at:st[pos].notes[0].rel});on("step",st[pos])}}
+        /* the last note was one written a step or two ahead. If this one carries on from there, you skipped ahead; if it
+           belongs where you are (a stutter: wrong note, then the right one) or anywhere else, the last one was a wrong note.
+           Nothing moves until this note decides it (Carter, 2026-12-04) */
+        if(pend){const P=pend,s0=st[pos];pend=null;
+          const here=s0.notes.some(n=>n.midi===m&&!got.has(n)),cont=st[P.j].notes.some(n=>n.midi===m&&n.midi!==P.m)||has(P.j+1,m)||has(P.j+2,m);
+          if(cont&&!here){for(let i=pos;i<P.j;i++){tally(st[i].m).missed++;on("missed",st[i])}
+            pos=P.j;got=new Set();prev=null;hist(null);enter(P.j);started(P.j,P.t);const n=st[P.j].notes.find(n=>n.midi===P.m);got.add(n);on("step",st[P.j]);on("ok",n);if(st[P.j].notes.every(n=>got.has(n)))advance()}
+          else{tally(s0.m).wrong++;hist(s0.m);on("wrong",{midi:P.m,m:s0.m,at:s0.notes[0].rel})}}
+        if(pos<0){locate();return}
         const s=st[pos],free=s.notes.find(n=>n.midi===m&&!got.has(n));
         if(free){if(!got.size)started(pos,t);got.add(free);hist(null);on("ok",free);if(s.notes.every(n=>got.has(n)))advance();return}
         if(has(pos,m))return;
-        /* a step or two ahead: what was left behind was skipped (taken back by the next note if it was a wrong note after all) */
-        for(let j=pos+1;j<=pos+2&&j<st.length;j++)if(has(j,m)){
-          const A={pos,got,lastM,prev,uneven,m,miss:[],counted:st[j].m!==lastM?j:null};
-          for(let i=pos;i<j;i++){tally(st[i].m).missed++;A.miss.push(i);on("missed",st[i])}
-          pos=j;got=new Set();prev=null;hist(null);enter(j);started(j,t);const n=st[j].notes.find(n=>n.midi===m);got.add(n);on("step",st[j]);on("ok",n);
-          ahead=A;if(st[j].notes.every(n=>got.has(n)))advance();return}
+        /* a note written a step or two ahead: wait for the next note to tell a skip from a wrong note */
+        for(let j=pos+1;j<=pos+2&&j<st.length;j++)if(has(j,m)){pend={j,m,t};return}
         /* the same notes are written somewhere else too (a repeated section) and this note carries on from there (the last six notes all line up there, none skipped): move over */
-        for(const k of where.get(m)||[])if((k<pos-1||k>pos+2)&&recent.length>=LOOK&&fit(k)>=LOOK*10){pos=k;got=new Set();prev=null;bad=[];enter(k);const n=st[k].notes.find(n=>n.midi===m);got.add(n);on("found",st[k]);on("ok",n);if(st[k].notes.every(n=>got.has(n)))advance();return}
+        for(const k of where.get(m)||[])if((k<pos-1||k>pos+2)&&recent.length>=LOOK&&fit(k)>=LOOK*10){for(const b of bad)if(b!==null)tally(b).wrong--;pos=k;got=new Set();prev=null;bad=[];enter(k);const n=st[k].notes.find(n=>n.midi===m);got.add(n);on("found",st[k]);on("ok",n);if(st[k].notes.every(n=>got.has(n)))advance();return}
         tally(s.m).wrong++;hist(s.m);on("wrong",{midi:m,m:s.m,at:s.notes[0].rel});
-        const w=bad.filter(x=>x!==null);if(w.length>=LOSE){lost={pos,bad:w};pos=-1;lastM=-1;prev=null;bad=[];on("lost");locate()}},
+        /* a wrong note or a stutter (wrong, then right) keeps you where you are. Only four or more wrong notes in a row that
+           line up somewhere else in the piece mean you jumped there (Carter, 2026-12-04) */
+        let streak=0;for(let i=bad.length-1;i>=0&&bad[i]!==null;i--)streak++;
+        if(streak>=LOCK){let bs=0;for(const k of where.get(m)||[])if(k<pos-1||k>pos+2)bs=Math.max(bs,fit(k));
+          if(bs>=LOCK*10-2){lost={pos,bad:bad.filter(x=>x!==null)};pos=-1;lastM=-1;prev=null;bad=[];on("lost");locate()}}},
       stop(){return T}};
   }
   /* saved totals per piece and hand, in this browser (localStorage "pianoSpots", in backups with the rest) */

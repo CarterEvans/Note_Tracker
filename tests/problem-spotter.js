@@ -28,7 +28,7 @@ const r=await p.evaluate(async()=>{
   /* jump to measure 1: the notes heard while moving shouldn't count as wrong in the measure left behind */
   const left=sp.at().m,before=T[left]?T[left].wrong:0;
   for(let k=0;k<7;k++)play(k);
-  const T2=sp.tally();out.jumpedTo=sp.at()&&sp.at().m+1;
+const T2=sp.tally();out.jumpedTo=sp.at()&&sp.at().m+1;
   if(!sp.at()||!same(st.indexOf(sp.at()),7))bad("didn't find measure 1 after the jump");
   if((T2[left]?T2[left].wrong:0)!==before)bad("wrong notes counted while jumping: "+(T2[left]&&T2[left].wrong)+" vs "+before);
   /* a passage written only once is found at its own measure */
@@ -48,6 +48,15 @@ const r=await p.evaluate(async()=>{
      order.forEach((m,i)=>{c+=i%3?20:400;s4.note(m)});const f=ev.find(e=>e[0]==="found");
      if(!f||f[1]!==0)bad("two opening chords: found at step "+(f&&f[1]));if(!s4.at()||s4.at().at!==3)bad("two opening chords: not following, at "+(s4.at()&&s4.at().at));
      if(Object.values(s4.tally()).some(x=>x.wrong||x.missed))bad("two opening chords: false mistakes")}}
+  /* stutters (Carter, 2026-12-04): a wrong note, then the right one, many times over, including wrong notes that are
+     written a step or two ahead. It must stay where you are, not guess somewhere else, and log each wrong note */
+  for(const kind of["near","ahead","twice"]){let c=0;const ev5=[];const s5=learn.spotter(tl.notes,{other:tl.other,now:()=>c,on:(k,x)=>ev5.push(k)});
+    const a0=st.findIndex(s=>s.m===16);let wrongs=0;
+    for(let k=a0;k<a0+20;k++){if(k>a0+4&&k%2===0){const w=kind==="ahead"&&st[k+2]?st[k+2].notes[0].midi:st[k].notes[0].midi+(k%4?1:-2);
+        if(!st[k].notes.some(n=>n.midi===w)){c+=200;s5.note(w);wrongs++;if(kind==="twice"){c+=150;s5.note(w+1===st[k].notes[0].midi?w-1:w+1);wrongs++}}}
+      for(const n of st[k].notes){c+=250;s5.note(n.midi)}}
+    const at=s5.at(),T5=s5.tally(),wr=Object.values(T5).reduce((a,x)=>a+x.wrong,0);out["stutter_"+kind]={finds:ev5.filter(e=>e==="found").length,at:at&&s5.steps.indexOf(at),want:a0+20,wrong:wr,played:wrongs};
+    if(ev5.filter(e=>e==="found"||e==="lost").length>1)bad("stutter "+kind+": moved to another place");if(!at||s5.steps.indexOf(at)!==a0+20)bad("stutter "+kind+": lost its place");}
   /* saving problem measures as patterns that need practice */
   localStorage.removeItem("myPatterns");patternLib.mine.reload();
   for(const m of[0,4,8]){const s=myPatterns.fromMeasure(score,m,{hand:"both",piece:{id:"minuet",name:piece.name}});
