@@ -100,14 +100,18 @@ const learn=(()=>{
       o.connect(g).connect(ac.destination);for(const x of[o,o2]){x.start(at);x.stop(end+.3)}live.push(o,o2)},
     stop(){for(const o of live)try{o.stop()}catch(e){}}}}
   /* tl from buildTimeline. sound: "piano", "computer" or "auto" (piano when connected). loop: () => true to go round again. */
-  function listen(tl,{msq,view,sound="auto",volume=70,loop=()=>false,onPass,onEnd,noPedal=false}={}){
+  function listen(tl,{msq,view,sound="auto",volume=70,loop=()=>false,onPass,onEnd,noPedal=false,detach=false}={}){
     const AHEAD=120,L=tl.length,out=sound==="computer"?null:midiOut();
     if(sound==="piano"&&!out){onEnd&&onEnd("no-piano");return null}
     let ac=null,syn=null;if(!out){try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();syn=synth(ac)}catch(e){onEnd&&onEnd("no-sound");return null}}
     /* positions are kept in beats, so the speed can change mid-way and carry on from the same spot */
     /* noPedal: lift the sustain (and sostenuto) pedal on the piano so every note stops when it should */
     const lift=()=>{if(out&&noPedal)try{out.send([176,64,0]);out.send([176,66,0])}catch(e){}};lift();
-    let t0=performance.now()+150;const notes=tl.notes.filter(n=>!n.tieStop);
+    let t0=performance.now()+150;let notes=tl.notes.filter(n=>!n.tieStop);
+    /* detach: every note is struck on its own. The same key in both hands at once plays once, a note ends before the
+       next strike of the same key, and a short gap is left so repeated notes are heard as separate notes */
+    if(detach){const seen=new Set();notes=notes.filter(n=>{const k=n.midi+"@"+n.at.toFixed(3);if(seen.has(k))return false;seen.add(k);return true})
+      .map((n,i,a)=>{let end=n.at+n.dur;for(let j=i+1;j<a.length;j++)if(a[j].midi===n.midi&&a[j].at>n.at+.001){end=Math.min(end,a[j].at);break}return{...n,dur:end-n.at}})}
     /* scheduling runs a little ahead of what is shown, so each keeps its own pass number */
     let sp=0,si=0,vp=0,vi=0,measure=-1,over=false,stopAfter=Infinity;const lit=[],sent=new Set();
     const unlight=()=>{if(view)for(const n of lit.splice(0))colorNote(view,n,null)};
@@ -116,7 +120,7 @@ const learn=(()=>{
       while(true){
         if(si>=notes.length){if(stopAfter<Infinity)break;if(!loop()){stopAfter=sp;break}sp++;si=0;continue}
         const n=notes[si],at=t0+(sp*L+n.at)*msq;if(at>now+AHEAD)break;
-        const dur=Math.max(30,n.dur*msq-15);
+        const dur=detach?Math.max(30,n.dur*msq-Math.min(90,Math.max(35,n.dur*msq*.15))):Math.max(30,n.dur*msq-15);
         if(out){try{out.send([144,n.midi,volume],at);out.send([128,n.midi,0],at+dur);sent.add(n.midi)}catch(e){}}
         else syn.on(n.midi,audioAt(ac,at),dur/1000,volume);si++}
       /* the sheet follows what you hear */
