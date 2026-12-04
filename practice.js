@@ -130,7 +130,7 @@ const practice=(()=>{
     anchor=null;q("from").oninput=q("to").oninput=shade;q("all").onclick=()=>{if(run||loopTimer)return;q("from").value=1;q("to").value=n;q("loop").checked=false;anchor=null;shade()};
     q("size").onchange=refit;
     q("listen").onclick=()=>learn.listening()?stopListening():listenNow();
-    q("lspeed").oninput=()=>{lbpm();if(learn.listening())listenNow()};q("lspeed").onchange=save;q("lloop").onchange=q("lsound").onchange=save;lbpm();
+    q("lspeed").oninput=()=>{lbpm();if(learn.listening())learn.setListenSpeed(listenMsq())};q("lspeed").onchange=save;q("lloop").onchange=q("lsound").onchange=save;lbpm();
     $("prSetup").onchange=save;
   }
   function save(){try{localStorage.setItem("prPrefs",JSON.stringify(Object.fromEntries(SAVED.map(([id,k])=>[id,q(id)[k]]))))}catch(e){}}
@@ -148,6 +148,8 @@ const practice=(()=>{
   }
   /* ---- Listen (Learn mode): plays the chosen hand and measures, ungraded, optionally looping ---- */
   function lbpm(){q("lbpm").textContent=q("lspeed").value+"% ("+Math.round(score.tempo*q("lspeed").value/100)+" BPM)"}
+  /* speed changes while listening carry on from the same spot */
+  let listenBase=null;const listenMsq=()=>60000/(listenBase*q("lspeed").value/100);
   function stopListening(){learn.stopListen();q("listen").textContent="🔊 Listen"}
   function listenNow(){
     if(!view){q("live-msg").textContent="The sheet music is still loading.";return}
@@ -156,7 +158,7 @@ const practice=(()=>{
     if(!tl.notes.length){q("live-msg").textContent="There are no notes for that hand in those measures.";return}
     clearMarks();shade();showReview(false);
     const what="measures "+s.from+"–"+s.to+(s.hand==="both"?"":", "+s.hand+" hand");
-    const l=learn.listen(tl,{msq:60000/(tl.base*q("lspeed").value/100),view,sound:q("lsound").value,volume:+q("vol").value||70,loop:()=>q("lloop").checked,
+    listenBase=tl.base;const l=learn.listen(tl,{msq:listenMsq(),view,sound:q("lsound").value,volume:+q("vol").value||70,loop:()=>q("lloop").checked,
       onPass:n=>q("beat").textContent="Listening: "+what+" · time "+(n+1),
       onEnd:why=>{q("listen").textContent="🔊 Listen";q("beat").textContent="";if(why==="no-piano")q("live-msg").textContent="Connect the piano, or choose computer / headset sound.";else if(why==="no-sound")q("live-msg").textContent="This browser can't play sound."}});
     if(!l)return;q("listen").textContent="■ Stop listening";q("beat").textContent="Listening: "+what;
