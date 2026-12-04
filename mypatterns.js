@@ -223,7 +223,9 @@ const myPatterns=(()=>{
     const r=prefix+chords;
     /* one chord, not a progression: its group is the chord's name (Carter), e.g. "major triad" */
     const prog=ch.length>1;
-    return{r,l:bass,a:r,g:prog?group+" "+nums:ch[0].kind,prog};
+    /* and its name is how it was played: the inversion and the figure ("1st arpeggio up", "Root block") */
+    if(!prog){const one=prefix+ch[0].inv+" "+ch[0].fmt;return{r:one,l:bass,a:one,g:ch[0].kind,prog}}
+    return{r,l:bass,a:r,g:group+" "+nums,prog};
   }
   /* the key the notes fit best, preferring fewer sharps and flats */
   function guessKey(ms){let best=0,bs=-1;for(let f=-6;f<=6;f++){const sc=PL.scaleOf(f).map(x=>x%12),s=ms.filter(m=>sc.includes(m%12)).length*10-Math.abs(f);if(s>bs){bs=s;best=f}}return best}
@@ -458,7 +460,7 @@ const myPatterns=(()=>{
       const rhythm=toks.every(Boolean)?toks.join(" "):undefined;
       /* Carter's chord-progression name when the measure spells chords; otherwise the measure and hand */
       /* the group here is the piece, so the progression ("triad I IV V I") stays in front of the chords */
-      let name=(p.id==="left"&&ps.length>1?an.l:an.r&&an.prog?an.g+" > "+an.r:an.r)||"";name=name?name+" (m. "+(mi+1)+")":"Measure "+(mi+1)+" ("+p.name.toLowerCase()+")";
+      let name=(p.id==="left"&&ps.length>1?an.l:an.r&&an.g?an.g+" > "+an.r:an.r)||"";name=name?name+" (m. "+(mi+1)+")":"Measure "+(mi+1)+" ("+p.name.toLowerCase()+")";
       if(taken(name)){let i=2;while(taken(name+" "+i))i++;name=name+" "+i}
       const notes=p.steps.flatMap(s=>s.notes),t0=notes[0].t;
       const desc=[describeChords(p),"from "+group+", measure "+(mi+1)].filter(Boolean).join(" · ");
