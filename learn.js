@@ -12,6 +12,9 @@ const learn=(()=>{
 
   /* ---- following ---- */
   function steps(notes){const g=[];for(const n of [...notes].sort((a,b)=>a.at-b.at)){let s=g[g.length-1];if(!s||Math.abs(s.at-n.at)>.001)g.push(s={at:n.at,m:n.m,notes:[]});s.notes.push(n)}return g}
+  /* an extra octave in the bass (Carter, 2026-12-04): a key one or two octaves from a left-hand note written at this (below middle C)
+     step or the one before is a doubling, not a mistake, and is left out. other: the other hand's notes of the measure */
+  const octaveOf=(m,near)=>m<60&&near.some(n=>n.staff>1&&n.midi!==m&&(n.midi-m)%12===0&&Math.abs(n.midi-m)<=24);
   function follower(notes,{wait=()=>true,now=()=>noteTime(),on=()=>{},done=()=>{}}={}){
     const st=steps(notes);let i,got,log,back,jump;
     function reset(){i=0;got=new Map();jump=null;back={};log=st.map(()=>({time:null,first:null,wrong:[],missed:false,hands:{}}))}
@@ -28,6 +31,7 @@ const learn=(()=>{
           for(const e of jump.marks)e.splice(e.indexOf(jump.note),1);i=k;got=new Map();if(jump.whole)log[jump.to].time=jump.t;else got.set(st[k].notes.find(n=>n.midi===jump.note),jump.t);jump=null;accept(m,t);if(i>=st.length)finish(true);return}
         if(s.notes.some(n=>n.midi===m&&!got.has(n))){jump=null;accept(m,t);if(i>=st.length)finish(true);return}
         if(s.notes.some(n=>n.midi===m))return;
+        if(octaveOf(m,[...s.notes,...(st[i-1]?st[i-1].notes:[])]))return;
         const l=log[i];l.wrong.push(m);on("wrong",{midi:m,m:s.m,at:s.notes[0].rel});
         jump=null;for(let k=i;k>=0;k--)if((k===0||st[k-1].m!==st[k].m)&&k<i&&has(k,m)){jump={to:k,note:m,t,whole:st[k].notes.length===1,marks:[l.wrong]};break}
         if(!wait()){let k=-1;for(let j=i+1;j<=i+3;j++)if(has(j,m)){k=j;break}
@@ -47,6 +51,8 @@ const learn=(()=>{
   function spotter(notes,{other=[],now=()=>noteTime(),on=()=>{}}={}){
     const st=steps(notes),where=new Map();st.forEach((s,k)=>s.notes.forEach(n=>{if(!where.has(n.midi))where.set(n.midi,[]);const w=where.get(n.midi);if(w[w.length-1]!==k)w.push(k)}));
     const otherIn=new Map();for(const n of other){if(!otherIn.has(n.m))otherIn.set(n.m,new Set());otherIn.get(n.m).add(n.midi)}
+    /* the other hand's notes sounding around a step (within a beat), for its bass octaves */
+    const otherNear=s=>other.filter(n=>Math.abs(n.at-s.at)<=1);
     const has=(k,m)=>!!st[k]&&st[k].notes.some(n=>n.midi===m),isOther=(mm,m)=>[mm-1,mm,mm+1].some(x=>otherIn.has(x)&&otherIn.get(x).has(m));
     const T={},tally=m=>T[m]||(T[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0,heldPed:0,notes:0});
     /* the sustain pedal only changes how notes sound: they are still judged by when each key goes down. A measure played
@@ -95,6 +101,7 @@ const learn=(()=>{
       pedal(d){ped=!!d;if(!d)pedAll=false},
       note(m){const t=now();heard++;if(pos>=0)tally(st[pos].m).notes++;
         if(pos>=0&&!has(pos,m)&&isOther(st[pos].m,m))return;
+        if(pos>=0&&!has(pos,m)&&(octaveOf(m,[...st[pos].notes,...(st[pos-1]?st[pos-1].notes:[])])||octaveOf(m,otherNear(st[pos]))))return;
         /* while looking for you, a key the practised hand never plays (the other hand joining in) is left out of the search */
         if(pos<0&&!where.has(m))return;
         recent.push({m,t});if(recent.length>12)recent.shift();
