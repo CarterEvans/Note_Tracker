@@ -73,6 +73,16 @@ const T2=sp.tally();out.jumpedTo=sp.at()&&sp.at().m+1;
    out.recency={learnedNow:P([3,4,2,1,0,0]),stillBad:P([0,0,0,2,2,1]),oneSlip:P([0,0,0,0,0,1]),improving:P([4,3,2,1,1,0]),firstTry:P([3])};
    if(out.recency.learnedNow!=="green")bad("two clean times through should leave the list");if(out.recency.stillBad!=="red")bad("recent trouble should be red");
    if(out.recency.oneSlip==="red")bad("one slip after clean runs shouldn't be red");if(out.recency.firstTry==="red")bad("a single first try shouldn't be red");if(out.recency.improving==="red")bad("improving lately shouldn't be red")}
+  /* starting over (Carter, 2026-12-04): going back to the first note mid-way isn't a wrong note, in Learn mode or the spotter */
+  {const sec=tl.notes.filter(n=>n.m>=0&&n.m<=3);let c=0,runs=[];const fl=learn.follower(sec,{now:()=>c+=200,wait:()=>true,done:r=>runs.push(r)});
+   const fs=fl.steps;for(let k=0;k<7;k++)for(const n of fs[k].notes)fl.note(n.midi);for(const st_ of fs)for(const n of st_.notes)fl.note(n.midi);
+   const w=runs.map(r=>r.log.reduce((a,l)=>a+l.wrong.length,0)),b=runs.map(r=>Object.keys(r.back).length);out.restartLearn={runs:runs.length,complete:runs.map(r=>r.complete),wrong:w,back:b};
+   if(runs.length!==2||!runs[1].complete||w.some(Boolean)||b.some(Boolean))bad("starting over in Learn mode counted against you");
+   const list=[{piece:"x",hand:"right",from:1,to:4,clean:true,measures:[]},{piece:"x",hand:"right",from:1,to:4,clean:false,partial:true,measures:[{wrong:0}]},{piece:"x",hand:"right",from:1,to:4,clean:true,measures:[]}];
+   if(learn.streak(list,list[0])!==2)bad("starting over broke the clean streak");
+   const ev7=[];const s7=learn.spotter(tl.notes,{other:tl.other,now:()=>c+=200,on:(k,x)=>ev7.push(k+":"+(x&&x.m))});
+   const u=st.findIndex(x=>x.m===20);for(let k=u;k<u+8;k++)for(const n of st[k].notes)s7.note(n.midi);for(let k=0;k<6;k++)for(const n of st[k].notes)s7.note(n.midi);
+   const wr=Object.values(s7.tally()).reduce((a,x)=>a+x.wrong,0);out.restartSpot={wrong:wr,at:s7.at()&&s7.steps.indexOf(s7.at())};if(wr||s7.steps.indexOf(s7.at())!==6)bad("starting over in the spotter counted against you or lost the place")}
   /* saving problem measures as patterns that need practice */
   localStorage.removeItem("myPatterns");patternLib.mine.reload();
   for(const m of[0,4,8]){const s=myPatterns.fromMeasure(score,m,{hand:"both",piece:{id:"minuet",name:piece.name}});
