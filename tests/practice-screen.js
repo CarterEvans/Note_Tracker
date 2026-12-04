@@ -19,6 +19,17 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   /* a section at own pace: Learn mode, problem spots logged in the background */
   ch("from2",3);ch("to2",4);q("go").click();out.section=q("beat").textContent;const sec=learn.follower(buildTimeline(score,{from:2,to:3,hand:"right"}).notes).steps;
   for(const s of sec){for(const n of s.notes){practice.play(n.midi+(n===sec[2].notes[0]?1:0),60);if(n===sec[2].notes[0])practice.play(n.midi,60)}await w(30)}
+  /* starting over part way through wipes the old try's marks (Carter, 2026-12-04) */
+  for(const s of sec.slice(0,4)){for(const n of s.notes)practice.play(n.midi,60);await w(30)}
+  for(const s of sec.slice(0,2)){for(const n of s.notes)practice.play(n.midi,60);await w(30)}
+  /* a small jump back keeps the marks before the spot and clears from it on (Carter, 2026-12-04); here the wrong-note marks */
+  q("go").click();await w(100);q("go").click();await w(50);
+  {const m3=sec.findIndex(s=>s.m===3),gm=m=>document.querySelectorAll('.pm[data-m="'+m+'"] .ghostName').length;
+   for(let k=0;k<m3+1;k++){const s=sec[k];if(k===1)practice.play(s.notes[0].midi+1,60);for(const n of s.notes)practice.play(n.midi,60);await w(30)}
+   practice.play(sec[m3+1].notes[0].midi+1,60);await w(30);const before=[gm(2),gm(3)];
+   for(const k of [m3,m3+1]){for(const n of sec[k].notes)practice.play(n.midi,60);await w(30)}
+   out.smallBack={before,after:[gm(2),gm(3)]};if(!(before[0]&&before[1]&&gm(2)&&!gm(3)))bad("small jump back didn't keep marks behind and clear from the spot")}
+  out.marksAfterRestart=[...document.querySelectorAll(".pm")].filter(e=>e.style.boxShadow).length;if(out.marksAfterRestart)bad("starting over left the old run's measure colours");
   q("go").click();await w(100);const d=JSON.parse(localStorage.getItem("pianoSpots")||"{}")["minuet|right"];out.bgLogged=d&&Object.keys(d.m);
   if(!d||!d.m[2]||!d.m[2].wrong)bad("background problem spots didn't log the wrong note in measure 3");
   q("spots").click();out.spotsPanel=document.getElementById("prReview").innerText.slice(0,120);if(!/Problem spots/.test(out.spotsPanel))bad("Problem spots button shows nothing");
