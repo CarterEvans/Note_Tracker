@@ -250,3 +250,7 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] A section written twice (e.g. the Minuet's opening) may show as either copy until the music differs; check it doesn't count false mistakes there.
 - [ ] **＋ Save as a pattern to practice**: the measure appears in Carter created patterns with ⚑ Needs practice (named in Carter's progression format when the measure spells chords), in Statistics → What to practice as "Needs practice", and **Practice in Sight reading ›** ticks just that pattern.
 - [ ] **Late moves**: play a piece at a steady pace but hesitate on one move (e.g. a hand shift) a few times. ⚑ Problem spots lists it under ⏱ as "Measure N: B4 → C5 came late … about X ms late"; **Loop it ›** picks those measures; after two on-time tries it leaves the list.
+
+## 25. Rename all saved patterns
+- [ ] Carter created patterns → Your patterns → "Rename all in the progression style": the confirm box lists old → new names. Progressions get group "triad I IV V I" etc.; one chord gets group "major triad" and name like "1st arpeggio up" / "Root block".
+- [ ] "Undo the rename" puts the old names back. Patterns that aren't chords (scale runs) and measures saved from pieces keep their names.
