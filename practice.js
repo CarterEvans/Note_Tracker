@@ -2,6 +2,13 @@
 const HIT=300,ONTIME=100; /* ms: widest window that counts as played, and what counts as on time */
 const AHEAD=100; /* ms: how far ahead piano playback is scheduled */
 
+/* Playback notes struck one by one: the same key in both hands at once plays once, and each note ends
+   before the next strike of the same key (the caller leaves a short gap), so nothing cuts off or blurs. */
+function separate(notes){
+  const seen=new Set(),list=[...notes].filter(n=>!n.tieStop).sort((a,b)=>a.at-b.at).filter(n=>{const k=n.midi+"@"+n.at.toFixed(3);if(seen.has(k))return false;seen.add(k);return true});
+  return list.map((n,i)=>{let end=n.at+n.dur;for(let j=i+1;j<list.length;j++)if(list[j].midi===n.midi&&list[j].at>n.at+.001){end=Math.min(end,list[j].at);break}return{...n,dur:end-n.at}});
+}
+
 /* AudioContext time at which a sound must start so it is heard at performance-time ms.
    Uses the output clock where the browser offers it, which already includes speaker/driver delay. */
 function audioAt(ac,ms){
@@ -55,7 +62,9 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
   for(const bar of tl.bars){const q=4/bar.type,full=bar.beats*q,written=bar.written??bar.length,offset=written<full-.01?full-written:0;
     for(let b=0;b<bar.beats;b++){const at=b*q-offset;if(at>=-.001&&at<written-.001)clicks.push({q:bar.at+(bar.warp?bar.warp(at):at),accent:b===0,n:b+1,m:bar.i})}}
   let ac=null,ci=0,measure=-1,over=false,near=false,out=playback.length?midiOut():null,oi=0;
-  const other=[];if(out)for(const n of playback){other.push([n.at*msq,144,n.midi,volume]);other.push([(n.at+n.dur)*msq-15,128,n.midi,0])}other.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  /* lift the sustain and sostenuto pedal on the piano first, so its playback notes end when written */
+  if(out)try{out.send([176,64,0]);out.send([176,66,0])}catch(e){}
+  const other=[];if(out)for(const n of separate(playback)){const d=n.dur*msq;other.push([n.at*msq,144,n.midi,volume]);other.push([n.at*msq+Math.max(30,d-Math.min(90,Math.max(35,d*.15))),128,n.midi,0])}other.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
   try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
   function beep(c){clickAt(ac,t0+c.q*msq,c.accent)}
   let bi=0,mi=0;const shown=new Set();
@@ -158,7 +167,7 @@ const practice=(()=>{
     if(!tl.notes.length){q("live-msg").textContent="There are no notes for that hand in those measures.";return}
     clearMarks();shade();showReview(false);
     const what="measures "+s.from+"–"+s.to+(s.hand==="both"?"":", "+s.hand+" hand");
-    listenBase=tl.base;const l=learn.listen(tl,{msq:listenMsq(),view,sound:q("lsound").value,volume:+q("vol").value||70,loop:()=>q("lloop").checked,
+    listenBase=tl.base;const l=learn.listen(tl,{msq:listenMsq(),view,sound:q("lsound").value,noPedal:true,detach:true,volume:+q("vol").value||70,loop:()=>q("lloop").checked,
       onPass:n=>q("beat").textContent="Listening: "+what+" · time "+(n+1),
       onEnd:why=>{q("listen").textContent="🔊 Listen";q("beat").textContent="";if(why==="no-piano")q("live-msg").textContent="Connect the piano, or choose computer / headset sound.";else if(why==="no-sound")q("live-msg").textContent="This browser can't play sound."}});
     if(!l)return;q("listen").textContent="■ Stop listening";q("beat").textContent="Listening: "+what;
