@@ -479,7 +479,10 @@ const sightGen=(()=>{
       let ns=e.d.map((d,i)=>({d,a:e.alt?e.alt[i]:null})).sort((x,y)=>x.d-y.d),changed=false;
       for(let i=1;i<ns.length;i++){const low=pitchOf(ns[i-1].d,ns[i-1].a),iv=pitchOf(ns[i].d,ns[i].a)-low;
         if(iv<=0||iv>=12||low>=(LIL[iv]||0))continue;
-        const up=ns[i].d+7;if(up<=hiLimit&&!ns.some(x=>x.d===up)&&pitchOf(up,ns[i].a)-pitchOf(ns[0].d,ns[0].a)<=12)ns[i]={...ns[i],d:up};else ns.splice(i,1);
+        /* when that would stretch the hand past an octave, the whole chord moves up an octave instead (a two-note jazz shell keeps
+           its root and 7th); only when there's no room for that either is the note left out */
+        const up=ns[i].d+7;if(up<=hiLimit&&!ns.some(x=>x.d===up)&&pitchOf(up,ns[i].a)-pitchOf(ns[0].d,ns[0].a)<=12)ns[i]={...ns[i],d:up};
+        else if(ns.length===2&&ns[1].d+7<=hiLimit){ns=ns.map(x=>({...x,d:x.d+7}))}else ns.splice(i,1);
         ns.sort((x,y)=>x.d-y.d);changed=true;i=0}
       if(changed){e.d=ns.map(x=>x.d);e.alt=ns.map(x=>x.a)}}};
     /* one hand per staff: a chord spans at most an octave, and every note struck within a beat of another stays within
@@ -496,7 +499,8 @@ const sightGen=(()=>{
       list.forEach((x,i)=>{const before=list.slice(0,i).filter(y=>x.t-y.t<2-1e-6);if(!before.length)return;const prevG=ps(before[before.length-1].e),block=x.e.d.length>1||prevG.length>1,near=before.flatMap(y=>ps(y.e));
         const span=sh=>{const l=x.e.d.map((d,k)=>pitchOf(d+sh,x.e.alt?x.e.alt[k]:null));if(block)return Math.max(Math.abs(Math.min(...l)-Math.min(...prevG)),Math.abs(Math.max(...l)-Math.max(...prevG)));const u=[...near,...l];return Math.max(...u)-Math.min(...u)};
         /* a move that fits the hand comes first, then one that stays near the hand's range, so a wide figure can't climb away */
-        const out=sh=>(span(sh)>12?100:0)+x.e.d.reduce((t,d)=>t+Math.max(0,lo-3-(d+sh))+Math.max(0,d+sh-hi-3),0);
+        const mud=sh=>{const l=x.e.d.map((d,k)=>pitchOf(d+sh,x.e.alt?x.e.alt[k]:null)).sort((a,b)=>a-b);return l.slice(1).some((v,k)=>{const iv=v-l[k];return iv>0&&iv<12&&l[k]<(LIL[iv]||0)})?50:0};
+        const out=sh=>(span(sh)>12?100:0)+mud(sh)+x.e.d.reduce((t,d)=>t+Math.max(0,lo-3-(d+sh))+Math.max(0,d+sh-hi-3),0);
         if(span(0)<=12)return;const sh=[-7,7,-14,14,-21,21].filter(s=>x.e.d.every(d=>d+s>=5&&d+s<=56)).sort((a,b)=>out(a)-out(b)||span(a)-span(b)||Math.abs(a)-Math.abs(b))[0];
         if(sh!==undefined&&span(sh)<span(0))x.e.d=x.e.d.map(d=>d+sh)})};
     if(pat){oneHand(parts[1],o.right);oneHand(parts[2],o.left)}
