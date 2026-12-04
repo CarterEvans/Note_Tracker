@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piano Practice</title>
-<style>body{margin:0 auto;max-width:700px;padding:16px;background:#14161c;color:#eee;font-family:system-ui,sans-serif;text-align:center}
+<style>.warn{color:#ffb020}body{margin:0 auto;max-width:700px;padding:16px;background:#14161c;color:#eee;font-family:system-ui,sans-serif;text-align:center}
 button{font:inherit;padding:10px 14px;margin:4px;border-radius:8px;border:1px solid #555;background:#252935;color:#eee}
 #chord{font-size:54px;font-weight:700;min-height:66px}#notes{font-size:22px;min-height:30px}
 table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;border-bottom:1px solid #333}
@@ -70,7 +70,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 <div id="music" hidden><button class="back">‹ Home</button><div id="lib"><h2>Music library</h2><label class="file">Import MusicXML (.mxl, .musicxml, .xml)<input id="libFile" type="file" accept=".mxl,.musicxml,.xml"></label><div id="libMsg"></div><div id="libList"></div></div>
 <div id="song" hidden><div id="songSetup"><div class="topRow"><button id="toLib">‹ Library</button></div><h2 class="songName"></h2><div id="prSetup"></div></div>
 <div id="songStage" class="stage" hidden><div class="stageBar"><button id="toSetup">‹ Setup</button><h3 class="songName"></h3><div id="prTools" class="tools"></div><button id="prFs" class="fsBtn">⛶ Full screen</button></div><div id="prRun" class="runRow"></div><div id="sheetBox" class="osmd stageSheet"></div><div id="prPanel" class="panel" hidden><button id="prClose">✕ Close</button><div id="prReview"></div></div><div id="musicPiano" class="stagePiano"></div></div></div></div>
-<div id="statspage" hidden><button class="back">‹ Home</button><h2>Statistics</h2><div id="statsBody"></div><h3>Backup</h3><button id="backup">Export backup</button><label class="file">Restore from a backup<input id="restore" type="file" accept=".json"></label><div id="backupMsg"></div></div>
+<div id="statspage" hidden><button class="back">‹ Home</button><h2>Statistics</h2><div id="statsBody"></div><h3>Backup</h3><button id="backup">Export backup</button><label class="file">Restore from a backup<input id="restore" type="file" accept=".json"></label><div id="backupMsg"></div><div id="storageNote"></div></div>
 <div id="sightpage" hidden><div id="srSetup"><button class="back">‹ Home</button><h2>Sight reading</h2><div id="srSetupBody"></div></div>
 <div id="srStage" class="stage" hidden><div class="stageBar"><button id="srBack">‹ Setup</button><h3 id="sr-title"></h3><div class="tools"><label>BPM <input id="sr-bpm2" type="number" min="30" max="160"></label><label><input type="checkbox" id="sr-metro2"> Metronome</label></div><button id="srFs" class="fsBtn">⛶ Full screen</button></div><div class="runRow"><button id="sr-go" class="big">▶ Start</button><button id="sr-new">Next ›</button><div id="sr-msg"></div><button id="sr-res" hidden>Results</button></div><div id="srSheet" class="osmd stageSheet"></div><div id="srPanel" class="panel" hidden><button id="srClose">✕ Close</button><div id="sr-review"></div></div><div id="sightPiano" class="stagePiano"></div></div></div>
 <div id="improvpage" hidden><button class="back">‹ Home</button><h2>Jazz improv</h2>
@@ -132,7 +132,7 @@ const timed=(()=>{
 let on_=false,t0=0,e8=375,beats=4,rc=null,audio,loop,nextClick=0,a0=0,pendingTake=null,takes=[],count=0,open=null,pl=null;
 const KEY="pianoTakes";
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d){takes=d.takes||[];count=d.count||takes.length}}catch(e){}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify({takes,count}));$("saveNote").textContent="";return true}catch(e){$("saveNote").textContent="This browser couldn't store your recordings. They'll be lost when the page closes.";return false}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify({takes,count}));$("saveNote").textContent="";window.takesSaveFailed=false;return true}catch(e){window.takesSaveFailed=true;$("saveNote").textContent="This browser couldn't store your recordings. They'll be lost when the page closes.";return false}}
 const rel=()=>performance.now()-t0-(+$("adj").value||0);
 const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 function click(time,accent){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=accent?1500:1000;g.gain.setValueAtTime(.3,time);g.gain.exponentialRampToValueAtTime(.001,time+.05);o.connect(g).connect(audio.destination);o.start(time);o.stop(time+.06)}
