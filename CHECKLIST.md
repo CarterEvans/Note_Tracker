@@ -181,7 +181,7 @@ Press Ctrl+F5 first.
 ## 17. Listen in Learn mode (Dec 4)
 Press Ctrl+F5 first.
 - [ ] Open a song, choose measures and a hand, press **Learn this section**. Under Start there is **🔊 Listen** with Loop, Speed and Sound.
-- [ ] Listen with Sound "piano": the P-225 plays the section and the notes light up blue on the sheet as they sound. Nothing is scored, even if you play along.
+- [ ] Listen with Sound "piano": the P-225 plays the section. Each note lights up blue on the sheet and on the on-screen keyboard while it sounds, and goes dark when it ends (same in Sight reading Listen). Nothing is scored, even if you play along.
 - [ ] Sound "computer / headset": the same through the computer, with the piano disconnected.
 - [ ] Tick **Loop**: it goes round without a gap and the top line counts the times. Untick it to finish at the end of the pass. Stop leaves no stuck notes.
 - [ ] Changing Speed while listening carries on from the same spot at the new speed (no restart).

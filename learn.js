@@ -90,7 +90,7 @@ const learn=(()=>{
     listen(tl,{msq:pace||60000/(tl.base*.6),view:ctx.view,noPedal:true,detach:true})}
 
   /* ---- listening: plays a section so you can hear it and play along if you like. Nothing is graded. ---- */
-  let listening=null;
+  let listening=null,litKeys=new Set();
   function stopListen(){if(listening){const l=listening;listening=null;l.stop()}}
   /* computer sound for when the piano isn't connected (or you'd rather hear it in a headset): piano.js */
   const synth=ac=>pianoSound.voice(ac);
@@ -116,7 +116,10 @@ const learn=(()=>{
     /* on the computer, wait (up to 4 s) for the piano recordings these notes need, so it doesn't start on the stand-in tone */
     if(syn&&!pianoSound.ready(notes.map(n=>n.midi))){t0=Infinity;Promise.race([pianoSound.prepare(notes.map(n=>n.midi)),new Promise(r=>setTimeout(r,4000))]).then(()=>{if(t0===Infinity)t0=performance.now()+150})}
     let sp=0,si=0,vp=0,vi=0,measure=-1,over=false,stopAfter=Infinity;const lit=[],sent=new Set();
-    const unlight=()=>{if(view)for(const n of lit.splice(0))colorNote(view,n,null)};
+    /* each note is lit on the sheet and the on-screen keyboard for exactly as long as it sounds */
+    const soundMs=n=>{const d=n.dur*msq;return detach?Math.max(30,d-Math.min(90,Math.max(35,d*.15))):Math.max(30,d-15)};
+    const keys=()=>{litKeys=new Set(lit.map(x=>x.n.midi));try{paint([...held.keys()])}catch(e){}};
+    const unlight=()=>{for(const x of lit.splice(0))if(view)colorNote(view,x.n,null);keys()};
     const timer=setInterval(()=>{const now=performance.now(),b=(now-t0)/msq;
       /* hand the next notes over a little ahead, stamped with when they should sound */
       while(true){
@@ -128,10 +131,14 @@ const learn=(()=>{
         if(out){try{out.send([144,n.midi,vel],at);out.send([128,n.midi,0],at+dur);sent.add(n.midi)}catch(e){}}
         else syn.on(n.midi,audioAt(ac,at),dur/1000,vel);si++}
       /* the sheet follows what you hear */
-      while(true){if(vi>=notes.length){if(vp>=stopAfter||b<(vp+1)*L)break;vp++;vi=0;unlight();onPass&&onPass(vp);continue}
+      let changed=false;
+      for(let j=lit.length-1;j>=0;j--)if(lit[j].end<=b){if(view)colorNote(view,lit[j].n,null);lit.splice(j,1);changed=true}
+      while(true){if(vi>=notes.length){if(vp>=stopAfter||b<(vp+1)*L)break;vp++;vi=0;onPass&&onPass(vp);continue}
         const n=notes[vi];if(vp*L+n.at>b)break;vi++;
-        if(view){if(n.m!==measure){measure=n.m;markMeasure(view,n.m)}
-          for(let j=lit.length-1;j>=0;j--)if(lit[j].at+lit[j].dur<=n.at+.001){colorNote(view,lit[j],null);lit.splice(j,1)}colorNote(view,n,"#2f7de1");lit.push(n)}}
+        const end=vp*L+n.at+soundMs(n)/msq;if(end<=b)continue;
+        if(view){if(n.m!==measure){measure=n.m;markMeasure(view,n.m)}colorNote(view,n,"#2f7de1")}
+        lit.push({n,end});changed=true}
+      if(changed)keys();
       if(b>(stopAfter+1)*L+300/msq)finish()},25);
     function finish(){if(over)return;over=true;clearInterval(timer);unlight();
       if(out)try{const later=performance.now()+AHEAD+20;for(const m of sent){out.send([128,m,0]);out.send([128,m,0],later)}}catch(e){}lift();
@@ -168,6 +175,6 @@ const learn=(()=>{
   function stop(){stopListen();if(!f)return;const g=f;g.stop();f=null;clearNotes();ctx.beat("");if(!runs)last=null;report()}
   function clear(){stopListen();f=null;if(ctx&&ctx.view){clearNotes();paintMeasures(ctx.view,[])}last=null}
   function summary(piece){const l=learned(load(),piece);return l.length?"Learned: "+l.map(x=>"measures "+x.from+"–"+x.to+" ("+x.hand+")").join(", "):""}
-  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(f)f.note(m)},active:()=>!!f,summary,follower,judge,advise,streak,load};
+  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,lit:()=>listening?[...litKeys]:[],setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(f)f.note(m)},active:()=>!!f,summary,follower,judge,advise,streak,load};
 })();
 window.learn=learn;
