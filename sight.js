@@ -842,7 +842,14 @@ const sight=(()=>{
       for(const f of["extra","sevenths","closest","blend","sync"])q(f).checked=!!s[f];for(const[g,v]of[["len",s.lengths],["iv",s.ivs],["qual",s.quals],["inv",s.invs],["lpat",s.lpat],["rpat",s.rpat],["rhy",s.rhythms]])if(v)document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=v.map(String).includes(e.value));q("rightOct").value=q("leftOct").value=""}
     else{q("cat").value=o.cat==="patterns"?"fam:"+FAMS[0]:o.cat;q("hand").value=o.hand;if(o.lo!==undefined){q(o.hand+"Lo").value=o.lo;q(o.hand+"Hi").value=o.hi;q(o.hand+"Oct").value=""}}
     refresh();save();q("warn").textContent="Filled in from your practice suggestion."}
-  return{preset,enter(){if(onStage()&&ex)draw()},
+  /* one of Carter's patterns (such as a problem measure marked "needs practice") set up to drill in Advanced sight reading:
+     its own family and hand, just that pattern ticked, and its rhythm when it has one; everything else stays as it was */
+  function drill(id){
+    const p=PL.NOTES.find(x=>x.id===id);if(!p)return;const h=p.hand==="left"?"left":"right",o=advanced();
+    const r=p.rhythmId&&PL.RHYTHMS.some(x=>x.id===p.rhythmId)?[p.rhythmId]:p.rhythm&&PL.RHYTHMS.find(x=>x.code===p.rhythm)?[PL.RHYTHMS.find(x=>x.code===p.rhythm).id]:o.rhythms;
+    preset({opts:{...o,cat:"patterns",family:p.path[0],style:"",hand:h,[h==="left"?"lpat":"rpat"]:[id],rhythms:r,blend:false}});
+    q("warn").textContent="Set up to practise “"+p.path[p.path.length-1]+"”. Press Practice."}
+  return{preset,drill,enter(){if(onStage()&&ex)draw()},
     leave(){if(learn.listening())learn.stopListen();stop();leaveFull();marks.clear();screen(false);showReview(false)},play(n){run&&run.note(n)},color:n=>marks.get(n),generate:G.generate};
 })();
 window.sight=sight;

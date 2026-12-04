@@ -55,12 +55,19 @@ const weak=(()=>{
     if(a.type==="song")music.goTo(a.id,a);
     else if(a.type==="sight"){go("sight");sight.preset(a.set)}
     else if(a.type==="sightPattern"){go("sight");sight.preset({opts:a.opts})}
+    else if(a.type==="minePattern"){go("sight");sight.drill(a.id)}
     else if(a.type==="sightSaved"){const last=[...data.sight].reverse().find(x=>x.label===a.label&&x.cat===a.cat);go("sight");sight.preset(last&&last.opts?{opts:last.opts}:{cat:a.cat,hand:last.hand})}
     else{go("interval");document.querySelectorAll("#iv-sets input").forEach(b=>b.checked=b.value===a.set)}
   }
+  /* problem measures saved as patterns from Learn mode (and any pattern marked "needs practice") */
+  function needsPractice(){
+    if(!window.patternLib||!patternLib.mine)return[];
+    return patternLib.mine.list().notes.filter(p=>p.needs).slice(-5).map(p=>({severity:30,kind:"Needs practice",title:p.path[p.path.length-1]+", "+(p.hand==="left"?"left":"right")+" hand",
+      why:(p.src&&p.src.name?"A problem spot in "+p.src.name+", measure "+(p.src.m+1)+". ":"")+"Drill it as a pattern in sight reading. Mark it practised under Carter created patterns once it's easy.",action:{type:"minePattern",id:p.id}}));
+  }
   async function mount(box,data){
     await library.ready();if(!box.isConnected)return;
-    const pat=patterns.results(data,library.list()),list=[...find(data),...patterns.suggestions(data,library.list()),...(window.patternLib?patternLib.weakest(data):[])].sort((a,b)=>b.severity-a.severity).slice(0,10);
+    const pat=patterns.results(data,library.list()),list=[...find(data),...patterns.suggestions(data,library.list()),...(window.patternLib?patternLib.weakest(data):[]),...needsPractice()].sort((a,b)=>b.severity-a.severity).slice(0,10);
     box.innerHTML=list.length?list.map((r,i)=>`<div class="card"><small>${r.kind}</small><br><b>${esc(r.title)}</b><br>${esc(r.why)}${r.action?`<br><button data-i="${i}">Set it up ›</button>`:""}</div>`).join("")+"<p><small>Based on recent tries. A suggestion disappears once your results improve.</small></p>":"<p>Nothing stands out yet. A weak point needs at least three tries (five for an interval). Note and measure detail comes from tries made after today's update.</p>";
     const seen=pat.list.filter(x=>x.n>=4);if(seen.length)box.insertAdjacentHTML("beforeend","<h4>Playing patterns in your pieces</h4><div class='tw'><table><tr><th>Pattern</th><th>Notes played</th><th>Correct</th></tr>"+seen.map(x=>"<tr><td>"+x.name+"</td><td>"+x.n+"</td><td>"+pct(x.score)+"</td></tr>").join("")+"</table></div>");
     box.querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>run(list[b.dataset.i].action,data));

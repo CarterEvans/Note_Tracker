@@ -12,7 +12,7 @@ const myPatterns=(()=>{
   const PC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],nm=n=>PC[n%12]+(Math.floor(n/12)-1);
   const KEYS=[];for(let f=-6;f<=6;f++){const t=((f*7)%12+12)%12;KEYS.push({f,name:PC[t]+" major"})}
   const GAP=50,CHORD_MAX=150,NEW_TAKE=3000;
-  let take=[],held=new Map(),last=0,hearing=null,keyTouched=false;
+  let take=[],held=new Map(),last=0,hearing=null,keyTouched=false,bpmOver=0;
   /* one save card per hand (r, l) or for the whole take (a); each remembers which of its boxes you changed by hand */
   const CARDS={r:"right",l:"left",a:"all"},fresh=()=>({name:false,root:false,code:false,desc:false,hand:false,use:false,rhy:false,rcode:false});let touched={r:fresh(),l:fresh(),a:fresh()};
 
@@ -175,7 +175,7 @@ const myPatterns=(()=>{
       return kind&&root>=0?{t:st[0].t,inv,kind,root,fmt:format(st),ms,pcs:new Set(ms.map(m=>m%12)).size}:null};
     /* the chords: keys struck together that make a chord are one; notes in between are read a measure at a time
        (4 beats at the BPM, from your first note), then half a measure, then a beat, until each part spells a chord */
-    const beat=60000/(+$$("bpm").value||80),t0=R.steps[0].t,ch=[];let run=[];
+    const beat=60000/(bpmOver||+$$("bpm").value||80),t0=R.steps[0].t,ch=[];let run=[];
     /* notes in between are cut into the fewest parts that each spell a chord; ties go to parts that start on a beat
        and to plain chords over add/sus/6th readings (so C E G C F A C is I then IV, not Cadd4 and a leftover) */
     /* a figure repeated the same length for each chord (4 notes a chord, 8 for an Alberti bar…) is cut there: the
@@ -333,8 +333,8 @@ const myPatterns=(()=>{
     const m=M.list(),groups=[...new Set(m.notes.map(p=>p.path.length>2?p.path[1]:"").filter(Boolean))];
     $$("groups").innerHTML=groups.map(g=>`<option value="${esc(g)}">`).join("");
     $$("logTabs").querySelectorAll("button").forEach(b=>b.classList.toggle("sel",b.dataset.log===log));
-    const hand={right:"right",left:"left",any:"either"},btns=(p,hear)=>`${hear?`<button data-hear="${esc(p.id)}" data-how="${hear}" title="${p.pair?"Play both hands together":"Play it"}">🔊${p.pair?" both":""}</button>`:""}<button data-edit="${esc(p.id)}">Rename</button>${p.level===undefined?`<button data-desc="${esc(p.id)}">Describe</button>`:""}<button data-rhy="${esc(p.id)}">${p.level===undefined?(p.rhythm?"Edit rhythm":"Add rhythm"):"Edit rhythm"}</button><button data-del="${esc(p.id)}">Delete</button>`;
-    const name=p=>esc(p.path.slice(1).join(" › "))+(p.desc?"<br><small>"+esc(p.desc)+"</small>":"");
+    const hand={right:"right",left:"left",any:"either"},btns=(p,hear)=>`${hear?`<button data-hear="${esc(p.id)}" data-how="${hear}" title="${p.pair?"Play both hands together":"Play it"}">🔊${p.pair?" both":""}</button>`:""}<button data-edit="${esc(p.id)}">Rename</button>${p.level===undefined?`<button data-desc="${esc(p.id)}">Describe</button>`:""}<button data-rhy="${esc(p.id)}">${p.level===undefined?(p.rhythm?"Edit rhythm":"Add rhythm"):"Edit rhythm"}</button>${p.level===undefined?`<button data-needs="${esc(p.id)}">${p.needs?"✓ Practised":"⚑ Needs practice"}</button><button data-drill="${esc(p.id)}">Practise in Sight reading ›</button>`:""}<button data-del="${esc(p.id)}">Delete</button>`;
+    const name=p=>(p.needs?"<b style='color:#ffb020'>⚑ Needs practice</b> ":"")+esc(p.path.slice(1).join(" › "))+(p.desc?"<br><small>"+esc(p.desc)+"</small>":"");
     let h="";
     /* right hand and left hand patterns are listed apart (Carter); two hands saved from one take still show what they
        were played with, and 🔊 both plays them together */
@@ -352,6 +352,8 @@ const myPatterns=(()=>{
     const find=id=>m.notes.find(x=>x.id===id)||m.rhythms.find(x=>x.id===id);
     $$("list").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.del);if(p&&confirm("Delete “"+p.path[p.path.length-1]+"”? Its statistics stay in your history."))M.remove(p.id)});
     $$("list").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.edit);if(!p)return;const n=prompt("New name",p.path[p.path.length-1]);if(n&&n.trim())M.edit(p.id,{name:n.trim()})});
+    $$("list").querySelectorAll("[data-needs]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.needs);if(p)M.edit(p.id,{needs:!p.needs})});
+    $$("list").querySelectorAll("[data-drill]").forEach(b=>b.onclick=()=>{if(window.sight&&sight.drill){go("sight");sight.drill(b.dataset.drill)}});
     $$("list").querySelectorAll("[data-desc]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.desc);if(!p)return;const n=prompt("Description",p.desc||"");if(n!==null)M.edit(p.id,{desc:n.trim()})});
     /* a pattern's rhythm can be typed in later (it links to the matching rhythm, or a new one goes in the rhythm log);
        editing one of your rhythms changes it for every pattern that uses it */
@@ -387,6 +389,41 @@ const myPatterns=(()=>{
     notes.sort((a,b)=>a.at-b.at);playTimeline(notes,end+.5,60000/((withRhythm&&p.bpm)||+$$("bpm").value||80));
   }
 
+
+  /* ---- a measure from a piece saved as a pattern that needs practice (Learn mode's problem spotter) ----
+     The measure's written notes become the steps, timed at the piece's tempo, so they are named exactly as if Carter
+     had played them on this page: Carter's chord-progression name when the hand spells chords (autoName), its
+     description, its code from the chord root (same intervals in every key) and its rhythm when it is a plain one.
+     hand: "both" saves each hand that has notes (as a pair), "right"/"left" just that one. */
+  const TOKS=[[8,"w"],[6,"h."],[4,"h"],[3,"q."],[2,"q"],[1.5,"e."],[4/3,"q3"],[1,"e"],[2/3,"e3"],[0.5,"s"]];
+  function fromMeasure(score,mi,{hand="both",piece={}}={}){
+    if(typeof buildTimeline!=="function")return{error:"The piece isn't loaded."};
+    const tl=buildTimeline(score,{from:mi,to:mi,hand:"both"}),bpm=tl.base||score.tempo||80,msq=60000/bpm,end=tl.length;
+    const side=h=>tl.notes.filter(n=>(n.staff>1?"left":"right")===h).map(n=>({midi:n.midi,t:n.at*msq,end:(n.at+n.dur)*msq,v:70,h:n.staff>1?"l":"r",on:true,at:n.at}));
+    const ps=[["right","Right hand"],["left","Left hand"]].filter(([h])=>hand==="both"||hand===h).map(([h,nmH])=>({id:h,name:nmH,hand:h,steps:steps(side(h))})).filter(p=>p.steps.length);
+    if(!ps.length)return{error:"Measure "+(mi+1)+" has no notes for that hand."};
+    /* a left hand saved on its own is named like a right hand would be (its chords), as there is no right hand over it */
+    bpmOver=bpm;let an={};try{an=autoName(ps.length===1&&ps[0].id==="left"?[{id:"all",steps:ps[0].steps}]:ps)||{}}catch(e){}bpmOver=0;
+    const group=String(piece.name||"From my pieces").slice(0,60),pair=ps.length>1?"pair:"+Date.now().toString(36):undefined,out=[];
+    const taken=n=>M.list().notes.some(y=>y.path[y.path.length-1]===n&&(y.path.length>2?y.path[1]:"")===group);
+    for(const p of ps){
+      /* the root is the chord the whole measure spells (both hands), so a melody counts from the harmony under it */
+      const ms=p.steps.flatMap(s=>s.notes.map(x=>x.midi)),pc=guessRoot(tl.notes.map(n=>n.midi));
+      let code=codeFor(p,pc,rootKey(pc));if(!code)code=codeFor(p,pc,guessKey(ms));if(!code)continue;
+      /* rhythm: each step lasts until the next one (the last until the end of the measure), when every length is a plain one */
+      const lens=p.steps.map((s,k)=>((k+1<p.steps.length?p.steps[k+1].notes[0].at:end)-s.notes[0].at)*2);
+      const toks=lens.map(l=>{const t=TOKS.find(([v])=>Math.abs(v-l)<.02);return t?t[1]:null});
+      const rhythm=toks.every(Boolean)?toks.join(" "):undefined;
+      /* Carter's chord-progression name when the measure spells chords; otherwise the measure and hand */
+      let name=(p.id==="left"&&ps.length>1?an.l:an.r)||"";name=name?name+" (m. "+(mi+1)+")":"Measure "+(mi+1)+" ("+p.name.toLowerCase()+")";
+      if(taken(name)){let i=2;while(taken(name+" "+i))i++;name=name+" "+i}
+      const notes=p.steps.flatMap(s=>s.notes),t0=notes[0].t;
+      const desc=[describeChords(p),"from "+group+", measure "+(mi+1)].filter(Boolean).join(" · ");
+      const saved=M.add({name,group,code,desc,hand:p.hand,rhythm,bpm:rhythm?bpm:undefined,exact:true,pair,needs:true,src:{piece:piece.id,name:piece.name,m:mi},
+        played:notes.map(n=>[n.midi,Math.round(n.t-t0),Math.round(n.end-n.t),70,n.h])});
+      if(saved)out.push(saved)}
+    return out.length?{saved:out}:{error:"Couldn't save: browser storage is full or blocked."};
+  }
   /* ---- saving ---- */
   /* every ticked hand is saved as its own pattern; two hands saved together share a "pair" id */
   function save(){
@@ -443,6 +480,6 @@ const myPatterns=(()=>{
 
   function enter(){syncView();const b=document.getElementById("bpm");if(b&&+b.value)$$("bpm").value=b.value;list();draw()}
   function leave(){stopHear();held.clear()}
-  return{play,off,enter,leave,reset,codeFor,degree};
+  return{play,off,enter,leave,reset,codeFor,degree,fromMeasure};
 })();
 window.myPatterns=myPatterns;
