@@ -12,7 +12,7 @@ const myPatterns=(()=>{
   const PC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],nm=n=>PC[n%12]+(Math.floor(n/12)-1);
   const KEYS=[];for(let f=-6;f<=6;f++){const t=((f*7)%12+12)%12;KEYS.push({f,name:PC[t]+" major"})}
   const GAP=50,CHORD_MAX=150,NEW_TAKE=3000;
-  let take=[],held=new Map(),last=0,hearing=null,keyTouched=false;
+  let take=[],held=new Map(),last=0,hearing=null,keyTouched=false,nameTouched=false;
   /* one save card per hand (r, l) or for the whole take (a); each remembers which of its boxes you changed by hand */
   const CARDS={r:"right",l:"left",a:"all"},fresh=()=>({root:false,code:false,desc:false,hand:false,use:false,rhy:false,rcode:false});let touched={r:fresh(),l:fresh(),a:fresh()};
 
@@ -31,7 +31,7 @@ const myPatterns=(()=>{
 <label>Hands <select id="mp-split"><option value="gap">chords split by how far apart the keys are</option><option value="60">split at middle C</option><option value="0">one hand only (no split)</option></select></label><label id="mp-reachBox">One hand reaches <select id="mp-reach"><option value="12">an octave</option><option value="13">a 9th (minor)</option><option value="14">a 9th</option><option value="16">a 10th</option></select></label></div>
 <div id="mypatPiano"></div>
 <fieldset><legend>Save as patterns</legend>
-<label>Name <input type="text" id="mp-name" maxlength="60" placeholder="e.g. My rolling arpeggio"></label>
+<label>Name <input type="text" id="mp-name" maxlength="160" placeholder="e.g. My rolling arpeggio"></label>
 <label>Group (optional) <input type="text" id="mp-group" maxlength="40" list="mp-groups" placeholder="e.g. Left hand grooves"></label><datalist id="mp-groups"></datalist><br>
 <label><input type="checkbox" id="mp-exact" checked> Same intervals in every key</label> <label id="mp-keyBox">Key <select id="mp-key">${KEYS.map(k=>`<option value="${k.f}">${k.name}</option>`).join("")}</select></label>
 <label><input type="checkbox" id="mp-detect" checked> Find the tempo from my playing</label> <label>BPM <input type="number" id="mp-bpm" min="30" max="240" value="80" style="width:5em"></label> <small id="mp-bpmNote"></small>
@@ -57,7 +57,7 @@ const myPatterns=(()=>{
     const x={midi:n,v,t,end:null,on:true};take.push(x);held.set(n,x);last=t;draw();
   }
   function off(n){const x=held.get(n);if(!x)return;x.end=performance.now();held.delete(n);last=Math.max(last,x.end);draw()}
-  function reset(redraw=true){take=[];held.clear();keyTouched=false;touched={r:fresh(),l:fresh(),a:fresh()};if(redraw)draw()}
+  function reset(redraw=true){take=[];held.clear();keyTouched=false;nameTouched=false;touched={r:fresh(),l:fresh(),a:fresh()};if(redraw)draw()}
 
   /* the take split into hands: each a list of steps, a step being the keys struck together */
   const split=()=>$$("split").value;
@@ -125,6 +125,44 @@ const myPatterns=(()=>{
     if(blocks.length)return(blocks.length>1?"Chords: ":"Chord: ")+blocks.join("; ");
     const all=one(p.steps.flatMap(s=>s.notes.map(x=>x.midi)));
     return all?"Broken chord: "+all:"";
+  }
+  /* a name in Carter's own style (his first saved pattern, 2026-12-04: "Octave Root in base all, Root, 2nd, Root, Root", plus the chord types he asked for:
+     "minor 7th dom 7th major 7th minor 7th"), e.g. "Octave Root in base all, minor 7th Root, dom 7th 2nd, major 7th Root, minor 7th Root":
+     the left hand's bass named by which tone of the right hand's chord it is ("Octave Root in base all" when every bass is
+     an octave on the chord's root), then each right-hand chord by its inversion (Root, 1st, 2nd, 3rd). Only for a
+     progression of right-hand chords; "" otherwise, so the name box stays empty */
+  const INV={"root position":"Root","1st inversion":"1st","2nd inversion":"2nd","3rd inversion":"3rd","9th in the bass":"9th"};
+  /* chord types in Carter's words ("minor 7th dom 7th major 7th minor 7th"), from Free play's chord-name suffixes */
+  const KIND={"":"major",m:"minor",dim:"dim",aug:"aug",sus2:"sus2",sus4:"sus4","7":"dom 7th",maj7:"major 7th",m7:"minor 7th","m7♭5":"half-dim 7th",dim7:"dim 7th","6":"major 6th",m6:"minor 6th",add9:"add 9","9":"dom 9th",maj9:"major 9th",m9:"minor 9th"};
+  const TONE={0:"Root",1:"b2nd",2:"2nd",3:"3rd",4:"3rd",5:"4th",6:"b5th",7:"5th",8:"#5th",9:"6th",10:"7th",11:"7th"};
+  function autoName(ps){
+    if(typeof identify!=="function")return"";
+    const R=ps.find(p=>p.id==="right")||ps.find(p=>p.id==="all"),L=ps.find(p=>p.id==="left");
+    if(!R||R.steps.length<2)return"";
+    const Ls=L?L.steps:[];
+    /* the left-hand step sounding with a right-hand chord: the last one struck by then (or the first) */
+    const lhAt=t=>{let x=Ls[0];for(const s of Ls)if(s.t<=t+CHORD_MAX)x=s;return x};
+    const ch=R.steps.map(s=>{const ms=s.notes.map(x=>x.midi);if(new Set(ms.map(m=>m%12)).size<3)return null;
+      /* the chord is named with the left hand's bass under it (C E G A over an A is A minor 7th, not C 6th);
+         the inversion is how the right hand's own lowest note sits in that chord */
+      const l=Ls.length?lhAt(s.t):null,lo=l?Math.min(...l.notes.map(x=>x.midi)):null;
+      let c=lo!==null?identify([lo,...ms]):"";if(!c||c==="Unknown chord"||c.includes("/"))c=identify(ms);
+      if(!c||c==="Unknown chord")return null;
+      const nm=c.split("/")[0],r=nm.match(/^[A-G][♯♭]?/)[0],kind=KIND[nm.slice(r.length)],root=N.indexOf(r);
+      const d=(Math.min(...ms)-root+120)%12,inv=d===0?"Root":d<=2?"9th":d<=4?"1st":d===5?"4th":d<=8?"2nd":"3rd";
+      return kind&&root>=0?{t:s.t,inv,kind,root}:null});
+    if(ch.some(c=>!c))return"";
+    let bass="";
+    if(Ls.length){
+      const at=t=>{let c=ch[0];for(const x of ch)if(x.t<=t+CHORD_MAX)c=x;return c};
+      const bs=Ls.map(s=>{const ms=[...new Set(s.notes.map(x=>x.midi))],pcs=new Set(ms.map(m=>m%12));
+        return{oct:ms.length===2&&pcs.size===1,one:pcs.size===1,tone:TONE[(ms[0]-at(s.t).root+120)%12]}});
+      /* only a bass of single notes or octaves is named; anything else leaves the name to you */
+      if(!bs.every(b=>b.one))return"";
+      const same=bs.every(b=>b.tone===bs[0].tone),k=bs.every(b=>b.oct)?"Octave ":bs.some(b=>b.oct)?"Octave/single ":"";
+      bass=(same?k+bs[0].tone+" in base all":(k?k+"in base ":"In base ")+bs.map(b=>b.tone).join(", "))+", ";
+    }
+    return bass+ch.map(c=>c.kind+" "+c.inv).join(", ");
   }
   /* the key the notes fit best, preferring fewer sharps and flats */
   function guessKey(ms){let best=0,bs=-1;for(let f=-6;f<=6;f++){const sc=PL.scaleOf(f).map(x=>x%12),s=ms.filter(m=>sc.includes(m%12)).length*10-Math.abs(f);if(s>bs){bs=s;best=f}}return best}
@@ -194,6 +232,7 @@ const myPatterns=(()=>{
     $$("take").querySelectorAll(".step").forEach(el=>el.onclick=()=>{const t=+el.dataset.t,back=el.classList.contains("off");
       for(const s of steps(take.filter(x=>x.on===back)))if(s.t===t)s.notes.forEach(x=>x.on=!back);for(const k in touched)touched[k].code=false;draw()});
     const exact=$$("exact").checked;$$("keyBox").hidden=exact;
+    if(!nameTouched)$$("name").value=autoName(ps);
     if(!keyTouched&&order.length)$$("key").value=String(guessKey(order.map(x=>x.midi)));
     if($$("detect").checked){const b=detectBpm();if(b){$$("bpm").value=b;$$("bpmNote").textContent="found from your playing"}else $$("bpmNote").textContent="play a few more notes to find the tempo"}else $$("bpmNote").textContent="";
     for(const k in CARDS){const f=id=>$$(k+"-"+id),p=ps.find(x=>kOf(x)===k),T=touched[k];
@@ -309,7 +348,7 @@ const myPatterns=(()=>{
       if(!saved)return msg("Couldn't save: browser storage is full or blocked.",true);
       done.push("“"+nameOf(x)+"” as "+x.code)}
     msg("Saved "+done.join(" and ")+". Find "+(two?"them":"it")+" in Sight reading under Carter created patterns.");
-    $$("name").value="";
+    $$("name").value="";nameTouched=false;
   }
 
   $$("clear").onclick=()=>{stopHear();reset();$$("msg").textContent=""};
@@ -321,6 +360,7 @@ const myPatterns=(()=>{
   for(const k in CARDS){const f=id=>$$(k+"-"+id),T=()=>touched[k];
     f("use").onchange=()=>T().use=true;f("rcode").oninput=()=>{T().rcode=true;showRhythm(k,parts().find(x=>kOf(x)===k))};f("saveRhy").onchange=()=>T().rhy=true;f("hand").onchange=()=>T().hand=true;f("desc").oninput=()=>T().desc=true;
     f("root").onchange=()=>{T().root=true;T().code=false;draw()};f("code").oninput=()=>{T().code=true;checkCode(k)}}
+  $$("name").oninput=()=>nameTouched=!!$$("name").value.trim();
   $$("key").onchange=()=>{keyTouched=true;for(const k in touched)touched[k].code=false;draw()};
   $$("exact").onchange=()=>{for(const k in touched)touched[k].code=false;draw()};
   $$("bpm").oninput=()=>{$$("detect").checked=false;draw()};$$("detect").onchange=draw;

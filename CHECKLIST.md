@@ -226,3 +226,7 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Carter created patterns → ☁ Same patterns in every browser → Make a new code. It says "Synced N patterns".
 - [ ] In another browser, type the same code → Use. Your saved patterns appear there.
 - [ ] Rename or delete a pattern in one browser; reload the other: the change shows up.
+
+## 22. Auto-names for chord progressions (Carter's naming style)
+- [ ] Carter created patterns: play LH root octaves under RH 7th chords (e.g. Dm7 G7 Cmaj7 Am7). The Name box fills in like "Octave Root in base all, minor 7th Root, dom 7th 2nd, major 7th Root, minor 7th Root".
+- [ ] Typing your own name stops the auto-name; it comes back after Save or Clear.
