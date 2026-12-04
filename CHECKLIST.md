@@ -207,7 +207,8 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] The Description fills in the chord and inversion (e.g. E G C → "Chord: C major, 1st inversion (E in the bass)"; one note at a time → "Broken chord: …"). It shows under Your patterns and as a tooltip in Sight reading; Describe edits it.
 - [ ] "Order pressed" lists the keys in the order they went down (a rolled chord keeps its order), and the saved pattern shows "Pressed: …" with it.
 - [ ] A staff (Notation) shows the figure under the take and next to each saved pattern.
-- [ ] Set the BPM you played at: the rhythm shows as notes; "Also save this rhythm" saves it too.
+- [ ] With "Find the tempo from my playing" ticked, the BPM fills in from your playing and each hand's rhythm shows as notes, named when it is (or repeats) a library or your own rhythm. "Save its rhythm too" is on by default.
+- [ ] Your patterns has three logs: Note patterns, Rhythm patterns (your rhythms and library rhythms your patterns used), and Notes + rhythm (🔊 plays it in its rhythm at the tempo you played).
 - [ ] Save with a name: it appears under Your patterns, and in Sight reading → Category → Carter created patterns, and in the Quick tab's pattern lists, without reloading.
 - [ ] Rename and Delete work, and Sight reading updates.
 - [ ] Playing a saved figure in Free play shows it in Statistics → Patterns.
