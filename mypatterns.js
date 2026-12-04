@@ -22,11 +22,11 @@ const myPatterns=(()=>{
 #mypatpage fieldset{text-align:left;border:1px solid #444;border-radius:10px;margin:10px 0}#mypatpage label{display:inline-block;margin:4px 12px 4px 0;line-height:2}#mypatpage input[type=text],#mypatpage input[type=number],#mypatpage select{font:inherit;padding:4px}
 #mp-code{width:16em;font-family:ui-monospace,monospace}#mp-msg{min-height:22px;color:#9fc3ff}#mp-msg.bad{color:#ffb020}#mp-list td{vertical-align:middle}#mp-list code{white-space:nowrap}</style>
 <button class="back" id="mp-back">‹ Home</button><h2>Carter created patterns</h2>
-<p>Play a figure on the piano. Every key you press shows up below, split into hands. Click a step to leave it out. Then name it and save it. Saved patterns appear in Sight reading under <b>Carter created patterns</b> and are spotted while you play in Free play.</p>
+<p>Play a figure on the piano. Every key you press shows up below, split into hands (for chords, by how far apart the keys are). Click a step to leave it out. Then name it and save it. Saved patterns appear in Sight reading under <b>Carter created patterns</b> and are spotted while you play in Free play.</p>
 <div id="mp-take"></div>
 <div><button id="mp-clear">Start over</button><button id="mp-hear">🔊 Hear it</button>
 <label><input type="checkbox" id="mp-auto" checked> Start a new take when I play after a 3 second pause</label>
-<label>Hands <select id="mp-split"><option value="60">split at middle C</option><option value="0">one hand only (no split)</option></select></label></div>
+<label>Hands <select id="mp-split"><option value="gap">chords split by how far apart the keys are</option><option value="60">split at middle C</option><option value="0">one hand only (no split)</option></select></label><label id="mp-reachBox">One hand reaches <select id="mp-reach"><option value="12">an octave</option><option value="13">a 9th (minor)</option><option value="14">a 9th</option><option value="16">a 10th</option></select></label></div>
 <div id="mypatPiano"></div>
 <fieldset><legend>Save as a pattern</legend>
 <label>Part <select id="mp-part"></select></label>
@@ -54,14 +54,29 @@ const myPatterns=(()=>{
   function reset(redraw=true){take=[];held.clear();keyTouched=rootTouched=codeTouched=handTouched=false;if(redraw)draw()}
 
   /* the take split into hands: each a list of steps, a step being the keys struck together */
-  const split=()=>+$$("split").value;
+  const split=()=>$$("split").value;
   function steps(notes){const out=[];
     for(const x of notes){const s=out[out.length-1];if(s&&x.t-s.t<GAP){s.notes.push(x)}else out.push({t:x.t,notes:[x]})}
     out.forEach(s=>s.notes.sort((a,b)=>a.midi-b.midi));return out}
+  /* which hand played each key, from how far apart the keys of a chord are (Carter, 2026-12-04; chords only for now).
+     A chord wider than one hand can reach is split at its widest gap where both halves fit in a hand (the widest gap
+     overall if none does). A chord that fits in one hand goes to the hand that last played nearest to it, or by middle C
+     before either hand has played a chord. Single notes are split at middle C. Marks each note's x.h as "r" or "l". */
+  function handsByGap(notes,reach){
+    let lastL=null,lastR=null;
+    for(const s of steps(notes)){const ms=s.notes.map(x=>x.midi),lo=ms[0],hi=ms[ms.length-1];
+      if(ms.length<2){s.notes[0].h=lo>=60?"r":"l";continue}
+      if(hi-lo>reach){let best=-1,bg=-1,any=-1,ag=-1;
+        for(let i=1;i<ms.length;i++){const g=ms[i]-ms[i-1];if(g>ag){ag=g;any=i}if(ms[i-1]-lo<=reach&&hi-ms[i]<=reach&&g>bg){bg=g;best=i}}
+        const cut=best>0?best:any;s.notes.forEach((x,k)=>x.h=k<cut?"l":"r");lastL=(lo+ms[cut-1])/2;lastR=(ms[cut]+hi)/2}
+      else{const mid=(lo+hi)/2,h=lastL!==null&&lastR!==null?(Math.abs(mid-lastL)<Math.abs(mid-lastR)?"l":"r"):lastL!==null?(Math.abs(mid-lastL)<=reach?"l":"r"):lastR!==null?(Math.abs(mid-lastR)<=reach?"r":"l"):mid>=60?"r":"l";
+        s.notes.forEach(x=>x.h=h);if(h==="l")lastL=mid;else lastR=mid}}
+  }
   function parts(){
     const S=split(),on=take.filter(x=>x.on);
-    if(!S)return[{id:"all",name:"Everything",hand:"any",steps:steps(on)}];
-    return[{id:"right",name:"Right hand",hand:"right",steps:steps(on.filter(x=>x.midi>=S))},{id:"left",name:"Left hand",hand:"left",steps:steps(on.filter(x=>x.midi<S))}];
+    if(S==="0")return[{id:"all",name:"Everything",hand:"any",steps:steps(on)}];
+    if(S==="gap")handsByGap(on,+$$("reach").value);else on.forEach(x=>x.h=x.midi>=60?"r":"l");
+    return[{id:"right",name:"Right hand",hand:"right",steps:steps(on.filter(x=>x.h==="r"))},{id:"left",name:"Left hand",hand:"left",steps:steps(on.filter(x=>x.h==="l"))}];
   }
   const part=()=>{const ps=parts();return ps.find(p=>p.id===$$("part").value)||ps.find(p=>p.steps.length)||ps[0]};
 
@@ -200,7 +215,9 @@ const myPatterns=(()=>{
   $$("clear").onclick=()=>{stopHear();reset();$$("msg").textContent=""};
   $$("hear").onclick=hearTake;
   $$("save").onclick=save;
-  $$("split").onchange=()=>{codeTouched=false;draw()};
+  $$("split").onchange=$$("reach").onchange=()=>{codeTouched=false;$$("reachBox").hidden=$$("split").value!=="gap";try{localStorage.setItem("mpHands",$$("split").value+"|"+$$("reach").value)}catch(e){}draw()};
+  try{const [a,b]=(localStorage.getItem("mpHands")||"").split("|");if(a&&[...$$("split").options].some(o=>o.value===a))$$("split").value=a;if(b&&[...$$("reach").options].some(o=>o.value===b))$$("reach").value=b}catch(e){}
+  $$("reachBox").hidden=$$("split").value!=="gap";
   $$("part").onchange=()=>{rootTouched=codeTouched=handTouched=false;draw()};
   $$("hand").onchange=()=>handTouched=true;
   $$("key").onchange=()=>{keyTouched=true;codeTouched=false;draw()};
