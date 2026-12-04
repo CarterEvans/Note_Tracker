@@ -160,3 +160,12 @@ Press Ctrl+F5 first.
 - [ ] Set **Timing adjust** back to 0 in Music practice and Jazz improv, then play carefully on the click. It should score as on time without adjusting. If it still leans early or late, note by how much.
 - [ ] Audio tab: the P-225 playback sounds steady, and Stop leaves no stuck notes.
 - [ ] The metronome click lines up with the P-225 playback.
+
+## 15. Listen in Learn mode (Dec 4)
+Press Ctrl+F5 first.
+- [ ] Open a song, choose measures and a hand, press **Learn this section**. Under Start there is **🔊 Listen** with Loop, Speed and Sound.
+- [ ] Listen with Sound "piano": the P-225 plays the section and the notes light up blue on the sheet as they sound. Nothing is scored, even if you play along.
+- [ ] Sound "computer / headset": the same through the computer, with the piano disconnected.
+- [ ] Tick **Loop**: it goes round without a gap and the top line counts the times. Untick it to finish at the end of the pass. Stop leaves no stuck notes.
+- [ ] Changing Speed while listening restarts at the new speed.
+- [ ] In the advice after a run, **🔊 Hear it** also plays (with or without the piano).
