@@ -20,6 +20,7 @@ const myPatterns=(()=>{
   const page=document.createElement("div");page.id="mypatpage";page.hidden=true;
   page.innerHTML=`<style>#mypatpage{max-width:1100px;margin:0 auto}#mypatpage[hidden],#mypatpage [hidden]{display:none!important}#mypatpage .chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:38px;justify-content:flex-start}
 #mypatpage .step{border:1px solid #555;border-radius:8px;padding:4px 8px;background:#1d2029;cursor:pointer}#mypatpage .step.off{opacity:.35;text-decoration:line-through}#mypatpage .step small{display:block;color:#9fc3ff}
+#mypatpage .hkey{border:1px solid #555;border-radius:6px;padding:1px 6px;cursor:pointer;background:#1d2029}#mypatpage .hkey b{color:#9fc3ff}#mypatpage .hkey.lh b{color:#ffb86b}
 #mypatpage .hrow{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;text-align:left;border-bottom:1px solid #333;padding:6px 0}
 #mypatpage fieldset{text-align:left;border:1px solid #444;border-radius:10px;margin:10px 0}#mypatpage label{display:inline-block;margin:4px 12px 4px 0;line-height:2}#mypatpage input[type=text],#mypatpage input[type=number],#mypatpage select{font:inherit;padding:4px}
 #mypatpage .mpcode{width:16em;font-family:ui-monospace,monospace}#mypatpage .mpcard{border:1px solid #3a3f4d;border-radius:8px;padding:6px 10px;margin:8px 0}#mp-msg{min-height:22px;color:#9fc3ff}#mp-msg.bad{color:#ffb020}#mp-list td{vertical-align:middle}#mp-list code{white-space:nowrap}</style>
@@ -78,6 +79,9 @@ const myPatterns=(()=>{
     /* one hand only: the keys still get a staff (treble or bass) by how far apart they are, for the notation */
     if(S==="0"){handsByGap(on,12);return[{id:"all",name:"Everything",hand:"any",steps:steps(on)}]}
     if(S==="gap")handsByGap(on,+$$("reach").value);else on.forEach(x=>x.h=x.midi>=60?"r":"l");
+    /* a key you moved to the other hand by clicking it under "Order pressed" stays there (the guess can't always tell,
+       such as one bottom note taken by the left hand under a right-hand chord that fits in one hand) */
+    on.forEach(x=>{if(x.hSet)x.h=x.hSet});
     return[{id:"right",name:"Right hand",hand:"right",steps:steps(on.filter(x=>x.h==="r"))},{id:"left",name:"Left hand",hand:"left",steps:steps(on.filter(x=>x.h==="l"))}];
   }
 
@@ -142,7 +146,8 @@ const myPatterns=(()=>{
     if(!R||R.steps.length<2)return{};
     const Ls=L?L.steps:[];
     /* the left-hand step sounding with a right-hand chord: the last one struck by then (or the first) */
-    const lhAt=t=>{let x=Ls[0];for(const s of Ls)if(s.t<=t+CHORD_MAX)x=s;return x};
+    /* the left-hand step sounding with a right-hand chord: struck with it, or struck before it and still held then */
+    const lhAt=t=>{let x=null;for(const s of Ls)if(Math.abs(s.t-t)<=CHORD_MAX||(s.t<t&&s.notes.some(n=>(n.end??Infinity)>t+CHORD_MAX)))x=s;return x};
     const ch=R.steps.map(s=>{const ms=s.notes.map(x=>x.midi);if(new Set(ms.map(m=>m%12)).size<3)return null;
       /* the chord is named with the left hand's bass under it (C E G A over an A is A minor 7th, not C 6th);
          the inversion is how the right hand's own lowest note sits in that chord */
@@ -161,7 +166,7 @@ const myPatterns=(()=>{
       /* only a bass of single notes or octaves is named; anything else leaves the name to you */
       if(!bs.every(b=>b.one))return{r:ch.map(c=>c.kind+" "+c.inv).join(", ")};
       const same=bs.every(b=>b.tone===bs[0].tone),k=bs.every(b=>b.oct)?"Octave ":bs.some(b=>b.oct)?"Octave/single ":"";
-      bass=same?k+bs[0].tone+" in base all":(k?k+"in base ":"In base ")+bs.map(b=>b.tone).join(", ");
+      bass=same?k+bs[0].tone+" in base"+(bs.length>=ch.length?" all":""):(k?k+"in base ":"In base ")+bs.map(b=>b.tone).join(", ");
     }
     /* each hand named on its own (Carter: left hand patterns separate from right hand patterns) */
     const chords=ch.map(c=>c.kind+" "+c.inv).join(", ");
@@ -231,7 +236,8 @@ const myPatterns=(()=>{
     const rowOf=p=>`<div class="hrow"><b>${p.name}</b><div class="chips">${p.steps.length?p.steps.map(s=>`<span class="step" data-t="${s.t}" title="Click to leave this out">${s.notes.map(x=>nm(x.midi)).join(" + ")}<small title="how hard each key was struck (velocity)">${s.notes.map(x=>x.v).join("/")}</small></span>`).join(""):"<i>nothing yet</i>"}</div></div>`;
     /* the whole take on one grand staff: right hand on the treble, left hand on the bass, as played together */
     const sheet=order.length?`<div class="hrow"><b>Notation</b><div>${staffSVG(steps(order).map(st=>st.notes.map(x=>({midi:x.midi,h:x.h||(x.midi>=60?"r":"l")}))),{h:150})}</div></div>`:"";
-    $$("take").innerHTML=(take.length?ps.map(rowOf).join("")+`<div class="hrow"><b>Order pressed</b><div class="chips" style="gap:2px 10px">${order.map((x,i)=>`<span><small>${i+1}.</small> ${nm(x.midi)}</span>`).join("")}</div></div>`+sheet:"<p><i>Waiting for you to play…</i></p>")+(offs.length?`<div class="hrow"><b>Left out</b><div class="chips">${steps(offs).map(s=>`<span class="step off" data-t="${s.t}" title="Click to put it back">${s.notes.map(x=>nm(x.midi)).join(" + ")}</span>`).join("")}</div></div>`:"");
+    $$("take").innerHTML=(take.length?ps.map(rowOf).join("")+`<div class="hrow"><b>Order pressed</b><div class="chips" style="gap:2px 10px">${order.map((x,i)=>`<span class="hkey${x.h==="l"?" lh":""}" data-i="${take.indexOf(x)}" title="Played by the ${x.h==="l"?"left":"right"} hand. Click to move it to the other hand">${i+1}. ${nm(x.midi)} <b>${x.h==="l"?"L":"R"}</b></span>`).join("")}</div><small style="grid-column:2">Click a key to move it to the other hand.</small></div>`+sheet:"<p><i>Waiting for you to play…</i></p>")+(offs.length?`<div class="hrow"><b>Left out</b><div class="chips">${steps(offs).map(s=>`<span class="step off" data-t="${s.t}" title="Click to put it back">${s.notes.map(x=>nm(x.midi)).join(" + ")}</span>`).join("")}</div></div>`:"");
+    if(split()!=="0")$$("take").querySelectorAll(".hkey").forEach(el=>el.onclick=()=>{const x=take[+el.dataset.i];if(!x)return;x.hSet=x.h==="l"?"r":"l";for(const k in touched)touched[k].code=false;draw()});
     $$("take").querySelectorAll(".step").forEach(el=>el.onclick=()=>{const t=+el.dataset.t,back=el.classList.contains("off");
       for(const s of steps(take.filter(x=>x.on===back)))if(s.t===t)s.notes.forEach(x=>x.on=!back);for(const k in touched)touched[k].code=false;draw()});
     const exact=$$("exact").checked;$$("keyBox").hidden=exact;

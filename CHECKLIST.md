@@ -231,3 +231,4 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Carter created patterns: play LH root octaves under RH 7th chords (e.g. Dm7 G7 Cmaj7 Am7; triads say "major triad", "minor triad", "diminished triad", "augmented triad"). The Name box fills in like "Octave Root in base all, minor 7th Root, dom 7th 2nd, major 7th Root, minor 7th Root".
 - [ ] Each hand has its own Name box: right hand gets the chords ("minor 7th Root, dom 7th 2nd, …"), left hand the bass ("Octave Root in base all"). Typing in one keeps your name for that hand.
 - [ ] Your patterns → Note patterns lists Right hand patterns and Left hand patterns apart; each shows what it was played together with, and 🔊 both plays the two hands together.
+- [ ] Under "Order pressed", click a key to move it to the other hand (R/L). The hand rows, notation, names and codes update. The automatic split itself is unchanged.
