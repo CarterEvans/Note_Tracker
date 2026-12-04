@@ -273,7 +273,7 @@ const patternLib=(()=>{
     const cell=l=>{if(!l||!l.length)return"<td></td>";const s=score(l);return`<td style="background:hsla(${Math.round(Math.max(0,Math.min(100,s.notes))*1.2)},60%,40%,${l.length<4?.25:.6})" title="${s.n} notes">${pc(s.notes)}<br><small>${pc(s.on)} on time · ${s.n}</small></td>`};
     const pats=[...group(all,x=>at(x.p,level))].map(([k,l])=>({k,l,s:score(l)})).sort((a,b)=>a.s.notes-b.s.notes);
     h+="<p><small>Each cell: notes right, then on time and how many notes. Sight reading and songs use your last 80 tries; in Free play and Jazz improv, notes right means how cleanly a spotted pattern was played, and rhythm comes from the BPM setting. Weakest patterns first. Faded cells have fewer than 4 notes.</small></p>";
-    h+="<div class='tw'><table><tr><th>Pattern</th><th>All rhythms</th>"+rs.map(r=>`<th title="${rName(r)}">${rName(r)}</th>`).join("")+"</tr>"+
+    h+="<div class='tw'><table><tr><th>Pattern</th><th>All rhythms</th>"+rs.map(r=>{const R=byCode(RHYTHMS,r);return`<th title="${esc(R?name(R):rName(r))}">${r==="fill"?"Filler":rhythmSVG(R?R.code:r)}</th>`}).join("")+"</tr>"+
       pats.map(p=>{const by=group(p.l,x=>x.r);return"<tr><td>"+p.k+"</td>"+cell(p.l)+rs.map(r=>cell(by.get(r))).join("")+"</tr>"}).join("")+"</table></div>";
     const bl=[...group(all.filter(x=>x.v),x=>x.v)];
     if(bl.length)h+="<h4>Blended figures</h4><div class='tw'><table><tr><th>How the motif was changed</th><th>Score</th></tr><tr><td>Played as written</td>"+cell(all.filter(x=>!x.v))+"</tr>"+bl.map(([v,l])=>"<tr><td>"+({join:"Joined with another motif",reverse:"Played backwards",invert:"Turned upside down",shift:"Moved up"}[v]||v)+"</td>"+cell(l)+"</tr>").join("")+"</table></div>";
@@ -294,7 +294,40 @@ const patternLib=(()=>{
         why:pc(x.notes)+" of notes right and "+pc(x.on)+" on time over "+x.n+" notes, against "+pc(base)+" across all patterns.",
         action:x.opts?{type:"sightPattern",opts:{...x.opts,hand:x.hand,cat:"patterns",blend:false,[x.hand==="left"?"lpat":"rpat"]:[x.p],rhythms:x.r==="fill"?x.opts.rhythms:[x.r]}}:null}));
   }
-  return{GENRES,inStyle:(p,style)=>!style||!p.genres||p.genres.includes(style),NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
+  /* a rhythm code drawn as a small single-line staff: heads, stems, beams, flags, dots, rests and triplet brackets */
+  function rhythmSVG(code,{h=26}={}){
+    let toks;try{toks=code.trim().split(/\s+/).map(t=>{const x=t.match(/^(r?)([whqes])(\.?)(3?)$/);if(!x)throw 0;return{rest:!!x[1],b:x[2],dot:!!x[3],tri:!!x[4],len:BASE[x[2]]*(x[3]?1.5:1)*(x[4]?2/3:1)}})}catch(e){return esc(code)}
+    const LY=22,TOP=9;let x=6,t=0,s="";
+    for(const k of toks){k.x=x;k.t=t;x+=11+Math.min(k.len,4)*4+(k.dot?3:0);t+=k.len}
+    const W=x,beam=k=>!k.rest&&(k.b==="e"||k.b==="s");
+    /* beams join eighths and sixteenths that start in the same quarter beat */
+    const groups=[];let g=null;for(const k of toks){if(beam(k)&&g&&Math.floor(k.t/2+1e-6)===Math.floor(g[0].t/2+1e-6))g.push(k);else{g=beam(k)?[k]:null;if(g)groups.push(g)}}
+    for(const k of toks){const hx=k.x+4;
+      if(k.rest){
+        if(k.b==="w")s+=`<rect x="${hx-4}" y="${LY}" width="8" height="3"/>`;
+        else if(k.b==="h")s+=`<rect x="${hx-4}" y="${LY-3}" width="8" height="3"/>`;
+        else if(k.b==="q")s+=`<path d="M${hx-1} ${LY-11}l3.5 4-3 3.5 3.5 4.5c-3-1.5-5 0-2.5 3c-4-2-4-5-1-5.5l-3.5-4.5 3-3.5z"/>`;
+        else{s+=`<circle cx="${hx-1.5}" cy="${LY-6}" r="1.6"/><path d="M${hx-1.5} ${LY-5}q3 1 4.5-1.5L${hx} ${LY+4}" fill="none" stroke="currentColor" stroke-width="1.2"/>`;if(k.b==="s")s+=`<circle cx="${hx-2.5}" cy="${LY-1.5}" r="1.6"/><path d="M${hx-2.5} ${LY-.5}q3 1 4.2-1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>`}
+      }else{
+        const open=k.b==="w"||k.b==="h";
+        s+=`<ellipse cx="${hx}" cy="${LY}" rx="3.9" ry="2.8" transform="rotate(-20 ${hx} ${LY})"${open?` fill="none" stroke="currentColor" stroke-width="1.3"`:""}/>`;
+        if(k.b!=="w")s+=`<line x1="${hx+3.5}" x2="${hx+3.5}" y1="${LY-1}" y2="${TOP}" stroke="currentColor" stroke-width="1.1"/>`;
+        const lone=beam(k)&&!groups.some(gr=>gr.length>1&&gr.includes(k));
+        if(lone)for(let i=0;i<(k.b==="s"?2:1);i++)s+=`<path d="M${hx+3.5} ${TOP+i*4}c1 3 5 4 3.5 9" fill="none" stroke="currentColor" stroke-width="1.3"/>`;
+      }
+      if(k.dot)s+=`<circle cx="${hx+(k.rest?6:7)}" cy="${LY-(k.rest?4:1.5)}" r="1.3"/>`;
+    }
+    for(const gr of groups){if(gr.length<2)continue;const sx=k=>k.x+7.5;
+      s+=`<rect x="${sx(gr[0])}" y="${TOP}" width="${sx(gr[gr.length-1])-sx(gr[0])+.6}" height="2.6"/>`;
+      gr.forEach((k,i)=>{if(k.b!=="s")return;const n=gr[i+1],p=gr[i-1];
+        if(n&&n.b==="s")s+=`<rect x="${sx(k)}" y="${TOP+4}" width="${sx(n)-sx(k)+.6}" height="2.6"/>`;
+        else if(!(p&&p.b==="s"))s+=n?`<rect x="${sx(k)}" y="${TOP+4}" width="5" height="2.6"/>`:`<rect x="${sx(k)-5}" y="${TOP+4}" width="5.6" height="2.6"/>`})}
+    /* triplet brackets close when the group adds up to a whole number of quarter beats */
+    let run=[],sum=0;const bracket=r=>{const a=r[0].x+1,b=r[r.length-1].x+9,m=(a+b)/2;s+=`<path d="M${a} 5V2H${m-3}M${m+3} 2H${b}V5" fill="none" stroke="currentColor" stroke-width=".8"/><text x="${m}" y="5" font-size="7" text-anchor="middle" font-style="italic">3</text>`};
+    for(const k of toks){if(!k.tri){run=[];sum=0;continue}run.push(k);sum+=k.len;if(Math.abs(sum/2-Math.round(sum/2))<1e-6){bracket(run);run=[];sum=0}}
+    return`<svg class="rhy" viewBox="0 0 ${W} 28" height="${h}" width="${(W*h/28).toFixed(1)}" fill="currentColor" role="img" aria-label="rhythm ${esc(code)}" style="vertical-align:middle"><title>${esc(code)}</title><line x1="0" x2="${W}" y1="${LY}" y2="${LY}" stroke="currentColor" stroke-opacity=".45" stroke-width=".8"/>${s}</svg>`;
+  }
+  return{rhythmSVG,GENRES,inStyle:(p,style)=>!style||!p.genres||p.genres.includes(style),NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
     noteName:c=>{const p=byCode(NOTES,c);return p?name(p):c},rhythmName:c=>{const p=byCode(RHYTHMS,c);return p?name(p):c}};
 })();
 window.patternLib=patternLib;
