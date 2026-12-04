@@ -173,17 +173,17 @@ const patternLib=(()=>{
   const mine={
     FAMILY:MINE_FAM,RFAMILY:MINE_RFAM,list:mineStore,
     /* adds a note pattern: {name, group?, code, hand, rhythm?} — returns the saved entry */
-    add({name,group,code,hand="any",rhythm,genres,exact}){
+    add({name,group,code,desc,hand="any",rhythm,genres,exact}){
       parseNotes(code);const m=mineStore(),p={id:newId(),path:[MINE_FAM,...(group?[group]:[]),name],code,hand,made:Date.now()};
-      if(exact)p.exact=true;if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
+      if(exact)p.exact=true;if(desc)p.desc=desc;if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
     addRhythm({name,code,level=2}){
       parseRhythm(code);const m=mineStore(),r={id:newId(),path:[MINE_RFAM,name],code,level,made:Date.now()};m.rhythms.push(r);return saveMine(m)?r:null},
     /* changes the name, group, code or hand of one of them; its id (and so its statistics) stays */
-    edit(id,{name,group,code,hand}){
+    edit(id,{name,group,code,hand,desc}){
       const m=mineStore(),p=m.notes.find(x=>x.id===id)||m.rhythms.find(x=>x.id===id);if(!p)return false;
       const isR=m.rhythms.includes(p);if(code!==undefined){(isR?parseRhythm:parseNotes)(code);p.code=code}
       if(name!==undefined||group!==undefined){const old=p.path.slice(1),nm=name??old[old.length-1],gr=group!==undefined?group:(old.length>1?old[0]:"");p.path=[isR?MINE_RFAM:MINE_FAM,...(gr&&!isR?[gr]:[]),nm]}
-      if(hand&&!isR)p.hand=hand;return saveMine(m)},
+      if(hand&&!isR)p.hand=hand;if(desc!==undefined){if(desc)p.desc=desc;else delete p.desc}return saveMine(m)},
     remove(id){const m=mineStore();m.notes=m.notes.filter(x=>x.id!==id);m.rhythms=m.rhythms.filter(x=>x.id!==id);return saveMine(m)},
     reload:loadMine
   };
