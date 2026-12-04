@@ -48,8 +48,11 @@ const learn=(()=>{
     const st=steps(notes),where=new Map();st.forEach((s,k)=>s.notes.forEach(n=>{if(!where.has(n.midi))where.set(n.midi,[]);const w=where.get(n.midi);if(w[w.length-1]!==k)w.push(k)}));
     const otherIn=new Map();for(const n of other){if(!otherIn.has(n.m))otherIn.set(n.m,new Set());otherIn.get(n.m).add(n.midi)}
     const has=(k,m)=>!!st[k]&&st[k].notes.some(n=>n.midi===m),isOther=(mm,m)=>[mm-1,mm,mm+1].some(x=>otherIn.has(x)&&otherIn.get(x).has(m));
-    const T={},tally=m=>T[m]||(T[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0});
-    let pos=-1,got=new Set(),recent=[],bad=[],lastM=-1,prev=null,ratios=[],uneven=false,lost=null,lastPos=-1,ahead=null;
+    const T={},tally=m=>T[m]||(T[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0,heldPed:0,notes:0});
+    /* the sustain pedal only changes how notes sound: they are still judged by when each key goes down. A measure played
+       with the pedal down from start to finish (never lifted) is counted, as that blurs the harmony (Carter, 2026-12-04) */
+    let ped=false,pedAll=false;
+    let pos=-1,got=new Set(),recent=[],bad=[],lastM=-1,prev=null,ratios=[],uneven=false,lost=null,lastPos=-1,ahead=null,heard=0;
     /* the last five notes while following: the measure of each wrong one, null for a right one. Three wrong in five and you're somewhere else */
     const hist=x=>{bad.push(x);if(bad.length>5)bad.shift()};
     /* how many of the latest notes line up with the score when the newest is in step k, read backwards (a skipped note or two is allowed) */
@@ -59,7 +62,7 @@ const learn=(()=>{
         for(let b=1;b<=2&&j-b>=0;b++)if(has(j-b,m)){j-=b;used=1;n++;skip+=b-1;break}}
       /* notes that line up, with skipped steps as a tie-break (the closest match wins) */
       return n*10-skip}
-    function enter(k){const m=st[k].m;if(m!==lastM){tally(m).plays++;lastM=m;uneven=false}}
+    function enter(k){const m=st[k].m;if(m!==lastM){if(lastM>=0&&pedAll&&ped)tally(lastM).heldPed++;tally(m).plays++;lastM=m;uneven=false;pedAll=ped}}
     function advance(){pos++;got=new Set();lastPos=pos;if(pos>=st.length){pos=-1;lastM=-1;prev=null;on("end")}else{enter(pos);on("step",st[pos])}}
     /* the first key of step k went down at t: compare the time since the step before with your own pace */
     function started(k,t){
@@ -80,9 +83,12 @@ const learn=(()=>{
       for(let r=recent.length-1;r>=0&&recent.length-r<=st[k].notes.length;r--){const n=st[k].notes.find(n=>n.midi===recent[r].m&&!got.has(n));if(n)got.add(n)}
       prev={k,t:recent[recent.length-1].t};on("found",st[k]);for(const n of got)on("ok",n);
       if(st[k].notes.every(n=>got.has(n)))advance();return true}
-    return{steps:st,tally:()=>T,at:()=>pos<0?null:st[pos],
-      note(m){const t=now();
+    return{steps:st,tally:()=>T,at:()=>pos<0?null:st[pos],heard:()=>heard,
+      pedal(d){ped=!!d;if(!d)pedAll=false},
+      note(m){const t=now();heard++;if(pos>=0)tally(st[pos].m).notes++;
         if(pos>=0&&!has(pos,m)&&isOther(st[pos].m,m))return;
+        /* while looking for you, a key the practised hand never plays (the other hand joining in) is left out of the search */
+        if(pos<0&&!where.has(m))return;
         recent.push({m,t});if(recent.length>12)recent.shift();
         if(pos<0){locate();return}
         /* the last note jumped a step or two ahead; if this one belongs where you were instead, that was a wrong note, not a skip */
@@ -108,7 +114,7 @@ const learn=(()=>{
   /* saved totals per piece and hand, in this browser (localStorage "pianoSpots", in backups with the rest) */
   const SPOT_KEY="pianoSpots",spotAll=()=>{try{return JSON.parse(localStorage.getItem(SPOT_KEY))||{}}catch(e){return{}}},spotKey=(piece,hand)=>piece+"|"+hand;
   function spotSave(piece,hand,T){const all=spotAll(),k=spotKey(piece,hand),d=all[k]||(all[k]={m:{},sessions:0});d.sessions++;d.at=Date.now();
-    for(const[m,x]of Object.entries(T)){if(!x.plays&&!x.wrong)continue;const o=d.m[m]||(d.m[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0});for(const f of["plays","wrong","missed","pause","uneven"])o[f]+=Math.max(0,x[f]||0);o.last=Date.now()}
+    for(const[m,x]of Object.entries(T)){if(!x.plays&&!x.wrong)continue;const o=d.m[m]||(d.m[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0});for(const f of["plays","wrong","missed","pause","uneven","heldPed"])o[f]=(o[f]||0)+Math.max(0,x[f]||0);o.last=Date.now()}
     try{localStorage.setItem(SPOT_KEY,JSON.stringify(all))}catch(e){}return d}
   /* how much trouble each measure gives: mistakes per time through (uneven timing counts half) */
   function problems(d){if(!d)return[];return Object.entries(d.m).map(([m,x])=>{const bad=x.wrong+x.missed+x.pause+x.uneven*.5,rate=bad/Math.max(1,x.plays);
@@ -268,16 +274,17 @@ const learn=(()=>{
     c.msg("Play anywhere in the piece and jump around as you like. After a few notes it finds where you are.");c.beat("Listening for where you are…");return true;
   }
   function spotStop(){
-    const T=sp.stop();sp=null;clearNotes();ctx.beat("");
+    const heard=sp.heard(),T=sp.stop();sp=null;clearNotes();ctx.beat("");
     const played=Object.values(T).some(x=>x.plays),d=played?spotSave(spot.piece,spot.hand,T):spotAll()[spotKey(spot.piece,spot.hand)];
-    spotReport(T,d,played)}
-  function spotReport(T,d,played){
+    spotReport(T,d,played,heard)}
+  function spotReport(T,d,played,heard=0){
     const s=spot,P=problems(d),list=P.filter(x=>x.colour!=="green").sort((a,b)=>b.rate-a.rate||b.bad-a.bad).slice(0,8);paintMeasures(ctx.view,P);
     const sum=f=>Object.values(T||{}).reduce((a,x)=>a+Math.max(0,x[f]||0),0),pl=n=>n===1?"":"s";
     const why=x=>[x.wrong&&x.wrong+" wrong note"+pl(x.wrong),x.missed&&x.missed+" skipped",x.pause&&x.pause+" pause"+pl(x.pause),x.uneven&&x.uneven+"× uneven"].filter(Boolean).join(", ");
     const saved=m=>window.patternLib&&patternLib.mine.list().notes.some(p=>p.src&&p.src.piece===s.piece&&p.src.m===m);
     const box=ctx.panel("<h3>Problem spots: "+esc(s.name||"")+", "+(s.hand==="both"?"both hands":s.hand+" hand")+"</h3>"+
-      (played?"<p>This time: "+Object.values(T).filter(x=>x.plays).length+" measures played, "+sum("wrong")+" wrong note"+pl(sum("wrong"))+", "+sum("missed")+" skipped, "+sum("pause")+" pauses.</p>":"<p>No playing was detected this time.</p>")+
+      (played?"<p>This time: "+heard+" notes heard, "+Object.values(T).filter(x=>x.plays).length+" measures played, "+sum("wrong")+" wrong note"+pl(sum("wrong"))+", "+sum("missed")+" skipped, "+sum("pause")+" pauses.</p>":"<p>"+(heard?heard+" notes heard, but they didn't match anywhere in the piece for this hand"+(spot.hand==="both"?"":" (check “I'm practising” is set to the hand being played)")+".":"No playing was detected this time.")+"</p>")+
+      (()=>{const pm=Object.entries(T||{}).filter(([m,x])=>x.heldPed).map(([m])=>+m+1);return pm.length?"<p>🦶 The sustain pedal stayed down through all of measure"+(pm.length>1?"s ":" ")+pm.join(", ")+". Notes still count when the pedal is down, but holding it across chord changes blurs them: lift and press again as each chord changes.</p>":""})()+
       (list.length?"<p>Measures you miss most often, over "+d.sessions+" session"+pl(d.sessions)+":</p>"+list.map((x,i)=>"<div class='card'><span style='display:inline-block;width:12px;height:12px;border-radius:3px;background:"+COL[x.colour]+"'></span> <b>Measure "+(x.m+1)+"</b>: "+why(x)+" in "+x.plays+" time"+pl(x.plays)+" through<br>"+
         "<button data-loop='"+i+"'>Loop it in Learn mode ›</button><button data-hear='"+i+"'>🔊 Hear it</button>"+(saved(x.m)?" <small>✓ saved as a pattern</small>":"<button data-pat='"+i+"'>＋ Save as a pattern to practise</button>")+"<div class='spmsg'></div></div>").join("")
         :"<p>No problem spots yet. Measures you get wrong more than once show up here.</p>")+
@@ -295,6 +302,6 @@ const learn=(()=>{
   function stop(){stopListen();if(sp){spotStop();return}if(!f)return;const g=f;g.stop();f=null;clearNotes();ctx.beat("");if(!runs)last=null;report()}
   function clear(){stopListen();f=null;sp=null;if(ctx&&ctx.view){clearNotes();paintMeasures(ctx.view,[])}last=null}
   function summary(piece){const l=learned(load(),piece);return l.length?"Learned: "+l.map(x=>"measures "+x.from+"–"+x.to+" ("+x.hand+")").join(", "):""}
-  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,lit:()=>listening?[...litKeys]:[],setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(sp)sp.note(m);else if(f)f.note(m)},active:()=>!!(f||sp),spot:spotBegin,spotter,problems,summary,follower,judge,advise,streak,load};
+  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,lit:()=>listening?[...litKeys]:[],setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(sp)sp.note(m);else if(f)f.note(m)},pedal(d){if(sp)sp.pedal(d)},active:()=>!!(f||sp),spot:spotBegin,spotter,problems,summary,follower,judge,advise,streak,load};
 })();
 window.learn=learn;

@@ -255,7 +255,7 @@ const practice=(()=>{
     refresh(){},
     play(n,v){if(learn.listening())return;if(learn.active()){learn.note(n);return}if(!run)return;if(next&&!run.wants(n)&&(next.wants(n)||noteTime()>=next.start))next.note(n,v);else run.note(n,v)},
     off(n){if(run)run.off(n);if(next)next.off(n)},
-    pedal(d){if(run)run.pedal(d);if(next)next.pedal(d)},
+    pedal(d){if(run)run.pedal(d);if(next)next.pedal(d);if(learn.active())learn.pedal(d)},
     color:n=>marks.get(n)
   };
 })();

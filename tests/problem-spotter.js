@@ -35,6 +35,12 @@ const r=await p.evaluate(async()=>{
   {const sig6=k=>st.slice(k,k+6).map(s=>s.notes.map(n=>n.midi).join("+")).join(","),u=st.findIndex((s,k)=>k>0&&s.m!==st[k-1].m&&st.filter((x,j)=>sig6(j)===sig6(k)).length===1);
    const ev2=[],sp2=learn.spotter(tl.notes,{other:tl.other,now:()=>clock,on:(k,x)=>ev2.push([k,x&&x.m])});for(let k=u;k<u+6;k++)for(const n of st[k].notes){clock+=300;sp2.note(n.midi)}
    const f2=ev2.find(e=>e[0]==="found");out.unique=[st[u].m+1,f2&&f2[1]+1];if(!f2||f2[1]!==st[u].m)bad("unique passage found at the wrong measure")}
+  /* both hands played with only the right hand chosen, sustain pedal held the whole time: still found and followed,
+     and the measures played with the pedal never lifted are counted */
+  {const both=buildTimeline(score,{hand:"both"}),bst=learn.spotter(both.notes).steps,ev3=[],sp3=learn.spotter(tl.notes,{other:tl.other,now:()=>clock,on:(k,x)=>ev3.push([k,x&&x.m])});
+   sp3.pedal(true);const s0=bst.findIndex(s=>s.m===20);for(let k=s0;k<s0+14;k++)for(const n of bst[k].notes){clock+=150;sp3.note(n.midi)}
+   const T3=sp3.tally(),f3=ev3.find(e=>e[0]==="found");out.pedal={found:f3&&f3[1]+1,heldPed:Object.entries(T3).filter(([m,x])=>x.heldPed).map(([m])=>+m+1),wrong:Object.values(T3).reduce((a,x)=>a+x.wrong,0)};
+   if(!f3||f3[1]<20)bad("not found with both hands playing and the pedal down");if(!out.pedal.heldPed.length)bad("pedal held through a measure not counted");if(out.pedal.wrong)bad("other hand's notes counted as wrong")}
   /* saving problem measures as patterns that need practice */
   localStorage.removeItem("myPatterns");patternLib.mine.reload();
   for(const m of[0,4,8]){const s=myPatterns.fromMeasure(score,m,{hand:"both",piece:{id:"minuet",name:piece.name}});
@@ -53,6 +59,11 @@ const r=await p.evaluate(async()=>{
   document.getElementById("sr-open").click();await new Promise(r=>setTimeout(r,300));out.sightWarn=document.getElementById("sr-warn").textContent;
   /* the button on the Learn setup */
   go("music");await music.goTo("minuet",{hand:"both",from:1,to:4,speed:60});out.spotBtn=!!document.getElementById("pr-spot");if(!out.spotBtn)bad("no spot button");
+  /* through the real MIDI path with the pedal down: on() / off() / sustain() as the piano sends them */
+  document.getElementById("pr-hand").value="right";document.getElementById("pr-spot").click();
+  if(learn.spot({piece:{id:"minuet",name:"Minuet"},score,view:{},hand:"right",msg:()=>{},beat:()=>{},panel:h=>{const d=document.createElement("div");d.innerHTML=h;document.body.appendChild(d);out.pedalReport=d.innerText.slice(0,500);return d},setSection:()=>{},refine:()=>{}})){
+    sustain(true);for(let k=0;k<12;k++)for(const n of st[k].notes){on(n.midi,60);off(n.midi)}sustain(false);learn.stop();
+    if(!/12 notes heard/.test(out.pedalReport||""))bad("pedal run not reported: "+out.pedalReport)}
   return out;
 });
 console.log(JSON.stringify(r,null,1));if(errs.length)console.log("PAGE ERRORS",errs);
