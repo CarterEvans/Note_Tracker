@@ -217,3 +217,4 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] After a two-hand chord, a left-hand chord around middle C (F3 A3 C4) stays on the bass staff.
 - [ ] Saved recordings show the same split.
 - [ ] Statistics → Patterns: a chord pattern played by the left hand above middle C counts as left hand.
+- [ ] Play the same saved figure in C major and then in D major in Free play: Statistics → Patterns → Split by key shows one row for each key.

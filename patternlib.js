@@ -297,11 +297,16 @@ const patternLib=(()=>{
     const t=performance.now();live.ctx={src,...ctx};live.notes.push({t,midi});clearTimeout(live.timer);
     live.timer=setTimeout(()=>flush(true),1500);if(live.notes.length>60)flush(false);
   }
-  function guessKey(notes){let best=0,bs=-1;for(let f=-6;f<=6;f++){const sc=scaleOf(f).map(x=>x%12),s=notes.filter(n=>sc.includes(n.midi%12)).length*10-Math.abs(f);if(s>bs){bs=s;best=f}}return best}
+  /* key names for statistics split by key */
+  const PCN=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],keyName=f=>["Gb","Db","Ab","Eb","Bb","F","C","G","D","A","E","B","F#"][Math.max(-6,Math.min(6,f))+6]+" major";
+  /* the major key the notes fit best; among keys that fit equally, the one whose tonic is the lowest or first note
+     (so D F# A, which fits G and D, reads as D major), then the one with fewer sharps or flats */
+  function guessKey(notes){if(!notes.length)return 0;const lo=Math.min(...notes.map(n=>n.midi))%12,first=notes[0].midi%12;let best=0,bs=-Infinity;
+    for(let f=-6;f<=6;f++){const sc=scaleOf(f).map(x=>x%12),t=sc[0]%12,s=notes.filter(n=>sc.includes(n.midi%12)).length*10+(t===lo?3:0)+(t===first?2:0)-Math.abs(f)*.1;if(s>bs){bs=s;best=f}}return best}
   function flush(final){
     const ctx=live.ctx;if(!ctx||!live.notes.length)return;
     const keep=final?0:16,use=live.notes.slice(0,live.notes.length-keep);live.notes=live.notes.slice(live.notes.length-keep);
-    const unit=30000/Math.min(240,Math.max(30,ctx.bpm||80)),scale=scaleOf(ctx.fifths??guessKey(use)),plays=[];
+    const fifths=ctx.fifths??guessKey(use),unit=30000/Math.min(240,Math.max(30,ctx.bpm||80)),scale=scaleOf(fifths),plays=[];
     /* keys within 60 ms are one chord; each chord's keys are given to a hand */
     {const all=[];for(const n of use){const g=all[all.length-1];if(g&&n.t-g.t<60)g.ns.push(n);else all.push({t:n.t,ns:[n]})}
       const H=hands(all.map(g=>g.ns.map(n=>n.midi)));all.forEach((g,i)=>g.ns.forEach((n,k)=>n.left=H[i][k]==="l"?1:0))}
@@ -313,7 +318,8 @@ const patternLib=(()=>{
         const lens=seq.map((q,k)=>((k+1<seq.length?seq[k+1].t:next&&next.t-q.t<unit*8?next.t:q.t+(k?q.t-seq[k-1].t:2*unit))-q.t)/unit),r=rhythmOf(lens);
         /* on time: how close each note falls to the eighth-note grid that starts on the pattern's first note */
         const on=seq.filter(q=>{const e=(q.t-seq[0].t)/unit,err=Math.abs(e-Math.round(e*2)/2)*unit;return err<=(typeof ONTIME!=="undefined"?ONTIME:ON0)}).length;
-        plays.push({date:Date.now(),src:ctx.src,p:x.p,r,hand:left?"left":"right",n:x.L,hit:x.hits.filter(Boolean).length,on})}}
+        /* the key it was played in (the one given, or the one the notes around it fit best) and the chord root it was played on */
+        plays.push({date:Date.now(),src:ctx.src,p:x.p,r,hand:left?"left":"right",n:x.L,hit:x.hits.filter(Boolean).length,on,key:keyName(fifths),root:PCN[((x.R%12)+12)%12]})}}
     if(plays.length&&window.stats&&stats.addPlays)stats.addPlays(plays);
   }
 
@@ -327,11 +333,11 @@ const patternLib=(()=>{
   /* one row per note: sight reading and songs from saved note rows, free play and improv from spotted patterns */
   /* the note rows of one saved try (kind "sight" or "songs") or one spotted pattern (kind "plays") */
   function rowsOf(kind,a,out=[],ps){
-    const note=(n,t,s,opts)=>out.push({p:t[0],r:t[1],v:t[3]||"",hand:n[2]?"left":"right",hit:n[3],on:n[3]&&n[4]!==null&&Math.abs(n[4])<=ON()?1:0,opts,src:s});
-    if(kind==="sight"){if(a.pat&&a.notes)a.notes.forEach((n,i)=>{const t=a.pat[i];if(t)note(n,t,"sight",a.opts)})}
+    const note=(n,t,s,opts,key)=>out.push({p:t[0],r:t[1],v:t[3]||"",hand:n[2]?"left":"right",hit:n[3],on:n[3]&&n[4]!==null&&Math.abs(n[4])<=ON()?1:0,opts,src:s,key:key||""});
+    if(kind==="sight"){if(a.pat&&a.notes)a.notes.forEach((n,i)=>{const t=a.pat[i];if(t)note(n,t,"sight",a.opts,a.opts&&a.opts.key?a.opts.key+" major":"")})}
     else if(kind==="songs"){const p=a.notes&&(ps||pieces()).find(x=>x.id===a.piece);if(!p)return out;const tags=pieceTags(p).tags;
       for(const n of a.notes){if(n[6]===undefined)continue;const t=tags[n[0]+"|"+Math.round(n[6]*100)/100+"|"+n[1]+"|"+n[2]];if(t)note(n,t,"songs")}}
-    else if(kind==="plays")for(let k=0;k<a.n;k++)out.push({p:a.p,r:a.r,v:"",hand:a.hand,hit:k<a.hit?1:0,on:k<a.on?1:0,src:a.src});
+    else if(kind==="plays")for(let k=0;k<a.n;k++)out.push({p:a.p,r:a.r,v:"",hand:a.hand,hit:k<a.hit?1:0,on:k<a.on?1:0,src:a.src,key:a.key||""});
     return out;
   }
   function rows(data,src="all"){
@@ -355,6 +361,8 @@ const patternLib=(()=>{
       const t=T[k]||(T[k]={n:0,hit:0,on:0,first:date,last:date,wk:{}}),c=t.wk[w]||(t.wk[w]=[0,0,0]);
       t.n+=sign;t.hit+=sign*x.hit;t.on+=sign*x.on;c[0]+=sign;c[1]+=sign*x.hit;c[2]+=sign*x.on;
       if(sign>0){t.first=Math.min(t.first,date);t.last=Math.max(t.last,date)}
+      /* per key it was played in: keys:{"D major":[n,hit,on]} */
+      if(x.key){const K=t.keys||(t.keys={}),kc=K[x.key]||(K[x.key]=[0,0,0]);kc[0]+=sign;kc[1]+=sign*x.hit;kc[2]+=sign*x.on;if(kc[0]<=0)delete K[x.key]}
       if(!c[0])delete t.wk[w];if(t.n<=0)delete T[k]}
   }
   /* adds every try not yet counted; stats calls this on each save, before old detail is trimmed */
@@ -373,15 +381,16 @@ const patternLib=(()=>{
   }
   const score=l=>({n:l.length,notes:100*l.reduce((s,x)=>s+x.hit,0)/l.length,on:100*l.reduce((s,x)=>s+x.on,0)/l.length});
   const group=(l,k)=>{const g=new Map();for(const x of l){const key=k(x);if(!g.has(key))g.set(key,[]);g.get(key).push(x)}return g};
-  function statsHTML(data,level=2,hand="both",src="all"){
+  function statsHTML(data,level=2,hand="both",src="all",byKey=false){
     const all=rows(data,src).filter(x=>hand==="both"||x.hand===hand);
     const btn=(k,v,t,on)=>`<button data-${k}="${v}"${on?" class='sel'":""}>${t}</button>`;
-    let h="<div class='tabs'>"+[["all","Everything"],["sight","Sight reading"],["songs","Songs"],["free","Free play"],["improv","Jazz improv"]].map(([v,t])=>btn("psrc",v,t,v===src)).join("")+"</div><div class='tabs'>"+[[0,"Families"],[1,"Groups"],[2,"Exact patterns"]].map(([v,t])=>btn("plevel",v,t,v===level)).join("")+"</div><div class='tabs'>"+[["both","Both hands"],["right","Right hand"],["left","Left hand"]].map(([v,t])=>btn("phand",v,t,v===hand)).join("")+"</div>";
+    let h="<div class='tabs'>"+[["all","Everything"],["sight","Sight reading"],["songs","Songs"],["free","Free play"],["improv","Jazz improv"]].map(([v,t])=>btn("psrc",v,t,v===src)).join("")+"</div><div class='tabs'>"+[[0,"Families"],[1,"Groups"],[2,"Exact patterns"]].map(([v,t])=>btn("plevel",v,t,v===level)).join("")+"</div><div class='tabs'>"+[[0,"All keys together"],[1,"Split by key"]].map(([v,t])=>btn("pkey",v,t,v===(byKey?1:0))).join("")+"</div><div class='tabs'>"+[["both","Both hands"],["right","Right hand"],["left","Left hand"]].map(([v,t])=>btn("phand",v,t,v===hand)).join("")+"</div>";
     const found=piecesHTML();
     if(!all.length)return h+"<p>No pattern scores here yet. They come from first reads in Sight reading → Patterns, from songs you practise, and from patterns spotted while you play in Free play or Jazz improv.</p>"+found;
     const order=[...RHYTHMS.map(r=>r.id),"fill"],rs=[...new Set(all.map(x=>x.r))].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
     const cell=l=>{if(!l||!l.length)return"<td></td>";const s=score(l);return`<td style="background:hsla(${Math.round(Math.max(0,Math.min(100,s.notes))*1.2)},60%,40%,${l.length<4?.25:.6})" title="${s.n} notes">${pc(s.notes)}<br><small>${pc(s.on)} on time · ${s.n}</small></td>`};
-    const pats=[...group(all,x=>at(x.p,level))].map(([k,l])=>({k,l,s:score(l)})).sort((a,b)=>a.s.notes-b.s.notes);
+    /* split by key: one row per pattern and the key it was played in (songs, whose key isn't kept, show "key not known") */
+    const pats=[...group(all,x=>at(x.p,level)+(byKey?" · <b>"+(x.key||"key not known")+"</b>":""))].map(([k,l])=>({k,l,s:score(l)})).sort((a,b)=>a.s.notes-b.s.notes);
     h+="<p><small>Each cell: notes right, then on time and how many notes. Sight reading and songs use your last 80 tries; in Free play and Jazz improv, notes right means how cleanly a spotted pattern was played, and rhythm comes from the BPM setting. Weakest patterns first. Faded cells have fewer than 4 notes.</small></p>";
     h+="<div class='tw'><table><tr><th>Pattern</th><th>All rhythms</th>"+rs.map(r=>{const R=byCode(RHYTHMS,r);return`<th title="${esc(R?name(R):rName(r))}">${r==="fill"?"Filler":rhythmSVG(R?R.code:r)}</th>`}).join("")+"</tr>"+
       pats.map(p=>{const by=group(p.l,x=>x.r);return"<tr><td>"+p.k+"</td>"+cell(p.l)+rs.map(r=>cell(by.get(r))).join("")+"</tr>"}).join("")+"</table></div>";
