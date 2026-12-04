@@ -9,7 +9,8 @@
    Rhythm code, one length per note: w whole, h half, q quarter, e eighth, s sixteenth; a dot after it makes it dotted,
      a 3 after it makes it a triplet (three in the time of two, e.g. "e3 e3 e3" fills one beat);
      r in front makes it a rest, e.g. "q. e rh"
-   A rhythm is offered in every time signature whose bar it fits; "sig" limits it to the ones it is written for. */
+   A rhythm is offered in every time signature whose bar it fits; "sig" limits it to the ones it is written for.
+   "level" is its difficulty for quick sight reading: 1 plain beats, 2 dotted and syncopated, 3 sixteenths and triplets. */
 const patternLib=(()=>{
   /* "from" names a piece or style where the figure is heard. Songs still under copyright only lend their general
      accompaniment shape, never their melody.
@@ -34,6 +35,11 @@ const patternLib=(()=>{
     {id:"5 3 1 3",path:["Broken chords","Down and back"],code:"5 3 1 3",hand:"any"},
     {id:"1 5",path:["Bass","Root and fifth"],code:"1 5",hand:"left"},
     {id:"[1 8]",path:["Bass","Octaves"],code:"[1 8]",hand:"left"},
+    {id:"1 8 1 8",path:["Octaves","Broken octaves"],code:"1 8 1 8",hand:"any",from:"Romantic and boogie-woogie piano"},
+    {id:"[1 8] [3 10] [5 12] [8 15]",path:["Octaves","Octave arpeggio"],code:"[1 8] [3 10] [5 12] [8 15]",hand:"any"},
+    {id:"[1 8] [2 9] [3 10] [4 11] [5 12]",path:["Octaves","Octave scale"],code:"[1 8] [2 9] [3 10] [4 11] [5 12]",hand:"any",from:"Liszt and Romantic octave passages"},
+    {id:"[3 10] [4 11] [3 10] [2 9]",path:["Octaves","Octave melody"],code:"[3 10] [4 11] [3 10] [2 9]",hand:"right",genres:["classical","pop"]},
+    {id:"[5 12] [5 12] [3 10] [1 8]",path:["Octaves","Repeated octave"],code:"[5 12] [5 12] [3 10] [1 8]",hand:"any",genres:["pop","blues","classical"],from:"gospel and pop ballad endings"},
     {id:"1 5,",genres:["bossa"],path:["Bass","Bossa nova","Root and low fifth"],code:"1 5,",hand:"left",from:"bossa nova"},
     {id:"1 2 3 5",genres:["jazz"],path:["Bass","Jazz walking","Scale up"],code:"1 2 3 5",hand:"left",from:"jazz walking bass"},
     {id:"1 3 5 6",genres:["jazz"],path:["Bass","Jazz walking","Chord tones up"],code:"1 3 5 6",hand:"left",from:"jazz walking bass"},
@@ -72,33 +78,33 @@ const patternLib=(()=>{
     {id:"5 5 5",path:["Repeated notes"],code:"5 5 5",hand:"right"}
   ];
   const RHYTHMS=[
-    {id:"q",path:["Even","Quarters"],code:"q"},
-    {id:"e e",path:["Even","Eighths"],code:"e e"},
-    {id:"h",path:["Even","Halves"],code:"h"},
-    {id:"q e e",path:["Long–short","Quarter and two eighths"],code:"q e e"},
-    {id:"e e q",path:["Long–short","Two eighths and quarter"],code:"e e q"},
-    {id:"h q q",path:["Long–short","Half and two quarters"],code:"h q q"},
-    {id:"q. e",path:["Dotted","Dotted quarter and eighth"],code:"q. e"},
-    {id:"q. e q. e",genres:["bossa"],path:["Dotted","Bossa nova bass"],code:"q. e q. e",from:"bossa nova"},
-    {id:"e q e",genres:["jazz","pop","bossa","blues"],path:["Syncopation","Eighth, quarter, eighth"],code:"e q e"},
-    {id:"q. e rh",genres:["jazz"],path:["Syncopation","Charleston"],code:"q. e rh",from:"1920s dance bands"},
-    {id:"q. q. q",genres:["pop","bossa"],path:["Syncopation","3+3+2"],code:"q. q. q",from:"tresillo, heard across Latin, pop and rock"},
-    {id:"q. e q q",genres:["classical","bossa"],path:["Syncopation","Habanera"],code:"q. e q q",from:"Bizet, Carmen (Habanera)"},
-    {id:"e q q q e",genres:["pop"],path:["Syncopation","Pop push"],code:"e q q q e",from:"pop piano comping"},
-    {id:"q q q. e",genres:["pop","blues"],path:["Syncopation","Anticipation"],code:"q q q. e",from:"pop and rock, the last eighth pushes into the next bar"},
-    {id:"s s s s",path:["Sixteenths","Four sixteenths"],code:"s s s s"},
-    {id:"e s s",path:["Sixteenths","Gallop"],code:"e s s",from:"Rossini, William Tell Overture"},
-    {id:"s s e",path:["Sixteenths","Reverse gallop"],code:"s s e"},
-    {id:"e. s",genres:["blues","pop","classical"],path:["Sixteenths","Dotted eighth and sixteenth"],code:"e. s",from:"marches and rock and roll shuffles"},
-    {id:"s e s",genres:["pop","bossa"],path:["Sixteenths","Syncopated"],code:"s e s",from:"funk, pop and samba"},
-    {id:"e3 e3 e3",path:["Triplets","Eighth-note triplets"],code:"e3 e3 e3",from:"Beethoven, Moonlight Sonata, 1st movement"},
-    {id:"q3 e3",genres:["jazz","blues"],path:["Triplets","Swing / shuffle"],code:"q3 e3",from:"swing and blues shuffles"},
-    {id:"q3 q3 q3",genres:["jazz","pop","classical"],path:["Triplets","Quarter-note triplets"],code:"q3 q3 q3"},
-    {id:"h q",genres:["classical","pop"],path:["Three-four","Waltz long–short"],code:"h q",sig:[3],from:"waltz melodies"},
-    {id:"q h",genres:["classical"],path:["Three-four","Short–long"],code:"q h",sig:[3],from:"Baroque sarabandes"},
-    {id:"h.",path:["Three-four","Whole bar"],code:"h.",sig:[3]},
-    {id:"q. e q",genres:["classical"],path:["Three-four","Dotted waltz"],code:"q. e q",sig:[3],from:"Viennese waltzes"},
-    {id:"q e e e e",genres:["classical"],path:["Three-four","Minuet"],code:"q e e e e",sig:[3],from:"Minuet in G (Petzold)"}
+    {id:"q",level:1,path:["Even","Quarters"],code:"q"},
+    {id:"e e",level:1,path:["Even","Eighths"],code:"e e"},
+    {id:"h",level:1,path:["Even","Halves"],code:"h"},
+    {id:"q e e",level:1,path:["Long–short","Quarter and two eighths"],code:"q e e"},
+    {id:"e e q",level:1,path:["Long–short","Two eighths and quarter"],code:"e e q"},
+    {id:"h q q",level:1,path:["Long–short","Half and two quarters"],code:"h q q"},
+    {id:"q. e",level:2,path:["Dotted","Dotted quarter and eighth"],code:"q. e"},
+    {id:"q. e q. e",level:2,genres:["bossa"],path:["Dotted","Bossa nova bass"],code:"q. e q. e",from:"bossa nova"},
+    {id:"e q e",level:2,genres:["jazz","pop","bossa","blues"],path:["Syncopation","Eighth, quarter, eighth"],code:"e q e"},
+    {id:"q. e rh",level:2,genres:["jazz"],path:["Syncopation","Charleston"],code:"q. e rh",from:"1920s dance bands"},
+    {id:"q. q. q",level:2,genres:["pop","bossa"],path:["Syncopation","3+3+2"],code:"q. q. q",from:"tresillo, heard across Latin, pop and rock"},
+    {id:"q. e q q",level:2,genres:["classical","bossa"],path:["Syncopation","Habanera"],code:"q. e q q",from:"Bizet, Carmen (Habanera)"},
+    {id:"e q q q e",level:2,genres:["pop"],path:["Syncopation","Pop push"],code:"e q q q e",from:"pop piano comping"},
+    {id:"q q q. e",level:2,genres:["pop","blues"],path:["Syncopation","Anticipation"],code:"q q q. e",from:"pop and rock, the last eighth pushes into the next bar"},
+    {id:"s s s s",level:3,path:["Sixteenths","Four sixteenths"],code:"s s s s"},
+    {id:"e s s",level:3,path:["Sixteenths","Gallop"],code:"e s s",from:"Rossini, William Tell Overture"},
+    {id:"s s e",level:3,path:["Sixteenths","Reverse gallop"],code:"s s e"},
+    {id:"e. s",level:3,genres:["blues","pop","classical"],path:["Sixteenths","Dotted eighth and sixteenth"],code:"e. s",from:"marches and rock and roll shuffles"},
+    {id:"s e s",level:3,genres:["pop","bossa"],path:["Sixteenths","Syncopated"],code:"s e s",from:"funk, pop and samba"},
+    {id:"e3 e3 e3",level:3,path:["Triplets","Eighth-note triplets"],code:"e3 e3 e3",from:"Beethoven, Moonlight Sonata, 1st movement"},
+    {id:"q3 e3",level:3,genres:["jazz","blues"],path:["Triplets","Swing / shuffle"],code:"q3 e3",from:"swing and blues shuffles"},
+    {id:"q3 q3 q3",level:3,genres:["jazz","pop","classical"],path:["Triplets","Quarter-note triplets"],code:"q3 q3 q3"},
+    {id:"h q",level:1,genres:["classical","pop"],path:["Three-four","Waltz long–short"],code:"h q",sig:[3],from:"waltz melodies"},
+    {id:"q h",level:1,genres:["classical"],path:["Three-four","Short–long"],code:"q h",sig:[3],from:"Baroque sarabandes"},
+    {id:"h.",level:1,path:["Three-four","Whole bar"],code:"h.",sig:[3]},
+    {id:"q. e q",level:2,genres:["classical"],path:["Three-four","Dotted waltz"],code:"q. e q",sig:[3],from:"Viennese waltzes"},
+    {id:"q e e e e",level:2,genres:["classical"],path:["Three-four","Minuet"],code:"q e e e e",sig:[3],from:"Minuet in G (Petzold)"}
   ];
   const BASE={w:8,h:4,q:2,e:1,s:0.5};   /* lengths in eighths */
   function parseNotes(code){

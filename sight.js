@@ -2,7 +2,12 @@
 const sightGen=(()=>{
   const FIFTHS={C:0,G:1,D:2,A:3,E:4,F:-1,"B♭":-2,"E♭":-3,"A♭":-4},L="CDEFGAB",BASE=[0,2,4,5,7,9,11];
   const CATS={single:"Single notes",intervals:"Intervals",chords:"Chords",inversions:"Inversions",progressions:"Chord progressions",mixed:"Mixed",patterns:"Patterns"};
-  const PROGS={"I–IV–V–I":[0,3,4,0],"I–V–vi–IV":[0,4,5,3],"ii–V–I":[1,4,0,0],"I–vi–IV–V":[0,5,3,4]};
+  /* chord degrees, one per measure, repeating; all in the chosen key */
+  const PROGS={"I–IV–V–I":[0,3,4,0],"I–V–vi–IV":[0,4,5,3],"ii–V–I":[1,4,0,0],"I–vi–IV–V":[0,5,3,4],"I–vi–ii–V":[0,5,1,4],"iii–vi–ii–V":[2,5,1,4],
+    "12-bar blues":[0,3,0,0,3,3,0,0,4,3,0,4],"I–IV–I–V":[0,3,0,4],"vi–IV–I–V":[5,3,0,4],"I–ii–V–I":[0,1,4,0]};
+  /* progressions that suit each style in quick sight reading (the musical styles plan uses the same style ids) */
+  const STYLE_PROGS={jazz:["ii–V–I","I–vi–ii–V","iii–vi–ii–V"],blues:["12-bar blues","I–IV–I–V"],pop:["I–V–vi–IV","vi–IV–I–V","I–vi–IV–V"],
+    classical:["I–IV–V–I","I–ii–V–I","I–vi–IV–V"],bossa:["ii–V–I","I–vi–ii–V","I–ii–V–I"],"":["I–IV–V–I","I–V–vi–IV","ii–V–I","I–vi–IV–V"]};
   const IVS={1:"2nds",2:"3rds",3:"4ths",4:"5ths",5:"6ths",6:"7ths",7:"octaves"};
   const QUAL=["major","minor","minor","major","major","minor","diminished"];
   /* lengths count eighths: a sixteenth is 0.5 and a triplet eighth 2/3. The score is written with 12 divisions per quarter. */
@@ -22,6 +27,8 @@ const sightGen=(()=>{
   function describe(o){
     const hands=[o.hand!=="left"?"RH "+dName(o.right[0])+"–"+dName(o.right[1]):null,o.hand!=="right"?"LH "+dName(o.left[0])+"–"+dName(o.left[1]):null].filter(Boolean);
     const parts=[hands.join(", "),o.key+" major",o.beats+"/4"];
+    /* quick mode keeps one label per genre and difficulty, so its tries group together in Statistics */
+    if(o.quick)return["Quick",(o.styleName||"Any style")+", "+["","easy","medium","hard"][o.diff],...parts].join(" · ");
     if(o.cat==="patterns"){parts.push(o.prog);if(o.hand!=="right")parts.push("LH "+(o.lpat||[]).join(" / "));if(o.hand!=="left")parts.push("RH "+(o.rpat||[]).join(" / "));parts.push("rhythm "+(o.rhythms||[]).join(" / "));if(o.blend)parts.push("blended");if(o.sync&&o.hand==="both")parts.push("hands share the rhythm");return parts.join(" · ")}
     parts.push(lengths(o.lengths)+" notes");
     if(o.cat==="single")parts.push("jumps up to "+IVS[o.jump].replace(/s$/,""));
@@ -32,6 +39,9 @@ const sightGen=(()=>{
     if(o.extra&&(o.cat==="single"||o.cat==="intervals"||o.cat==="mixed"))parts.push("extra sharps/flats");
     return parts.join(" · ");
   }
+  /* what quick mode picked, by name, for the title */
+  function picked(o){const P=window.patternLib,nm=id=>{const p=P.note(id);return p?p.path[p.path.length-1]+" ("+p.code+")":id},rn=id=>{const r=P.rhythm(id);return r?r.path[r.path.length-1]+" ("+r.code+")":id};
+    return[o.prog,o.hand!=="left"?"RH "+o.rpat.map(nm).join(" + ")+" in "+o.rhythms.map(rn).join(" + "):null,o.hand!=="right"?"LH "+o.lpat.map(nm).join(" + ")+" in "+(o.lrhythms||o.rhythms).map(rn).join(" + "):null].filter(Boolean).join(" · ")}
   function chordShapes(o,r,invs,only){
     const [lo,hi]=r,out=[];
     for(let root=lo-7;root<=hi;root++){const deg=degree(o.key,root);if(only!==undefined?deg!==only:!o.quals.includes(QUAL[deg]))continue;
@@ -53,7 +63,7 @@ const sightGen=(()=>{
     return rhythm.map((bar,m)=>{
       const kind=o.cat==="mixed"?pick(["single","intervals","chords"]):o.cat;pending=null;
       let fixed=null;
-      if(kind==="progressions"){const deg=PROGS[o.prog][m%4],c=chordShapes(o,r,o.closest?range(0,o.sevenths?3:2):[0],deg);
+      if(kind==="progressions"){const deg=PROGS[o.prog][m%PROGS[o.prog].length],c=chordShapes(o,r,o.closest?range(0,o.sevenths?3:2):[0],deg);
         if(!c.length)throw Error("The "+o.prog+" progression doesn't fit in that range. Widen it or use closest inversions.");
         const from=lastShape?lastShape.split(",").map(Number):null,cost=s=>from?s.tones.reduce((t,d,i)=>t+Math.abs(d-from[i]),0):Math.abs(s.tones[0]-prev)+s.inv;
         fixed=c.sort((a,b)=>cost(a)-cost(b))[0].tones;lastShape=fixed.join()}
@@ -62,9 +72,9 @@ const sightGen=(()=>{
   }
   /* Patterns category: rhythm cells fill each measure, and note patterns flow through them, across bar lines.
      Each note pattern is placed on the root of the chord in force when it starts. */
-  function rhythmEvents(o){
+  function rhythmEvents(o,list=o.rhythms){
     const full=o.beats*2,P=window.patternLib,events=[];
-    const cells=o.rhythms.map(code=>{const c=P.parseRhythm((P.rhythm(code)||{code}).code);return{code,c,len:c.reduce((t,x)=>t+x.len,0)}})
+    const cells=list.map(code=>{const c=P.parseRhythm((P.rhythm(code)||{code}).code);return{code,c,len:c.reduce((t,x)=>t+x.len,0)}})
       .filter(x=>{const r=P.rhythm(x.code);return r?P.fitsTime(r,o.beats):x.len<=full});
     if(!cells.length)throw Error("None of the chosen rhythms fit a "+o.beats+"/4 bar. Choose one of the rhythms shown for "+o.beats+"/4.");
     /* positions are counted in whole ticks, six to an eighth, so triplets add up exactly */
@@ -95,12 +105,16 @@ const sightGen=(()=>{
     const pats=codes.map(code=>({code,steps:P.parseNotes((P.note(code)||{code}).code)}));
     let cur=null,si=0,prev=lo+Math.floor((hi-lo)/2),inst=0;
     for(const e of events){if(e.rest)continue;
-      if(!cur||si>=cur.steps.length){const f=figure(o,pats),reach=P.reach(f.steps.map(x=>x.n)),deg=PROGS[o.prog][e.m%4];
+      /* a figure is placed on the root of the chord in force. With barAligned it moves to the new chord at each bar line
+         (carrying on from where it was), so every note is heard over the chord it was built on */
+      const newFig=!cur||si>=cur.steps.length,newBar=o.barAligned&&cur&&e.m!==cur.m;
+      if(newFig||newBar){const f=newFig?figure(o,pats):cur,reach=P.reach(f.steps.map(x=>x.n)),deg=PROGS[o.prog][e.m%PROGS[o.prog].length];
         /* prefer a root where the whole figure fits the range; otherwise the one that goes outside it least */
         const over=d=>Math.max(0,lo-(d+reach[0]))+Math.max(0,d+reach[1]-hi);
         const roots=range(lo-reach[1]-7,hi-reach[0]+7).filter(d=>degree(o.key,d)===deg&&d+reach[0]>=5&&d+reach[1]<=56);
         if(!roots.length)throw Error("A pattern doesn't fit on the keyboard. Choose a range nearer the middle.");
-        const root=roots.sort((a,b)=>over(a)-over(b)||Math.abs(a-prev)-Math.abs(b-prev))[0];cur={...f,root};si=0;inst++;prev=root}
+        const root=roots.sort((a,b)=>over(a)-over(b)||Math.abs(a-prev)-Math.abs(b-prev))[0];
+        if(newFig){cur={...f,root,m:e.m};si=0;inst++}else cur={...cur,root,m:e.m};prev=root}
       /* a sharp or flat is counted from the chord root's own major scale, so b7 is always a minor 7th above the root */
       const x=cur.steps[si++],st=x.n,rootPc=BASE[cur.root%7]+keyAlter(o.key,cur.root);e.d=st.map(n=>cur.root+n.step);
       e.alt=st.map((n,k)=>n.alter?((rootPc+BASE[((n.step%7)+7)%7]+n.alter-BASE[e.d[k]%7])%12+18)%12-6:null);e.p=x.src;e.v=cur.v;e.i=inst}
@@ -116,7 +130,18 @@ const sightGen=(()=>{
         const l=pick(fits);if(GROUPS[l]){out.push(...pick(GROUPS[l]));left-=2}else{out.push(l);left-=l}}
       return out});
   }
+  /* notes from the two hands sounding together a semitone (or a minor 9th) apart */
+  function clashes(score){let n=0;
+    for(const m of score.measures){const r=m.notes.filter(x=>x.staff===1),l=m.notes.filter(x=>x.staff!==1);
+      for(const a of r)for(const b of l)if(a.at<b.at+b.dur-1e-6&&b.at<a.at+a.dur-1e-6&&[1,11].includes(((a.midi-b.midi)%12+12)%12))n++}
+    return n}
+  /* with harmony set, a few versions are made and the one where the hands clash least is kept */
   function generate(o){
+    if(!o.harmony||o.hand!=="both")return generateOnce(o);
+    let best=null;for(let k=0;k<12;k++){const x=generateOnce(o),c=clashes(x.score);if(!best||c<best.c)best={x,c};if(!c)break}
+    best.x.clashes=best.c;return best.x;
+  }
+  function generateOnce(o){
     const pat=o.cat==="patterns";
     if(pat){if(!(o.rhythms||[]).length)throw Error("Choose at least one rhythm.");
       if(o.hand!=="right"&&!(o.lpat||[]).length)throw Error("Choose at least one left-hand pattern.");
@@ -126,8 +151,9 @@ const sightGen=(()=>{
     if(["chords","inversions","mixed"].includes(o.cat)&&!o.quals.length)throw Error("Choose at least one chord type.");
     if(o.cat==="inversions"&&!o.invs.filter(i=>i<(o.sevenths?4:3)).length)throw Error("Choose at least one inversion.");
     const full=o.beats*2,rh=pat?null:bars(o),lh=pat?null:o.cat==="progressions"||o.cat==="chords"||o.cat==="inversions"?rh:bars(o);
-    const shared=pat&&o.sync?rhythmEvents(o):null,rhy=()=>shared||rhythmEvents(o);
-    const parts=pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat,rhy()):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat,rhy()):null}
+    /* the left hand may have rhythms of its own (lrhythms); otherwise both hands draw from the same list */
+    const shared=pat&&o.sync?rhythmEvents(o):null,rhy=list=>shared||rhythmEvents(o,list&&list.length?list:o.rhythms);
+    const parts=pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat,rhy()):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat,rhy(o.lrhythms)):null}
       :{1:o.hand!=="left"?hand(o,o.right,rh):null,2:o.hand!=="right"?hand(o,o.left,lh):null};
     const clef=s=>{const r=s===1?o.right:o.left;return(r[0]+r[1])/2>=27?["G",2]:["F",4]};
     const extra=o.extra&&["single","intervals","mixed"].includes(o.cat);
@@ -168,9 +194,9 @@ const sightGen=(()=>{
       const attrs=m===0?`<attributes><divisions>${DIV}</divisions><key><fifths>${FIFTHS[o.key]}</fifths></key><time><beats>${o.beats}</beats><beat-type>4</beat-type></time><staves>2</staves>${[1,2].map(s=>`<clef number="${s}"><sign>${clef(s)[0]}</sign><line>${clef(s)[1]}</line></clef>`).join("")}</attributes>`:"";
       out+=`<measure number="${m+1}">${attrs}${staffXML(1,m)}<backup><duration>${dur(full)}</duration></backup>${staffXML(2,m)}</measure>`}
     const xml=`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${out}</part></score-partwise>`;
-    return{xml,opts:o,label:describe(o),beats:o.beats,score:parseScore(xml),tags:pat?tags:null};
+    return{xml,opts:o,label:describe(o),detail:o.quick?picked(o):"",beats:o.beats,score:parseScore(xml),tags:pat?tags:null};
   }
-  return{generate,describe,CATS,PROGS,IVS,FIFTHS,dName};
+  return{generate,describe,CATS,PROGS,STYLE_PROGS,IVS,FIFTHS,dName};
 })();
 
 window.sightGen=sightGen;
@@ -188,8 +214,12 @@ const sight=(()=>{
   const inFam=p=>(p.path.length>1?p.path.slice(1).join(" › ")+" · ":"")+p.code,
     patChecks=(name,side,on)=>libChecks(name,PL.NOTES.filter(suits(side)),on,inFam);
   const handBox=(h,title,lo,hi)=>`<fieldset id="sr-${h}Box"><legend>${title}</legend><label>One octave <select id="sr-${h}Oct"><option value="">custom</option>${[1,2,3,4,5,6,7].map(o=>`<option value="${o}">C${o} to C${o+1}${o===4?" (from middle C)":""}</option>`).join("")}</select></label><br><label>Lowest <select id="sr-${h}Lo">${noteOptions(lo)}</select></label><label>Highest <select id="sr-${h}Hi">${noteOptions(hi)}</select></label></fieldset>`;
-  $("srSetupBody").innerHTML=`<div class="cards"><fieldset><legend>What to read</legend><label>Category <select id="sr-cat">${Object.entries(G.CATS).filter(([v])=>v!=="patterns").map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}<optgroup label="Patterns">${FAMS.map(f=>`<option value="fam:${esc(f)}">${esc(f)}</option>`).join("")}</optgroup></select></label><br>
-  <label data-for="patterns">Style <select id="sr-style"><option value="">any</option>${PL.GENRES.map(g=>`<option value="${g.id}">${g.name}</option>`).join("")}</select></label><br data-for="patterns">
+  $("srSetupBody").innerHTML=`<style>#srSetupBody [hidden]{display:none!important}#srSetupBody select{max-width:100%}#srSetupBody fieldset{min-width:0}#sr-focusBox label{display:block}#sr-focusBox select{width:100%}</style><div class="tabs" id="sr-modeTabs"><button data-mode="quick">Quick</button><button data-mode="advanced">Advanced</button></div><input type="hidden" id="sr-mode" value="quick"><p id="sr-modeNote"></p><div class="cards"><fieldset><legend>What to read</legend><label>Category <select id="sr-cat">${Object.entries(G.CATS).filter(([v])=>v!=="patterns").map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}<optgroup label="Patterns">${FAMS.map(f=>`<option value="fam:${esc(f)}">${esc(f)}</option>`).join("")}</optgroup></select></label><br>
+  <label data-for="patterns quick">Genre <select id="sr-style"><option value="">any</option>${PL.GENRES.map(g=>`<option value="${g.id}">${g.name}</option>`).join("")}</select></label><br data-for="patterns quick">
+  <label data-for="quick">Difficulty <select id="sr-diff"><option value="1" title="quarters and eighths">easy</option><option value="2" selected title="adds dotted and syncopated rhythms">medium</option><option value="3" title="adds sixteenths and triplets">hard</option></select></label><br data-for="quick">
+  <label data-for="quick">Focus on <select id="sr-focus"><option value="">neither, mix both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></label><br data-for="quick">
+  <span id="sr-focusBox" data-for="quick"><label>Its pattern <select id="sr-focusPat"><option value="">app picks</option>${FAMS.map(f=>`<optgroup label="${esc(f)}"><option value="fam:${esc(f)}">any ${esc(f).toLowerCase()}</option>${PL.NOTES.filter(p=>p.path[0]===f).map(p=>`<option value="${esc(p.id)}">${esc(p.path.slice(1).join(" › ")||f)} · ${esc(p.code)}</option>`).join("")}</optgroup>`).join("")}</select></label><br>
+  <label>Its rhythm <select id="sr-focusRhy"><option value="">app picks</option>${PL.RHYTHMS.map(r=>`<option value="${esc(r.id)}">${esc(r.path.join(" › "))} · ${esc(r.code)}</option>`).join("")}</select></label><br></span>
   <label>Hands <select id="sr-hand"><option value="right">right hand</option><option value="left">left hand</option><option value="both">both hands</option></select></label><br>
   <label>Key <select id="sr-key">${Object.keys(G.FIFTHS).map(k=>`<option value="${k}">${k} major</option>`).join("")}</select></label><label>Time <select id="sr-sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><br>
   <label>Measures <select id="sr-count"><option>4</option><option selected>8</option><option>16</option></select></label><br><div data-for="single intervals chords inversions progressions mixed"><b>Note lengths</b><br>${checks("len",[["8","whole"],["4","half"],["2","quarter"],["1","eighth"],["s","sixteenth"],["t","triplet eighths"]],["4","2"])}</div></fieldset>
@@ -206,7 +236,7 @@ const sight=(()=>{
   <fieldset data-for="patterns" class="pats"><legend>Rhythms</legend>${libChecks("rhy",PL.RHYTHMS,["q","q e e"],PL.name)}<small>Only rhythms that fit the time signature and style are shown.</small></fieldset>
   <fieldset><legend>Practice</legend><label>BPM <input id="sr-bpm" type="number" min="30" max="160" value="60"></label><label><input type="checkbox" id="sr-metro" checked> Metronome</label><label><input type="checkbox" id="sr-inf"> ∞ Infinite mode (new music until you stop)</label><br><label>Look first <select id="sr-look"><option value="0">no</option><option value="10" selected>10 s</option><option value="30">30 s</option></select></label><br><label><input type="checkbox" id="sr-live" checked> Live feedback</label><label><input type="checkbox" id="sr-names"> Note names afterward</label><br><label>Timing adjust (ms) <input id="sr-adj" type="number" step="10" value="0"></label></fieldset></div>
   <div id="sr-summary"></div><button id="sr-open" class="big">Practice ›</button><div id="sr-warn"></div>`;
-  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","style","lfam","bpm","look"],TICKS=["inf","extra","sevenths","closest","metro","live","names","blend","sync"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy"];
+  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","style","lfam","mode","diff","focus","focusPat","focusRhy","bpm","look"],TICKS=["inf","extra","sevenths","closest","metro","live","names","blend","sync"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy"];
   const ticked=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)].filter(e=>e.checked).map(e=>e.value);
   /* ticked boxes the current category, style and time signature show; hidden ones keep their tick for later */
   const boxes=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)],shown=e=>e.parentElement.style.display!=="none";
@@ -217,7 +247,37 @@ const sight=(()=>{
   /* settings saved before pattern families: "Patterns" opens the family of the first right-hand pattern */
   if(!q("cat").value){const p=PL.note(ticked("rpat")[0]);q("cat").value="fam:"+(p?p.path[0]:FAMS[0])}
   function save(){const p={};for(const f of FIELDS)p[f]=q(f).value;for(const f of TICKS)p[f]=q(f).checked;for(const g of GROUPS)p[g]=ticked(g);try{localStorage.setItem("srPrefs",JSON.stringify(p))}catch(e){}}
+  /* quick mode: the genre and difficulty choose a progression, and a pattern and rhythm for each hand, fresh every time.
+     The right hand gets a rhythm at the chosen difficulty; the left hand a steadier one, so the hands fit together. */
+  const any=a=>a[Math.random()*a.length|0],shuffle=a=>[...a].sort(()=>Math.random()-.5);
+  function quickPick(o){
+    const style=q("style").value,diff=+q("diff").value||2;
+    const pool=(side,fam)=>{const l=PL.NOTES.filter(p=>suits(side)(p)&&(!fam||p.path[0]===fam)),st=l.filter(p=>PL.inStyle(p,style));return st.length?st:l};
+    const famsFor=side=>[...new Set(pool(side).map(p=>p.path[0]))];
+    /* a focus hand keeps the pattern and rhythm chosen for it; the other hand gets easy rhythms */
+    const focus=o.hand==="both"||o.hand===q("focus").value?q("focus").value:"",fp=q("focusPat").value,fr=q("focusRhy").value;
+    const fpFam=fp.startsWith("fam:")?fp.slice(4):fp?(PL.note(fp)||{path:[""]}).path[0]:"";
+    const rf=focus==="right"&&fpFam&&famsFor("right").concat(fpFam).includes(fpFam)?fpFam:any(famsFor("right"));
+    const lprefs=[...(o.beats===3&&Math.random()<.5?["Waltz"]:[]),...(LH_PREF[style]||LH_PREF[""])].filter(f=>famsFor("left").includes(f));
+    const lf=focus==="left"&&fpFam?fpFam:o.hand==="left"?any(famsFor("left")):any(lprefs.slice(0,2).length?lprefs.slice(0,2):famsFor("left"));
+    const rhythms=max=>{const l=PL.RHYTHMS.filter(r=>PL.fitsTime(r,o.beats)&&(r.level||1)<=max),st=l.filter(r=>PL.inStyle(r,style));return st.length?st:l};
+    const top=rhythms(diff),atLevel=top.filter(r=>(r.level||1)===diff);
+    let rr=[any(atLevel.length?atLevel:top),...(Math.random()<.5?[any(rhythms(Math.max(1,diff-1)))]:[])].map(r=>r.id);
+    let lr=[any(rhythms(Math.max(1,diff-1))).id];
+    const fit=id=>{const r=PL.rhythm(id);return r&&PL.fitsTime(r,o.beats)};
+    if(focus==="right"){if(fr&&fit(fr))rr=[fr];lr=[any(rhythms(1)).id]}
+    if(focus==="left"){if(fr&&fit(fr))lr=[fr];rr=[any(rhythms(1)).id]}
+    const pats=(side,fam)=>focus===side&&fp&&!fp.startsWith("fam:")?[fp]:shuffle(pool(side,fam)).slice(0,1+(Math.random()<.4)).map(p=>p.id);
+    const g=PL.GENRES.find(x=>x.id===style);
+    return{...o,cat:"patterns",quick:true,diff,style,styleName:g?g.name:"",family:o.hand==="left"?lf:rf,lfam:lf,prog:any(G.STYLE_PROGS[style]||G.STYLE_PROGS[""]),
+      rpat:pats("right",rf),lpat:pats("left",lf),focus,
+      /* a hand playing alone uses the rhythms meant for it */
+      rhythms:o.hand==="left"?lr:[...new Set(rr)],lrhythms:o.hand==="both"?lr:null,blend:false,sync:false,harmony:true,barAligned:true};
+  }
   function options(){
+    const o=advanced();return q("mode").value==="quick"?quickPick(o):o;
+  }
+  function advanced(){
     const span=h=>{const a=+q(h+"Lo").value,b=+q(h+"Hi").value;return[Math.min(a,b),Math.max(a,b)]};
     return{cat:kindOf(q("cat").value),family:famOf(q("cat").value),style:q("style").value,lfam:q("lfam").value,hand:q("hand").value,key:q("key").value,beats:+q("sig").value,measures:+q("count").value,lengths:ticked("len").map(v=>isNaN(v)?v:Number(v)),right:span("right"),left:span("left"),jump:+q("jump").value,ivs:ticked("iv").map(Number),together:q("together").value==="1",extra:q("extra").checked,quals:ticked("qual"),sevenths:q("sevenths").checked,invs:ticked("inv").map(Number),prog:q("prog").value,closest:q("closest").checked,lpat:tickedShown("lpat"),rpat:tickedShown("rpat"),rhythms:tickedShown("rhy"),blend:q("blend").checked,sync:q("sync").checked};
   }
@@ -230,9 +290,19 @@ const sight=(()=>{
     /* offer only the families with types for the hand the category drives, in this style */
     q("cat").querySelectorAll("option[value^='fam:']").forEach(o=>o.hidden=o.disabled=!has(o.value.slice(4),main));
     if(q("cat").selectedOptions[0]&&q("cat").selectedOptions[0].disabled)q("cat").value=q("cat").querySelector("option[value^='fam:']:not([disabled])").value;
-    const c=q("cat").value,kind=kindOf(c),fam=famOf(c);
+    const c=q("cat").value,quick=q("mode").value==="quick",kind=quick?"quick":kindOf(c),fam=famOf(c);
     $("srSetupBody").querySelectorAll("[data-for]").forEach(e=>e.hidden=!e.dataset.for.split(" ").includes(kind));
+    q("modeTabs").querySelectorAll("button").forEach(b=>b.classList.toggle("sel",b.dataset.mode===q("mode").value));
+    q("cat").parentElement.hidden=q("opts").hidden=quick;
+    q("modeNote").innerHTML=quick?"<small>Pick a genre and difficulty (easy: quarters and eighths; medium adds dotted and syncopated rhythms; hard adds sixteenths and triplets). Each exercise picks a chord progression in your key that suits the genre, and a pattern and rhythm for each hand. Choose exact patterns and rhythms under Advanced.</small>":"<small>Choose exactly what to read. Quick picks it for you from a genre.</small>";
     q("rightBox").hidden=q("rpatBox").hidden=h==="left";q("leftBox").hidden=q("lpatBox").hidden=h==="right";
+    if(quick){const fh=q("focus").value;q("focusBox").style.display=fh?"":"none";
+      q("focusPat").querySelectorAll("option[value]:not([value=''])").forEach(op=>{const v=op.value;op.hidden=op.disabled=!!fh&&(v.startsWith("fam:")?!PL.NOTES.some(p=>p.path[0]===v.slice(4)&&suits(fh)(p)):!suits(fh)(PL.note(v)))});
+      q("focusPat").querySelectorAll("optgroup").forEach(g=>g.hidden=![...g.children].some(op=>!op.disabled));
+      if(q("focusPat").selectedOptions[0]&&q("focusPat").selectedOptions[0].disabled)q("focusPat").value="";
+      q("focusRhy").querySelectorAll("option[value]:not([value=''])").forEach(op=>op.hidden=op.disabled=!PL.fitsTime(PL.rhythm(op.value),+q("sig").value));
+      if(q("focusRhy").selectedOptions[0]&&q("focusRhy").selectedOptions[0].disabled)q("focusRhy").value="";
+      const g=PL.GENRES.find(x=>x.id===style);q("summary").textContent="Quick: "+(g?g.name:"any genre")+", "+q("diff").selectedOptions[0].textContent+" · "+G.describe(advanced()).split(" · ").slice(0,3).join(" · ")+" · new patterns and rhythms each time";q("warn").textContent="";lastStyle=style;return}
     if(fam){
       q("lfam").querySelectorAll("option").forEach(o=>o.hidden=o.disabled=!has(o.value,"left"));
       if(!has(q("lfam").value,"left")||(lastStyle!==null&&style!==lastStyle)){const pref=[...(beats===3?["Waltz"]:[]),...(LH_PREF[style]||LH_PREF[""])].find(f=>has(f,"left"));q("lfam").value=pref||q("lfam").querySelector("option:not([disabled])").value}
@@ -249,6 +319,7 @@ const sight=(()=>{
     lastStyle=style;
     q("summary").textContent=(fam||G.CATS[c])+": "+G.describe(options());q("warn").textContent="";
   }
+  q("modeTabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;q("mode").value=b.dataset.mode;refresh();save()});
   $("srSetupBody").addEventListener("change",e=>{const m=e.target.id.match(/^sr-(right|left)(Oct|Lo|Hi)$/);
     if(m){if(m[2]==="Oct"){if(e.target.value){q(m[1]+"Lo").value=7*+e.target.value;q(m[1]+"Hi").value=7*+e.target.value+7}}else q(m[1]+"Oct").value=""}
     refresh();save()});
@@ -261,7 +332,7 @@ const sight=(()=>{
   /* a new exercise with whatever the settings say; false if they can't make one */
   function fresh(){
     stop();let made;try{made=G.generate(options())}catch(e){q("warn").textContent=e.message;q("msg").textContent=e.message;return false}
-    ex=made;marks.clear();painted=[];q("review").innerHTML="";showReview(false);q("title").textContent=(ex.opts.family||G.CATS[ex.opts.cat])+" · "+ex.label;
+    ex=made;marks.clear();painted=[];q("review").innerHTML="";showReview(false);q("title").textContent=ex.opts.quick?(ex.opts.styleName||"Any genre")+" · "+ex.detail:(ex.opts.family||G.CATS[ex.opts.cat])+" · "+ex.label;
     q("msg").textContent=midi?"Look it over, then press Start.":"Connect your piano on the home screen to be scored.";draw();return true}
   function enter(){q("bpm2").value=q("bpm").value;q("metro2").checked=q("metro").checked;screen(true);center();if(!fresh()){screen(false)}}
   function back(){stop();leaveFull();screen(false);showReview(false)}
@@ -295,7 +366,7 @@ const sight=(()=>{
   let timer;const refit=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(mode==="sight"&&onStage()&&view&&!run){painted=[];sizeSheet(view,"fit")}},300)};
   addEventListener("resize",refit);document.addEventListener("fullscreenchange",refit);
   function preset(o){
-    screen(false);
+    screen(false);q("mode").value="advanced";
     if(o.opts){const s=o.opts,first=PL.note(((s.hand==="left"?s.lpat:s.rpat)||[])[0]),lf=PL.note((s.lpat||[])[0]);
       for(const[f,v]of[["cat",s.cat==="patterns"?"fam:"+(s.family||(first?first.path[0]:FAMS[0])):s.cat],["style",s.style||""],["lfam",s.lfam||(lf?lf.path[0]:q("lfam").value)],["hand",s.hand],["key",s.key],["sig",s.beats],["count",s.measures],["jump",s.jump],["together",s.together?"1":"0"],["prog",s.prog],["rightLo",s.right[0]],["rightHi",s.right[1]],["leftLo",s.left[0]],["leftHi",s.left[1]]])q(f).value=v;
       for(const f of["extra","sevenths","closest","blend","sync"])q(f).checked=!!s[f];for(const[g,v]of[["len",s.lengths],["iv",s.ivs],["qual",s.quals],["inv",s.invs],["lpat",s.lpat],["rpat",s.rpat],["rhy",s.rhythms]])if(v)document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=v.map(String).includes(e.value));q("rightOct").value=q("leftOct").value=""}
