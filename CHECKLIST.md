@@ -148,3 +148,9 @@ Press Ctrl+F5 first.
 - [ ] Hands: both hands, tick **Both hands share the rhythm**. Both hands now play on the same beats.
 - [ ] After a few first reads: Statistics → 🧩 Patterns shows a pattern × rhythm grid. Try Families, Groups and Exact patterns, and each hand.
 - [ ] What to practise lists a weak pattern once one is clearly behind, and **Set it up** opens Patterns with only that pattern and rhythm.
+
+## 13. Pattern recognition in songs, free play and improv
+- [ ] Statistics → 🧩 Patterns → "Patterns found in your pieces" lists patterns for every piece, including one you've just added.
+- [ ] Practise a song, then pick the **Songs** source: its patterns get scores.
+- [ ] Free play: set the BPM, play an arpeggio (C E G C) or an Alberti bass (C G E G) a few times, pause for 2 seconds, then check the **Free play** source.
+- [ ] Jazz improv: play a walking bass or a shell voicing, then check the **Jazz improv** source.
