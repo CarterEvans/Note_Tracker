@@ -371,7 +371,7 @@ const sight=(()=>{
   function listenNow(){
     if(!ex)return;if(!view){q("msg").textContent="The sheet music is still loading.";return}
     if(run||looking||again)stop();stopListening();for(const n of painted)colorNote(view,n,null);painted=[];
-    const l=learn.listen(buildTimeline(ex.score),{msq:60000/listenBpm(),view,sound:q("lsound").value,noPedal:true,
+    const l=learn.listen(buildTimeline(ex.score),{msq:60000/listenBpm(),view,sound:q("lsound").value,noPedal:true,detach:true,
       onEnd:why=>{q("listen").textContent="🔊 Listen";q("msg").textContent=why==="no-piano"?"Connect the piano, or choose computer / headset sound.":why==="no-sound"?"This browser can't play sound.":"Press Start when you're ready to play it."}});
     if(!l)return;q("listen").textContent="■ Stop listening";q("msg").textContent="Listening at "+listenBpm()+" BPM. Nothing is scored."+(l.usesPiano?"":" Sound is coming from the computer.")}
   q("listen").onclick=()=>learn.listening()?stopListening():listenNow();
