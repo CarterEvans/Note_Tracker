@@ -4,7 +4,7 @@ const stats=(()=>{
   try{data={...data,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
   /* note-by-note rows take the most room, so only recent tries keep them */
   function trim(){for(const[list,keep]of[[data.songs,200],[data.sight,100]])for(let i=0;i<list.length-keep;i++){delete list[i].notes;delete list[i].pat;delete list[i].pedal}}
-  function save(){trim();try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}}
+  function save(){if(window.patternLib)patternLib.tally(data);trim();try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}}
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,pct=v=>Math.round(v)+"%",day=t=>new Date(t).toLocaleDateString();
   const same=(a,b)=>a.piece===b.piece&&a.hand===b.hand&&a.from===b.from&&a.to===b.to&&a.repeats===b.repeats;
   const full=a=>!a.partial;
@@ -122,7 +122,7 @@ const stats=(()=>{
     d.innerHTML=`<div class="card" style="background:#1c1c1f;color:#eee;max-width:360px;margin:16px"><h3>Delete ${esc(what)}?</h3><p>This can't be undone unless you have a backup.</p><button data-a="backup">Download backup, then delete</button><button data-a="yes">Delete without backup</button><button data-a="no">Cancel</button></div>`;
     document.body.appendChild(d);
     d.querySelectorAll("button").forEach(b=>b.onclick=async()=>{const a=b.dataset.a;if(a!=="no"){if(a==="backup")await backup();
-      const gone=new Set(items);for(const k of kind==="all"?Object.keys(data):[kind])data[k]=kind==="all"?[]:data[k].filter(x=>!gone.has(x));if(kind==="all")localStorage.removeItem("pianoLearn");save();show()}d.remove()});
+      const gone=new Set(items);if(kind!=="all"&&window.patternLib)patternLib.untally(data,kind,items);for(const k of kind==="all"?Object.keys(data):[kind])data[k]=kind==="all"?[]:data[k].filter(x=>!gone.has(x));if(kind==="all")localStorage.removeItem("pianoLearn");save();show()}d.remove()});
   }
   /* delete buttons under the statistics: the exercise on screen, or everything */
   function deleters(body){
