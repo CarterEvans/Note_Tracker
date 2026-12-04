@@ -10,6 +10,8 @@ await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1500);
 await p.evaluate(async()=>{localStorage.removeItem("pianoSpots");localStorage.removeItem("prPrefs");await music.goTo("minuet",{hand:"right",from:1,to:32,speed:60})});
 await p.click('#pr-open');await p.waitForTimeout(2500);
 const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id),out={bad:[]},bad=t=>out.bad.push(t),w=ms=>new Promise(r=>setTimeout(r,ms)),ch=(id,v)=>{const e=q(id);if(typeof v==="boolean")e.checked=v;else e.value=v;e.dispatchEvent(new Event("change"))};
+  /* measures are chosen by clicking the sheet (Carter, 2026-12-04) */
+  const tap=m=>{document.querySelector('.pm[data-m="'+m+'"]').dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,button:0}));window.dispatchEvent(new PointerEvent("pointerup"))},pick=(a,b)=>{tap(a-1);tap(b-1)};
   const score=parseScore(library.get("minuet").xml),R=learn.spotter(buildTimeline(score,{hand:"right"}).notes).steps;
   /* own pace, whole piece, problem spots on: the spotter follows you from the middle */
   ch("metro2",false);ch("spot2",true);q("go").click();out.own=q("live-msg").textContent;
@@ -17,7 +19,7 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   out.found=q("live-msg").textContent;if(!/Found you/.test(out.found+q("beat").textContent))bad("whole piece at own pace didn't find the spot: "+out.found);
   q("go").click();await w(100);
   /* a section at own pace: Learn mode, problem spots logged in the background */
-  ch("from2",3);ch("to2",4);q("go").click();out.section=q("beat").textContent;const sec=learn.follower(buildTimeline(score,{from:2,to:3,hand:"right"}).notes).steps;
+  pick(3,4);out.sect=q("sect").textContent;if(out.sect!=="Measures 3–4")bad("clicking measures 3 and 4 on the sheet didn't choose them: "+out.sect);q("go").click();out.section=q("beat").textContent;const sec=learn.follower(buildTimeline(score,{from:2,to:3,hand:"right"}).notes).steps;
   for(const s of sec){for(const n of s.notes){practice.play(n.midi+(n===sec[2].notes[0]?1:0),60);if(n===sec[2].notes[0])practice.play(n.midi,60)}await w(30)}
   /* starting over part way through wipes the old try's marks (Carter, 2026-12-04) */
   for(const s of sec.slice(0,4)){for(const n of s.notes)practice.play(n.midi,60);await w(30)}
@@ -32,11 +34,13 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   out.marksAfterRestart=[...document.querySelectorAll(".pm")].filter(e=>e.style.boxShadow).length;if(out.marksAfterRestart)bad("starting over left the old run's measure colours");
   q("go").click();await w(100);const d=JSON.parse(localStorage.getItem("pianoSpots")||"{}")["minuet|right"];out.bgLogged=d&&Object.keys(d.m);
   if(!d||!d.m[2]||!d.m[2].wrong)bad("background problem spots didn't log the wrong note in measure 3");
+  q("whole2").click();out.whole=q("sect").textContent;if(out.whole!=="Whole piece")bad("✕ didn't go back to the whole piece");
+  ch("metro2",false);q("go").click();await w(50);tap(4);await w(50);out.clickWhilePlaying=[q("from").value,q("to").value,q("beat").textContent];if(q("from").value!=="5"||!/Measure 5/.test(q("beat").textContent))bad("clicking a measure while practising didn't move there: "+out.clickWhilePlaying);q("go").click();await w(50);q("whole2").click();
   q("spots").click();out.spotsPanel=document.getElementById("prReview").innerText.slice(0,120);if(!/Problem spots/.test(out.spotsPanel))bad("Problem spots button shows nothing");
   /* switches stay in step with setup */
   ch("live2",false);ch("size2","1.2");ch("play2","left");out.sync=[q("live").checked,q("size").value,q("play").value];if(q("live").checked||q("size").value!=="1.2"||q("play").value!=="left")bad("switches not in step with setup");
   /* piano plays the left hand at your own pace (computer sound here): count strikes */
-  let struck=0;const orig=pianoSound.voice;pianoSound.voice=ac=>({on:()=>struck++,stop(){}});ch("from2",1);ch("to2",2);q("go").click();
+  let struck=0;const orig=pianoSound.voice;pianoSound.voice=ac=>({on:()=>struck++,stop(){}});pick(1,2);q("go").click();
   const s2=learn.follower(buildTimeline(score,{from:0,to:1,hand:"right"}).notes).steps;for(const s of s2){for(const n of s.notes)practice.play(n.midi,60);await w(20)}
   q("go").click();pianoSound.voice=orig;out.struck=struck;if(!struck)bad("the piano didn't play the left hand along");
   /* metronome on: timed practice starts with a count-in */
