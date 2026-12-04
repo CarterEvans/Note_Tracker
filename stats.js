@@ -137,25 +137,29 @@ const stats=(()=>{
   }
 
   /* backup: statistics, library, saved recordings and preferences */
-  const EXTRA=["pianoLearn","pianoTakes","ivPrefs","prPrefs","srPrefs","statViews"];
-  function backupFile(name){
+  const EXTRA=["pianoLearn","ivPrefs","prPrefs","srPrefs","statViews"];
+  /* recordings are in their own database (recordings.js) but go into the backup under their old name, so old and new backups match */
+  async function backupFile(name){
     const local={};for(const k of EXTRA){try{local[k]=localStorage.getItem(k)}catch(e){}}
+    const rec=window.recStore&&await recStore.snapshot();if(rec)local.pianoTakes=JSON.stringify(rec);
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"piano-practice",version:1,saved:Date.now(),stats:data,pieces:library.list(),local})],{type:"application/json"}));
     a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
   }
   async function backup(){
-    await library.ready();backupFile("piano-practice-backup-"+new Date().toISOString().slice(0,10)+".json");
+    await library.ready();await backupFile("piano-practice-backup-"+new Date().toISOString().slice(0,10)+".json");
     try{localStorage.setItem("lastBackup",String(Date.now()))}catch(e){}
     $("backupMsg").textContent="Backup downloaded.";storageNote();
   }
   async function restore(file){
     let b;try{b=JSON.parse(await file.text());if(b.app!=="piano-practice"||!b.stats||!Array.isArray(b.stats.songs))throw Error()}catch(e){$("backupMsg").textContent="That file isn't a Piano Practice backup.";return}
     if(!confirm("Replace the statistics, recordings, Learn history and settings on this device with the backup"+(b.saved?" from "+day(b.saved):"")+"?\n\nSongs in the backup are added to your library. Songs that are only on this device are kept.\n\nA copy of what's on this device now downloads first, in case you want it back."))return;
-    try{await library.ready();backupFile("piano-practice-before-restore-"+new Date().toISOString().slice(0,10)+".json");
+    try{await library.ready();await backupFile("piano-practice-before-restore-"+new Date().toISOString().slice(0,10)+".json");
       await library.restore((b.pieces||[]).filter(p=>p&&p.id&&typeof p.xml==="string"));
       data={songs:[],sight:[],intervals:[],improv:[],...b.stats};save();
       /* a key the backup didn't have is cleared, so the device matches the backup */
       for(const k of EXTRA)if(b.local&&typeof b.local[k]==="string")localStorage.setItem(k,b.local[k]);else localStorage.removeItem(k);
+      let tk=null;try{tk=JSON.parse(b.local&&b.local.pianoTakes)}catch(e){}
+      await recStore.replace(tk&&Array.isArray(tk.takes)?tk.takes:[],tk&&tk.count);localStorage.removeItem("pianoTakes");
       if(saveFailed)throw Error("full");
       location.reload();
     }catch(e){$("backupMsg").textContent=e.message==="full"?"The backup is too big for this browser's storage. Some of it wasn't restored. The copy that just downloaded has what was here before.":"That file couldn't be fully restored. The copy that just downloaded has what was here before."}
@@ -167,7 +171,7 @@ const stats=(()=>{
     const LIMIT=5e6,share=Math.round(100*total/LIMIT),part=k=>Math.round(100*(used[k]||0)/LIMIT)+"%";
     let last=0;try{last=+localStorage.getItem("lastBackup")||0}catch(e){}
     const old=Date.now()-last>14*864e5,warn=share>=80||saveFailed||window.takesSaveFailed;
-    el.innerHTML="<p"+(warn?" class='warn'":"")+">Browser storage: about "+share+"% used (recordings "+part("pianoTakes")+", statistics "+part("pianoStats")+", Learn "+part("pianoLearn")+").</p>"
+    el.innerHTML="<p"+(warn?" class='warn'":"")+">Browser storage: about "+share+"% used (statistics "+part("pianoStats")+", Learn "+part("pianoLearn")+"). Recordings and songs are kept separately, with much more room.</p>"
       +(saveFailed?"<p class='warn'>Your latest statistics couldn't be saved because storage is full.</p>":"")
       +(window.takesSaveFailed?"<p class='warn'>Your latest recording couldn't be saved because storage is full.</p>":"")
       +(share>=80?"<p class='warn'>Storage is nearly full. Download a backup, then delete old recordings or tries.</p>":"")

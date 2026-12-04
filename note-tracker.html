@@ -30,7 +30,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 /* home: free play */
 #play{position:fixed;inset:0;display:flex;flex-direction:column;background:#14161c}#play[hidden],.drop[hidden]{display:none}
 #topBar{display:flex;align-items:center;gap:8px;padding:6px 10px;flex-wrap:wrap}#topBar b{margin-right:auto;font-size:20px}#homeStatus{font-size:13px;color:#aaa}#topBar .icon{font-size:22px;padding:4px 14px}
-.drop{position:absolute;right:10px;top:58px;z-index:4;background:#1e222d;border:1px solid #555;border-radius:12px;padding:10px;width:min(300px,calc(100% - 20px));max-height:70vh;overflow:auto;box-shadow:0 8px 30px #000a}.drop button{display:block;width:100%;margin:6px 0}.drop #midiCheck,.drop #status{font-size:13px;color:#aaa}
+.drop{position:absolute;right:10px;top:58px;z-index:4;background:#1e222d;border:1px solid #555;border-radius:12px;padding:10px;width:min(300px,calc(100% - 20px));max-height:70vh;overflow:auto;box-shadow:0 8px 30px #000a}.drop button{display:block;width:100%;margin:6px 0}.drop #midiCheck,.drop #status,.drop #recFolderMsg{font-size:13px;color:#aaa}
 #space{flex:1;min-height:0}#inv{min-height:22px;color:#9fc3ff;font-size:16px}#recent{min-height:78px;color:#aaa;font-size:17px;line-height:26px}#recent div:nth-child(2){opacity:.75}#recent div:nth-child(3){opacity:.55}#recent small{color:#7f93b5}#dock{display:flex;align-items:flex-end;gap:12px;padding:0 10px;flex-wrap:wrap}#rc{text-align:left;margin:0 0 4px}#rc #rec{margin-left:0}#names{flex:1;min-width:160px;margin-bottom:8px}
 .rcRow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.stepper{display:inline-flex;align-items:stretch;vertical-align:middle;border:1px solid #555;border-radius:8px;overflow:hidden}#rc .stepper input{width:56px;border:0;border-radius:0;padding:6px;text-align:center;font:inherit;-moz-appearance:textfield}.stepper input::-webkit-inner-spin-button{-webkit-appearance:none}.arrows{display:flex;flex-direction:column}.arrows button{margin:0;border:0;border-radius:0;padding:0 8px;font-size:11px;line-height:18px;flex:1;touch-action:none}
 #sigBtn{margin:0;padding:2px 6px;background:#fff;border:1px solid #555;line-height:0}
@@ -45,7 +45,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 <div id="free"><section id="play">
 <div id="topBar"><b>Piano Practice</b><span id="homeStatus">Not connected.</span><button id="homeConnect">Connect piano</button><button id="menuBtn" class="icon" aria-label="Menu" title="Menu">☰</button><button id="gearBtn" class="icon" aria-label="Settings" title="Settings">⚙</button></div>
 <div id="menu" class="drop" hidden><button id="goIv">Interval practice</button><button id="goMusic">Music practice</button><button id="goSight">Sight reading</button><button id="goImprov">Jazz improv</button><button id="goRec">Saved recordings</button></div>
-<div id="settings" class="drop" hidden><button id="goStats">📊 Statistics</button><button id="connect">Connect piano</button><div id="status">Not connected.</div><div id="midiCheck"></div><div id="tm"><label>Timing adjust (ms) <input id="adj" type="number" value="0" step="10"></label></div><button id="csv">Export CSV</button><button id="clear">Clear</button><button id="ped">Pedal: up</button></div>
+<div id="settings" class="drop" hidden><button id="goStats">📊 Statistics</button><button id="connect">Connect piano</button><div id="status">Not connected.</div><div id="midiCheck"></div><div id="tm"><label>Timing adjust (ms) <input id="adj" type="number" value="0" step="10"></label></div><div id="recFolder"><button id="recFolderBtn">Save recordings to a folder…</button><button id="recFolderOff" hidden>Stop saving to the folder</button><div id="recFolderMsg"></div></div><button id="csv">Export CSV</button><button id="clear">Clear</button><button id="ped">Pedal: up</button></div>
 <div id="space"></div>
 <div id="dock"><div id="rc"><button id="rec" title="Shift+R">● Record</button> <small>Shift+R</small>
 <div class="rcRow"><div><label class="metro"><input id="click" type="checkbox" checked> Metronome</label> <span class="stepper"><input id="bpm" type="number" min="40" max="200" value="80" aria-label="Beats per minute"><span class="arrows"><button type="button" data-d="1" aria-label="Faster">▲</button><button type="button" data-d="-1" aria-label="Slower">▼</button></span></span> bpm</div>
@@ -77,7 +77,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 <div class="opts"><label>Progression <select id="im-prog"><option value="blues">12-bar blues</option><option value="major">Major ii–V–I</option><option value="minor">Minor ii–V–i</option></select></label><label>Key <select id="im-key"></select></label><br><label>BPM <input id="im-bpm" type="number" min="40" max="220" value="100"></label><label>Time <select id="im-sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><label>Times through <select id="im-chor"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label><br><label><input type="checkbox" id="im-swing" checked> Swing</label><label><input type="checkbox" id="im-back" checked> P-225 backing chords</label><br><label><input type="checkbox" id="im-metro" checked> Metronome</label><label><input type="checkbox" id="im-two" checked> Click on 2 and 4 (4/4)</label><br><label>Timing adjust (ms) <input id="im-adj" type="number" step="10" value="0"></label></div>
 <div id="im-form"></div><button id="im-go" class="big">▶ Start</button><div id="im-beat"></div><div id="im-chord"></div><div id="im-tones"></div><div id="im-next"></div><div id="im-msg"></div><div id="improvPiano"></div><div id="im-review"></div><div id="im-replayBox" hidden><button id="im-replay">▶ Replay</button><div id="im-pos"></div></div><div id="im-sheet" class="osmd" hidden></div></div>
 <div id="saveBox" hidden><div><h3>Save this recording?</h3><label>Name <input id="saveName" maxlength="60"></label><p id="saveInfo"></p><button id="saveNo">Discard</button><button id="saveYes">Save</button></div></div>
-<script src="library.js"></script>
+<script src="library.js"></script><script src="recordings.js"></script>
 <script>
 const N=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 const T=[["",[0,4,7]],["m",[0,3,7]],["dim",[0,3,6]],["aug",[0,4,8]],["sus2",[0,2,7]],["sus4",[0,5,7]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["dim7",[0,3,6,9]],["6",[0,4,7,9]],["m6",[0,3,7,9]],["add9",[0,2,4,7]],["9",[0,2,4,7,10]],["maj9",[0,2,4,7,11]],["m9",[0,2,3,7,10]]];
@@ -131,8 +131,21 @@ let mode="free",ready=false;
 const timed=(()=>{
 let on_=false,t0=0,e8=375,beats=4,rc=null,audio,loop,nextClick=0,a0=0,pendingTake=null,takes=[],count=0,open=null,pl=null;
 const KEY="pianoTakes";
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d){takes=d.takes||[];count=d.count||takes.length}}catch(e){}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify({takes,count}));$("saveNote").textContent="";window.takesSaveFailed=false;return true}catch(e){window.takesSaveFailed=true;$("saveNote").textContent="This browser couldn't store your recordings. They'll be lost when the page closes.";return false}}
+/* recordings live in the browser's database (recordings.js); this loads them, moving any old ones out of localStorage */
+recStore.load().then(d=>{const ids=new Set(d.takes.map(t=>t.id));takes=recStore.order([...takes.filter(t=>!ids.has(t.id)),...d.takes]);count=Math.max(count,d.count);list();folderUI()})
+  .catch(()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d){takes=d.takes||[];count=d.count||takes.length}}catch(e){}list();failed()});
+function failed(){window.takesSaveFailed=true;$("saveNote").textContent="This browser couldn't store your recordings. They'll be lost when the page closes.";return false}
+/* saves one recording, then copies it to the chosen folder (asking to allow the folder again if needed, since this runs from a click) */
+async function keep(tk){try{await recStore.put(tk);await recStore.setCount(count)}catch(e){failed();return{ok:false}}
+  window.takesSaveFailed=false;$("saveNote").textContent="";if(!recStore.folderName())return{ok:true};
+  const copied=await recStore.write(tk,true);if(!copied)$("saveNote").textContent="Saved here, but it couldn't be copied to your folder. Open ⚙ and choose the folder again.";return{ok:true,copied}}
+function folderUI(msg){const has=recStore.folderName();if(!recStore.canFolder){$("recFolderBtn").hidden=true;$("recFolderMsg").textContent="Saving recordings to a folder needs Chrome or Edge on a computer.";return}
+  $("recFolderBtn").textContent=has?"Change recordings folder…":"Save recordings to a folder…";$("recFolderOff").hidden=!has;
+  $("recFolderMsg").textContent=msg||(has?"Each recording is also saved to “"+has+"” as .json (to bring it back) and .mid (to open in other music apps).":"Keep a copy of every recording on your computer.")}
+$("recFolderBtn").onclick=async()=>{let r;try{r=await recStore.choose(takes)}catch(e){if(e.name!=="AbortError")folderUI("That folder couldn't be used. Try another one.");return}
+  if(r.found.length){takes=recStore.order([...takes,...r.found]);count=Math.max(count,takes.length);recStore.setCount(count).catch(()=>{});list()}
+  folderUI("Copied "+r.copied+" recording"+(r.copied===1?"":"s")+" to “"+r.name+"”."+(r.found.length?" Brought back "+r.found.length+" from the folder.":"")+" New ones will be saved there too.")};
+$("recFolderOff").onclick=async()=>{await recStore.forget().catch(()=>{});folderUI("Recordings will only be kept in this browser. Files already in the folder stay there.")};
 const rel=()=>performance.now()-t0-(+$("adj").value||0);
 const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 function click(time,accent){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=accent?1500:1000;g.gain.setValueAtTime(.3,time);g.gain.exponentialRampToValueAtTime(.001,time+.05);o.connect(g).connect(audio.destination);o.start(time);o.stop(time+.06)}
@@ -151,7 +164,8 @@ function stop(){if(!on_)return;const t=Math.max(0,rel());for(const x of rc.notes
 function noteOn(n,v){if(!on_)return;off(n);let t=rel();if(t<-e8/2)return;t=Math.max(0,t);const x={n,v,s:Math.round(t/e8),end:null};rc.notes.push(x);rc.ev.push([t,1,n,v])}
 function off(n){if(!on_)return;const t=Math.max(0,rel());for(const x of rc.notes)if(x.n===n&&x.end==null)close(x,t)}
 function pedalMark(v){if(!on_)return;const t=Math.max(0,rel());rc.ev.push([t,2,v?1:0]);rc.peds.push({k:Math.round(t/e8),s:v?"Ped.":"✱"})}
-$("saveYes").onclick=()=>{count++;takes.unshift({...pendingTake,id:Date.now()+"-"+count,name:$("saveName").value.trim()||"Recording "+count});pendingTake=null;$("saveBox").hidden=true;const ok=persist();$("beat").textContent=ok?"Saved. See ☰ → Saved recordings.":"Kept for now. See ☰ → Saved recordings.";open=takes[0].id;list()};
+$("saveYes").onclick=async()=>{count++;const tk={...pendingTake,id:Date.now()+"-"+count,name:$("saveName").value.trim()||"Recording "+count};takes.unshift(tk);pendingTake=null;$("saveBox").hidden=true;open=tk.id;list();
+  const r=await keep(tk);$("beat").textContent=(r.ok?r.copied?"Saved, with a copy in your folder.":"Saved.":"Kept for now.")+" See ☰ → Saved recordings."};
 $("saveNo").onclick=()=>{pendingTake=null;$("saveBox").hidden=true;$("beat").textContent="Recording discarded."};
 function split(pos,len,bar,rest){const out=[];while(len>0){const at=pos%bar;let d;if(rest&&at===0&&len>=bar){d=bar;out.push({pos,d,full:true})}else{d=at%2?1:[8,6,4,3,2,1].find(v=>v<=Math.min(len,bar-at)&&!(rest&&(v===6||v===3)));out.push({pos,d})}pos+=d;len-=d}return out}
 function voice(list,total,bar){const starts=[...new Set(list.map(x=>x.s))].sort((a,b)=>a-b),out=[];let at=0;
@@ -230,15 +244,14 @@ function list(){drop();const box=$("sheets");box.innerHTML="";if(!takes.length){
     q(".pp").onclick=()=>pl.playing?pause():resume();
     q(".bar").oninput=e=>{pl.drag=true;seek(+e.target.value);pl.drag=false};
     view.svg.onclick=e=>{const x=e.clientX-view.svg.getBoundingClientRect().left,bar=view.beats*2,m=Math.max(0,Math.floor((x-78)/(bar*32+22)));seek(m*bar*30000/view.bpm)};
-    q(".ren").onclick=()=>{const n=prompt("New name",tk.name);if(n&&n.trim()){tk.name=n.trim();persist();list()}};
-    q(".del").onclick=()=>{if(confirm('Delete "'+tk.name+'"? This cannot be undone.')){takes.splice(takes.indexOf(tk),1);open=null;persist();list()}};
+    q(".ren").onclick=()=>{const n=prompt("New name",tk.name);if(n&&n.trim()){tk.name=n.trim();keep(tk);list()}};
+    q(".del").onclick=()=>{if(confirm('Delete "'+tk.name+'"?'+(recStore.folderName()&&tk.file?" Its files in your recordings folder are deleted too.":"")+" This cannot be undone.")){takes.splice(takes.indexOf(tk),1);open=null;recStore.del(tk.id).catch(failed);recStore.remove(tk,true);list()}};
     paintPlay();show();center()}}
 function refresh(){if(open&&pl){pl.ui&&pl.tk.view.isConnected;const slot=$("sheets").querySelector(".pianoSlot");if(slot){slot.appendChild($("scroll"));sheetRender(pl.tk);show();paintPlay();center()}}}
 function leaveTab(){pause();$("freePiano").appendChild($("scroll"));render()}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
 addEventListener("pagehide",pause);
 $("rec").onclick=()=>on_?stop():start();
-list();
 return{on:noteOn,off,pedal:pedalMark,stop(){stop();pause()},refresh,leaveTab,lit:()=>pl&&pl.playing?{notes:[...new Set([...pl.keys,...pl.sus])],ped:pl.ped}:null,clear(){stop();pause()}}})();
 ready=true;
 /* some computers deliver each key press more than once; a key can't really be struck twice within 30 ms */
