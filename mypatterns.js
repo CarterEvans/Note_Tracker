@@ -43,7 +43,10 @@ const myPatterns=(()=>{
 <label>Rhythm <input type="text" id="mp-${k}-rcode" class="mpcode" spellcheck="false" placeholder="e.g. q e e"></label> <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}-saveRhy" checked> Save its rhythm too</label><div id="mp-${k}-sheet"></div></div>`).join("")}</div>
 <button id="mp-save" class="big">Save</button><div id="mp-msg"></div>
 <small>Pattern code: numbers count from the root (1 root, 3 third, 5 fifth, 8 the root an octave up), [ ] are notes played together, ' raises a note an octave. With “Same intervals in every key” ticked, the pattern is moved as a whole to any key or chord: same inversion, same distances between the keys you pressed (C E G becomes D F# A on D). Unticked, plain numbers follow the key instead (on D in C major, 1 3 5 becomes D F A) and only b and # stay fixed. You can edit the code before saving.</small></fieldset>
-<h3>Your patterns</h3><div class="tabs" id="mp-logTabs"><button data-log="notes">Note patterns</button><button data-log="rhythms">Rhythm patterns</button><button data-log="both">Notes + rhythm</button></div><label>🔊 plays them in <select id="mp-hearKey">${PC.map((p,i)=>`<option value="${i}">${p} major</option>`).join("")}</select></label><div id="mp-list"></div>`;
+<h3>Your patterns</h3><details id="mp-syncBox" style="text-align:left;margin:6px 0"><summary>☁ Same patterns in every browser: <span id="mp-syncState"></span></summary>
+<p><small>Type the same sync code in each browser you play in (piano computer, laptop, phone) and your saved patterns and rhythms stay the same in all of them. Keep the code to yourself: anyone with it can see and change the library.</small></p>
+<label>Sync code <input type="text" id="mp-syncCode" spellcheck="false" autocomplete="off" style="width:22em;font-family:ui-monospace,monospace"></label>
+<button id="mp-syncUse">Use this code</button><button id="mp-syncNew">Make a new code</button><button id="mp-syncOff">Stop syncing here</button><button id="mp-syncNow">Sync now</button><div id="mp-syncMsg"></div></details><div class="tabs" id="mp-logTabs"><button data-log="notes">Note patterns</button><button data-log="rhythms">Rhythm patterns</button><button data-log="both">Notes + rhythm</button></div><label>🔊 plays them in <select id="mp-hearKey">${PC.map((p,i)=>`<option value="${i}">${p} major</option>`).join("")}</select></label><div id="mp-list"></div>`;
   document.body.insertBefore(page,document.getElementById("saveBox"));
   $$("back").onclick=()=>go("home");
 
@@ -322,9 +325,18 @@ const myPatterns=(()=>{
   $$("exact").onchange=()=>{for(const k in touched)touched[k].code=false;draw()};
   $$("bpm").oninput=()=>{$$("detect").checked=false;draw()};$$("detect").onchange=draw;
   addEventListener("patternlib-change",list);
+  /* sharing the library across browsers (pattern-sync.js) */
+  const S=window.patternSync;
+  function syncView(){if(!S){$$("syncBox").hidden=true;return}const st=S.status(),c=S.code();
+    $$("syncState").textContent=c?(st.ok===false?"problem":"on"):"off";$$("syncMsg").textContent=st.msg;$$("syncMsg").className=st.ok===false?"warn":"";
+    if(document.activeElement!==$$("syncCode"))$$("syncCode").value=c;$$("syncOff").hidden=$$("syncNow").hidden=!c}
+  if(S){$$("syncUse").onclick=()=>{if(!S.use($$("syncCode").value)){$$("syncMsg").textContent="A sync code needs at least 12 characters.";return}syncView()};
+    $$("syncNew").onclick=()=>{if(S.code()&&!confirm("Switch this browser to a new, empty shared library? Your patterns here are kept and copied into it."))return;S.use(S.newCode());syncView()};
+    $$("syncOff").onclick=()=>{S.use("");syncView()};$$("syncNow").onclick=()=>S.sync();
+    addEventListener("patternsync-status",syncView)}
   $$("logTabs").onclick=e=>{const b=e.target.closest("button");if(b){log=b.dataset.log;list()}};
 
-  function enter(){const b=document.getElementById("bpm");if(b&&+b.value)$$("bpm").value=b.value;list();draw()}
+  function enter(){syncView();const b=document.getElementById("bpm");if(b&&+b.value)$$("bpm").value=b.value;list();draw()}
   function leave(){stopHear();held.clear()}
   return{play,off,enter,leave,reset,codeFor,degree};
 })();

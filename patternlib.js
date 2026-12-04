@@ -157,7 +157,9 @@ const patternLib=(()=>{
      Kept in this browser under localStorage "myPatterns" as {notes:[...],rhythms:[...]}, each entry shaped like the ones
      above plus mine:true and a "made" date. Their ids start "mine:" and never change, like the library's. */
   const MINE_KEY="myPatterns",MINE_FAM="Carter created patterns",MINE_RFAM="Carter created rhythms";
-  const mineStore=()=>{try{const m=JSON.parse(localStorage.getItem(MINE_KEY));return{notes:Array.isArray(m&&m.notes)?m.notes:[],rhythms:Array.isArray(m&&m.rhythms)?m.rhythms:[]}}catch(e){return{notes:[],rhythms:[]}}};
+  /* "edited" stamps each change and "deleted" remembers removed ids with when, so two browsers' copies can be merged
+     (pattern-sync.js) */
+  const mineStore=()=>{try{const m=JSON.parse(localStorage.getItem(MINE_KEY));return{notes:Array.isArray(m&&m.notes)?m.notes:[],rhythms:Array.isArray(m&&m.rhythms)?m.rhythms:[],deleted:m&&m.deleted&&typeof m.deleted==="object"?m.deleted:{}}}catch(e){return{notes:[],rhythms:[],deleted:{}}}};
   function loadMine(){
     for(const L of[NOTES,RHYTHMS])for(let i=L.length-1;i>=0;i--)if(L[i].mine)L.splice(i,1);
     const m=mineStore();
@@ -165,19 +167,19 @@ const patternLib=(()=>{
     for(const r of m.rhythms)try{parseRhythm(r.code);RHYTHMS.push({...r,mine:true})}catch(e){}
     compiled=null;
   }
-  function saveMine(m){
+  function saveMine(m,from){
     try{localStorage.setItem(MINE_KEY,JSON.stringify(m))}catch(e){return false}
-    loadMine();try{dispatchEvent(new Event("patternlib-change"))}catch(e){}return true;
+    loadMine();try{dispatchEvent(new CustomEvent("patternlib-change",{detail:{from:from||"here"}}))}catch(e){}return true;
   }
   const newId=()=>"mine:"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   const mine={
     FAMILY:MINE_FAM,RFAMILY:MINE_RFAM,list:mineStore,
     /* adds a note pattern: {name, group?, code, hand, rhythm?} — returns the saved entry */
     add({name,group,code,desc,hand="any",rhythm,rhythmId,bpm,genres,exact,played,pair}){
-      parseNotes(code);const m=mineStore(),p={id:newId(),path:[MINE_FAM,...(group?[group]:[]),name],code,hand,made:Date.now()};
+      parseNotes(code);const m=mineStore(),p={id:newId(),path:[MINE_FAM,...(group?[group]:[]),name],code,hand,made:Date.now(),edited:Date.now()};
       if(exact)p.exact=true;if(desc)p.desc=desc;if(played&&played.length)p.played=played;if(pair)p.pair=pair;if(rhythmId)p.rhythmId=rhythmId;if(bpm)p.bpm=bpm;if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
     addRhythm({name,code,level=2}){
-      parseRhythm(code);const m=mineStore(),r={id:newId(),path:[MINE_RFAM,name],code,level,made:Date.now()};m.rhythms.push(r);return saveMine(m)?r:null},
+      parseRhythm(code);const m=mineStore(),r={id:newId(),path:[MINE_RFAM,name],code,level,made:Date.now(),edited:Date.now()};m.rhythms.push(r);return saveMine(m)?r:null},
     /* changes the name, group, code or hand of one of them; its id (and so its statistics) stays */
     edit(id,{name,group,code,hand,desc,rhythm,rhythmId}){
       const m=mineStore(),p=m.notes.find(x=>x.id===id)||m.rhythms.find(x=>x.id===id);if(!p)return false;
@@ -186,9 +188,11 @@ const patternLib=(()=>{
       if(hand&&!isR)p.hand=hand;if(desc!==undefined){if(desc)p.desc=desc;else delete p.desc}
       /* a note pattern's rhythm (and the rhythm entry it links to); a rhythm entry's new code is copied to the patterns linked to it */
       if(!isR&&rhythm!==undefined){if(rhythm){parseRhythm(rhythm);p.rhythm=rhythm;if(rhythmId)p.rhythmId=rhythmId;else delete p.rhythmId}else{delete p.rhythm;delete p.rhythmId}}
-      if(isR&&code!==undefined)for(const q of m.notes)if(q.rhythmId===id)q.rhythm=code;
-      return saveMine(m)},
-    remove(id){const m=mineStore();m.notes=m.notes.filter(x=>x.id!==id);m.rhythms=m.rhythms.filter(x=>x.id!==id);return saveMine(m)},
+      if(isR&&code!==undefined)for(const q of m.notes)if(q.rhythmId===id){q.rhythm=code;q.edited=Date.now()}
+      p.edited=Date.now();return saveMine(m)},
+    remove(id){const m=mineStore();m.notes=m.notes.filter(x=>x.id!==id);m.rhythms=m.rhythms.filter(x=>x.id!==id);m.deleted[id]=Date.now();return saveMine(m)},
+    /* the whole store at once, from a sync (from: "sync", so the sync doesn't answer its own change) */
+    replace(m,from){return saveMine({notes:m.notes||[],rhythms:m.rhythms||[],deleted:m.deleted||{}},from)},
     reload:loadMine
   };
    /* lengths in eighths */
