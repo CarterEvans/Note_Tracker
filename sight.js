@@ -362,9 +362,22 @@ const sight=(()=>{
           showReview(true);if(info&&info.praise)stats.cheer(info.praise)}})};
     if(left){q("msg").textContent="Study the music: "+left+"s";looking=setInterval(()=>{if(--left<=0)go();else q("msg").textContent="Study the music: "+left+"s"},1000)}else go();
   }
-  q("open").onclick=enter;$("srBack").onclick=back;q("new").onclick=()=>fresh();q("go").onclick=()=>run||looking||again?stop():start();
+  /* ---- Listen: plays the exercise at the BPM shown (piano if connected, else the computer), ungraded, with the sheet following ---- */
+  q("new").insertAdjacentHTML("afterend",`<button id="sr-listen" title="Hear the exercise. Nothing is scored.">🔊 Listen</button><select id="sr-lsound" title="Where the sound comes from"><option value="auto">piano if connected</option><option value="piano">piano</option><option value="computer">computer / headset</option></select>`);
+  try{q("lsound").value=localStorage.getItem("srListenSound")||"auto"}catch(e){}
+  q("lsound").onchange=()=>{try{localStorage.setItem("srListenSound",q("lsound").value)}catch(e){}};
+  const listenBpm=()=>Math.min(160,Math.max(30,+q("bpm").value||60));
+  function stopListening(){if(learn.listening())learn.stopListen();q("listen").textContent="🔊 Listen"}
+  function listenNow(){
+    if(!ex)return;if(!view){q("msg").textContent="The sheet music is still loading.";return}
+    if(run||looking||again)stop();stopListening();for(const n of painted)colorNote(view,n,null);painted=[];
+    const l=learn.listen(buildTimeline(ex.score),{msq:60000/listenBpm(),view,sound:q("lsound").value,
+      onEnd:why=>{q("listen").textContent="🔊 Listen";q("msg").textContent=why==="no-piano"?"Connect the piano, or choose computer / headset sound.":why==="no-sound"?"This browser can't play sound.":"Press Start when you're ready to play it."}});
+    if(!l)return;q("listen").textContent="■ Stop listening";q("msg").textContent="Listening at "+listenBpm()+" BPM. Nothing is scored."+(l.usesPiano?"":" Sound is coming from the computer.")}
+  q("listen").onclick=()=>learn.listening()?stopListening():listenNow();
+  q("open").onclick=enter;$("srBack").onclick=()=>{stopListening();back()};q("new").onclick=()=>{stopListening();fresh()};q("go").onclick=()=>{stopListening();run||looking||again?stop():start()};
   q("res").onclick=()=>showReview(true);$("srClose").onclick=()=>showReview(false);$("srFs").onclick=toggleFull;
-  q("bpm2").onchange=()=>{q("bpm").value=q("bpm2").value;save();if(run||looking){cancel();start()}};
+  q("bpm2").onchange=()=>{q("bpm").value=q("bpm2").value;save();if(learn.listening())learn.setListenSpeed(60000/listenBpm());if(run||looking){cancel();start()}};
   q("metro2").onchange=()=>{q("metro").checked=q("metro2").checked;save()};
   let timer;const refit=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(mode==="sight"&&onStage()&&view&&!run){painted=[];sizeSheet(view,"fit")}},300)};
   addEventListener("resize",refit);document.addEventListener("fullscreenchange",refit);
@@ -376,6 +389,6 @@ const sight=(()=>{
     else{q("cat").value=o.cat==="patterns"?"fam:"+FAMS[0]:o.cat;q("hand").value=o.hand;if(o.lo!==undefined){q(o.hand+"Lo").value=o.lo;q(o.hand+"Hi").value=o.hi;q(o.hand+"Oct").value=""}}
     refresh();save();q("warn").textContent="Filled in from your practice suggestion."}
   return{preset,enter(){if(onStage()&&ex)draw()},
-    leave(){stop();leaveFull();marks.clear();screen(false);showReview(false)},play(n){run&&run.note(n)},color:n=>marks.get(n),generate:G.generate};
+    leave(){if(learn.listening())learn.stopListen();stop();leaveFull();marks.clear();screen(false);showReview(false)},play(n){run&&run.note(n)},color:n=>marks.get(n),generate:G.generate};
 })();
 window.sight=sight;
