@@ -79,7 +79,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 <script src="library.js"></script><script src="recordings.js"></script>
 <script>
 const N=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
-const T=[["",[0,4,7]],["m",[0,3,7]],["dim",[0,3,6]],["aug",[0,4,8]],["sus2",[0,2,7]],["sus4",[0,5,7]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["dim7",[0,3,6,9]],["6",[0,4,7,9]],["m6",[0,3,7,9]],["add9",[0,2,4,7]],["9",[0,2,4,7,10]],["maj9",[0,2,4,7,11]],["m9",[0,2,3,7,10]]];
+const T=[["",[0,4,7]],["m",[0,3,7]],["dim",[0,3,6]],["aug",[0,4,8]],["sus2",[0,2,7]],["sus4",[0,5,7]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["dim7",[0,3,6,9]],["6",[0,4,7,9]],["m6",[0,3,7,9]],["add9",[0,2,4,7]],["madd9",[0,2,3,7]],["add4",[0,4,5,7]],["madd4",[0,3,5,7]],["6add9",[0,2,4,7,9]],["m6add9",[0,2,3,7,9]],["add9(no5)",[0,2,4]],["madd9(no5)",[0,2,3]],["9",[0,2,4,7,10]],["maj9",[0,2,4,7,11]],["m9",[0,2,3,7,10]]];
 const IV=["unison","minor 2nd","major 2nd","minor 3rd","major 3rd","perfect 4th","tritone","perfect 5th","minor 6th","major 6th","minor 7th","major 7th"];
 const $=i=>document.getElementById(i),name=n=>N[n%12]+(Math.floor(n/12)-1);
 /* which chord tone is lowest: root position or an inversion */
@@ -87,7 +87,7 @@ function inversion(ns){
   if(new Set(ns.map(n=>n%12)).size<3)return"";
   const bass=Math.min(...ns)%12,pc=[...new Set(ns.map(n=>n%12))];
   for(const r of [bass,...pc]){const k=pc.map(p=>(p-r+12)%12).sort((a,b)=>a-b).join(),m=T.find(t=>t[1].join()===k);
-    if(m){const d=(bass-r+12)%12;if(!d)return"root position";if(d===2&&!m[0].startsWith("sus"))return"9th in the bass";
+    if(m){const d=(bass-r+12)%12;if(!d)return"root position";if(d===2&&!m[0].startsWith("sus"))return"9th in the bass";if(d===5&&m[0].includes("add4"))return"4th in the bass";
       return d<=5?"1st inversion":d<=8?"2nd inversion":"3rd inversion"}}
   return"";
 }
