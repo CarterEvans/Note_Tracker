@@ -216,13 +216,15 @@ const learn=(()=>{
   /* ---- the session on the practice screen ---- */
   const COL={green:"#2fbf71",yellow:"#e0b13c",red:"#e5484d"};
   let ctx=null,f=null,runs=0,painted=[],last=null;
+  /* live feedback off (Carter, 2026-12-04): no colours at all on the sheet while you play */
+  const liveOn=()=>!ctx||!ctx.live||ctx.live();
   function paintMeasures(view,measures){
-    if(!view||!view.box)return;view.box.querySelectorAll(".lm").forEach(e=>e.remove());view.box.querySelectorAll(".pm").forEach(e=>e.style.boxShadow="");
+    if(!view||!view.box)return;if(measures.length&&!liveOn())measures=[];view.box.querySelectorAll(".lm").forEach(e=>e.remove());view.box.querySelectorAll(".pm").forEach(e=>e.style.boxShadow="");
     for(const x of measures){view.box.querySelectorAll(".pm[data-m='"+x.m+"']").forEach(e=>e.style.boxShadow="inset 0 0 0 4px "+COL[x.colour]);
       if(view.osmd){const r=measureBox(view,x.m);if(r){const d=document.createElement("div");d.className="lm";for(const k in r)d.style[k]=r[k]+"px";d.style.cssText+=";position:absolute;pointer-events:none;opacity:.25;background:"+COL[x.colour];view.holder.appendChild(d)}}}
   }
   function clearNotes(){for(const n of painted)colorNote(ctx.view,n,null);painted=[];clearGhosts(ctx.view)}
-  const point=s=>{if(!s){return}markMeasure(ctx.view,s.m);for(const n of s.notes){colorNote(ctx.view,n,"#2f7de1");painted.push(n)}ctx.beat("Measure "+(s.m+1)+": play "+s.notes.map(n=>noteName(n.midi)).join(" + "))};
+  const point=s=>{if(!s){return}markMeasure(ctx.view,s.m);if(liveOn())for(const n of s.notes){colorNote(ctx.view,n,"#2f7de1");painted.push(n)}ctx.beat("Measure "+(s.m+1)+": play "+s.notes.map(n=>noteName(n.midi)).join(" + "))};
   function hear(hand,from,to,pace){if(!ctx)return;stopListen();const tl=buildTimeline(ctx.score,{from:from-1,to:to-1,hand});
     listen(tl,{msq:pace||60000/(tl.base*.6),view:ctx.view,noPedal:true,detach:true})}
 
@@ -315,7 +317,7 @@ const learn=(()=>{
           /* learned: cheer, but keep looping the section until you press Stop (Carter, 2026-12-04: the loop used to end here) */
           if(n===NEED){if(window.stats)stats.cheer("Measures "+s.from+"–"+s.to+" learned: "+NEED+" clean runs in a row.");ctx.msg("✓ Learned: "+NEED+" clean runs in a row. Keep looping, or press Stop for what to do next.")}
           clearNotes();point(f.current())}}});
-    paintMeasures(c.view,[]);clearNotes();c.msg("Play at your own pace. Colours appear after each run-through.");point(f.current());return true;
+    paintMeasures(c.view,[]);clearNotes();c.msg("Play at your own pace."+(liveOn()?" Colours appear after each run-through.":""));point(f.current());return true;
   }
 
   /* ---- the problem spotter on the practice screen ---- */
