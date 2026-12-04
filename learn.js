@@ -78,7 +78,9 @@ const learn=(()=>{
 
   /* ---- the session on the practice screen ---- */
   const COL={green:"#2fbf71",yellow:"#e0b13c",red:"#e5484d"};
-  let ctx=null,f=null,runs=0,painted=[],last=null,timers=[];
+  let ctx=null,f=null,runs=0,painted=[],last=null,playing=null;
+  /* stops "Hear it": note-offs now and again just after anything already handed over could start */
+  function stopHear(){if(!playing)return;const p=playing;playing=null;clearInterval(p.timer);try{const later=performance.now()+120;for(const n of p.used){p.out.send([128,n,0]);p.out.send([128,n,0],later)}}catch(e){}}
   function paintMeasures(view,measures){
     if(!view||!view.box)return;view.box.querySelectorAll(".lm").forEach(e=>e.remove());view.box.querySelectorAll(".pm").forEach(e=>e.style.boxShadow="");
     for(const x of measures){view.box.querySelectorAll(".pm[data-m='"+x.m+"']").forEach(e=>e.style.boxShadow="inset 0 0 0 4px "+COL[x.colour]);
@@ -87,8 +89,12 @@ const learn=(()=>{
   function clearNotes(){for(const n of painted)colorNote(ctx.view,n,null);painted=[];clearGhosts(ctx.view)}
   const point=s=>{if(!s){return}markMeasure(ctx.view,s.m);for(const n of s.notes){colorNote(ctx.view,n,"#2f7de1");painted.push(n)}ctx.beat("Measure "+(s.m+1)+": play "+s.notes.map(n=>noteName(n.midi)).join(" + "))};
   function hear(hand,from,to,pace){const out=midiOut();if(!out){ctx.msg("Connect the piano to hear it.");return}
-    const msq=pace||60000/(ctx.score.tempo*.6),tl=buildTimeline(ctx.score,{from:from-1,to:to-1,hand});timers.forEach(clearTimeout);
-    timers=tl.notes.flatMap(n=>[setTimeout(()=>out.send([144,n.midi,64]),n.at*msq),setTimeout(()=>out.send([128,n.midi,0]),(n.at+n.dur)*msq-15)])}
+    const msq=pace||60000/(ctx.score.tempo*.6),tl=buildTimeline(ctx.score,{from:from-1,to:to-1,hand});stopHear();
+    /* handed to the piano a little ahead, stamped with when each note should sound, so the rhythm comes out even */
+    stopHear();const ev=tl.notes.flatMap(n=>[[n.at*msq,144,n.midi,64],[(n.at+n.dur)*msq-15,128,n.midi,0]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),t0=performance.now()+150;let i=0;
+    playing={out,used:new Set(tl.notes.map(n=>n.midi)),timer:setInterval(()=>{const el=performance.now()-t0;
+      try{while(i<ev.length&&ev[i][0]<=el+100){const[at,a,b,c]=ev[i++];out.send([a,b,c],t0+at)}}catch(e){i=ev.length}
+      if(i>=ev.length){clearInterval(playing.timer);playing=null}},25)}}
   function report(){
     if(!last){ctx.panel("<p>No playing was detected, so nothing was saved.</p>");return}
     const{run,s,base}=last,list=load(),tips=advise(run,s,list),n=streak(list,s);
@@ -116,8 +122,8 @@ const learn=(()=>{
           clearNotes();point(f.current())}}});
     paintMeasures(c.view,[]);clearNotes();c.msg("Play at your own pace. Colours appear after each run-through.");point(f.current());return true;
   }
-  function stop(){if(!f)return;const g=f;timers.forEach(clearTimeout);g.stop();f=null;clearNotes();ctx.beat("");if(!runs)last=null;report()}
-  function clear(){timers.forEach(clearTimeout);f=null;if(ctx&&ctx.view){clearNotes();paintMeasures(ctx.view,[])}last=null}
+  function stop(){if(!f)return;const g=f;stopHear();g.stop();f=null;clearNotes();ctx.beat("");if(!runs)last=null;report()}
+  function clear(){stopHear();f=null;if(ctx&&ctx.view){clearNotes();paintMeasures(ctx.view,[])}last=null}
   function summary(piece){const l=learned(load(),piece);return l.length?"Learned: "+l.map(x=>"measures "+x.from+"–"+x.to+" ("+x.hand+")").join(", "):""}
   return{begin,stop,clear,report,note(m){if(f)f.note(m)},active:()=>!!f,summary,follower,judge,advise,streak,load};
 })();
