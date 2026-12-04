@@ -78,9 +78,7 @@ const learn=(()=>{
 
   /* ---- the session on the practice screen ---- */
   const COL={green:"#2fbf71",yellow:"#e0b13c",red:"#e5484d"};
-  let ctx=null,f=null,runs=0,painted=[],last=null,playing=null;
-  /* stops "Hear it": note-offs now and again just after anything already handed over could start */
-  function stopHear(){if(!playing)return;const p=playing;playing=null;clearInterval(p.timer);try{const later=performance.now()+120;for(const n of p.used){p.out.send([128,n,0]);p.out.send([128,n,0],later)}}catch(e){}}
+  let ctx=null,f=null,runs=0,painted=[],last=null;
   function paintMeasures(view,measures){
     if(!view||!view.box)return;view.box.querySelectorAll(".lm").forEach(e=>e.remove());view.box.querySelectorAll(".pm").forEach(e=>e.style.boxShadow="");
     for(const x of measures){view.box.querySelectorAll(".pm[data-m='"+x.m+"']").forEach(e=>e.style.boxShadow="inset 0 0 0 4px "+COL[x.colour]);
@@ -88,13 +86,47 @@ const learn=(()=>{
   }
   function clearNotes(){for(const n of painted)colorNote(ctx.view,n,null);painted=[];clearGhosts(ctx.view)}
   const point=s=>{if(!s){return}markMeasure(ctx.view,s.m);for(const n of s.notes){colorNote(ctx.view,n,"#2f7de1");painted.push(n)}ctx.beat("Measure "+(s.m+1)+": play "+s.notes.map(n=>noteName(n.midi)).join(" + "))};
-  function hear(hand,from,to,pace){const out=midiOut();if(!out){ctx.msg("Connect the piano to hear it.");return}
-    const msq=pace||60000/(ctx.score.tempo*.6),tl=buildTimeline(ctx.score,{from:from-1,to:to-1,hand});stopHear();
-    /* handed to the piano a little ahead, stamped with when each note should sound, so the rhythm comes out even */
-    stopHear();const ev=tl.notes.flatMap(n=>[[n.at*msq,144,n.midi,64],[(n.at+n.dur)*msq-15,128,n.midi,0]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),t0=performance.now()+150;let i=0;
-    playing={out,used:new Set(tl.notes.map(n=>n.midi)),timer:setInterval(()=>{const el=performance.now()-t0;
-      try{while(i<ev.length&&ev[i][0]<=el+100){const[at,a,b,c]=ev[i++];out.send([a,b,c],t0+at)}}catch(e){i=ev.length}
-      if(i>=ev.length){clearInterval(playing.timer);playing=null}},25)}}
+  function hear(hand,from,to,pace){if(!ctx)return;stopListen();const tl=buildTimeline(ctx.score,{from:from-1,to:to-1,hand});
+    listen(tl,{msq:pace||60000/(tl.base*.6),view:ctx.view})}
+
+  /* ---- listening: plays a section so you can hear it and play along if you like. Nothing is graded. ---- */
+  let listening=null;
+  function stopListen(){if(listening){const l=listening;listening=null;l.stop()}}
+  /* computer sound for when the piano isn't connected (or you'd rather hear it in a headset) */
+  function synth(ac){const live=[];return{
+    on(midi,at,dur,vel){const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),f=440*Math.pow(2,(midi-69)/12),peak=.12*(vel/80),end=at+Math.max(.12,dur);
+      o.type="triangle";o.frequency.value=f;o2.type="sine";o2.frequency.value=f*2;const g2=ac.createGain();g2.gain.value=.25;o2.connect(g2).connect(g);
+      g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(peak,at+.008);g.gain.exponentialRampToValueAtTime(peak*.35,at+Math.min(.6,dur));g.gain.setValueAtTime(peak*.35,end);g.gain.exponentialRampToValueAtTime(.0001,end+.25);
+      o.connect(g).connect(ac.destination);for(const x of[o,o2]){x.start(at);x.stop(end+.3)}live.push(o,o2)},
+    stop(){for(const o of live)try{o.stop()}catch(e){}}}}
+  /* tl from buildTimeline. sound: "piano", "computer" or "auto" (piano when connected). loop: () => true to go round again. */
+  function listen(tl,{msq,view,sound="auto",volume=70,loop=()=>false,onPass,onEnd}={}){
+    const AHEAD=120,len=tl.length*msq,out=sound==="computer"?null:midiOut();
+    if(sound==="piano"&&!out){onEnd&&onEnd("no-piano");return null}
+    let ac=null,syn=null;if(!out){try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();syn=synth(ac)}catch(e){onEnd&&onEnd("no-sound");return null}}
+    const t0=performance.now()+150,notes=tl.notes.filter(n=>!n.tieStop);
+    /* scheduling runs a little ahead of what is shown, so each keeps its own pass number */
+    let sp=0,si=0,vp=0,vi=0,measure=-1,over=false,stopAfter=Infinity;const lit=[],sent=new Set();
+    const unlight=()=>{if(view)for(const n of lit.splice(0))colorNote(view,n,null)};
+    const timer=setInterval(()=>{const el=performance.now()-t0;
+      /* hand the next notes over a little ahead, stamped with when they should sound */
+      while(true){
+        if(si>=notes.length){if(stopAfter<Infinity)break;if(!loop()){stopAfter=sp;break}sp++;si=0;continue}
+        const n=notes[si],at=sp*len+n.at*msq;if(at>el+AHEAD)break;
+        const dur=Math.max(30,n.dur*msq-15);
+        if(out){try{out.send([144,n.midi,volume],t0+at);out.send([128,n.midi,0],t0+at+dur);sent.add(n.midi)}catch(e){}}
+        else syn.on(n.midi,audioAt(ac,t0+at),dur/1000,volume);si++}
+      /* the sheet follows what you hear */
+      while(true){if(vi>=notes.length){if(vp>=stopAfter||el<(vp+1)*len)break;vp++;vi=0;unlight();onPass&&onPass(vp);continue}
+        const n=notes[vi];if(vp*len+n.at*msq>el)break;vi++;
+        if(view){if(n.m!==measure){measure=n.m;markMeasure(view,n.m)}
+          for(let j=lit.length-1;j>=0;j--)if(lit[j].at+lit[j].dur<=n.at+.001){colorNote(view,lit[j],null);lit.splice(j,1)}colorNote(view,n,"#2f7de1");lit.push(n)}}
+      if(el>(stopAfter+1)*len+300)finish()},25);
+    function finish(){if(over)return;over=true;clearInterval(timer);unlight();
+      if(out)try{const later=performance.now()+AHEAD+20;for(const m of sent){out.send([128,m,0]);out.send([128,m,0],later)}}catch(e){}
+      if(syn)syn.stop();if(ac)setTimeout(()=>ac.close(),400);if(listening&&listening.stop===finish)listening=null;onEnd&&onEnd()}
+    const h={stop:finish,get pass(){return vp},usesPiano:!!out};stopListen();listening=h;return h;
+  }
   function report(){
     if(!last){ctx.panel("<p>No playing was detected, so nothing was saved.</p>");return}
     const{run,s,base}=last,list=load(),tips=advise(run,s,list),n=streak(list,s);
@@ -122,9 +154,9 @@ const learn=(()=>{
           clearNotes();point(f.current())}}});
     paintMeasures(c.view,[]);clearNotes();c.msg("Play at your own pace. Colours appear after each run-through.");point(f.current());return true;
   }
-  function stop(){if(!f)return;const g=f;stopHear();g.stop();f=null;clearNotes();ctx.beat("");if(!runs)last=null;report()}
-  function clear(){stopHear();f=null;if(ctx&&ctx.view){clearNotes();paintMeasures(ctx.view,[])}last=null}
+  function stop(){stopListen();if(!f)return;const g=f;g.stop();f=null;clearNotes();ctx.beat("");if(!runs)last=null;report()}
+  function clear(){stopListen();f=null;if(ctx&&ctx.view){clearNotes();paintMeasures(ctx.view,[])}last=null}
   function summary(piece){const l=learned(load(),piece);return l.length?"Learned: "+l.map(x=>"measures "+x.from+"–"+x.to+" ("+x.hand+")").join(", "):""}
-  return{begin,stop,clear,report,note(m){if(f)f.note(m)},active:()=>!!f,summary,follower,judge,advise,streak,load};
+  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,note(m){if(f)f.note(m)},active:()=>!!f,summary,follower,judge,advise,streak,load};
 })();
 window.learn=learn;
