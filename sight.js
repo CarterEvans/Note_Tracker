@@ -41,7 +41,7 @@ const sightGen=(()=>{
   }
   /* what quick mode picked, by name, for the title */
   function picked(o){const P=window.patternLib,nm=id=>{const p=P.note(id);return p?p.path[p.path.length-1]+" ("+p.code+")":id},rn=id=>{const r=P.rhythm(id);return r?r.path[r.path.length-1]+" ("+r.code+")":id};
-    return[o.prog,o.hand!=="left"?"RH "+o.rpat.map(nm).join(" + ")+" in "+o.rhythms.map(rn).join(" + "):null,o.hand!=="right"?"LH "+o.lpat.map(nm).join(" + ")+" in "+(o.lrhythms||o.rhythms).map(rn).join(" + "):null].filter(Boolean).join(" · ")}
+    return[o.prog,o.hand!=="left"?"RH "+o.rpat.map(nm).join(" + ")+" in "+o.rhythms.map(rn).join(" + "):null,o.hand!=="right"?"LH "+o.lpat.map(nm).join(" + ")+" in "+(o.lrhythms||o.rhythms).map(rn).join(" + "):null,o.sync&&o.hand==="both"?"same rhythm in both hands":null].filter(Boolean).join(" · ")}
   function chordShapes(o,r,invs,only){
     const [lo,hi]=r,out=[];
     for(let root=lo-7;root<=hi;root++){const deg=degree(o.key,root);if(only!==undefined?deg!==only:!o.quals.includes(QUAL[deg]))continue;
@@ -217,6 +217,7 @@ const sight=(()=>{
   $("srSetupBody").innerHTML=`<style>#srSetupBody [hidden]{display:none!important}#srSetupBody select{max-width:100%}#srSetupBody fieldset{min-width:0}#sr-focusBox label{display:block}#sr-focusBox select{width:100%}</style><div class="tabs" id="sr-modeTabs"><button data-mode="quick">Quick</button><button data-mode="advanced">Advanced</button></div><input type="hidden" id="sr-mode" value="quick"><p id="sr-modeNote"></p><div class="cards"><fieldset><legend>What to read</legend><label>Category <select id="sr-cat">${Object.entries(G.CATS).filter(([v])=>v!=="patterns").map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}<optgroup label="Patterns">${FAMS.map(f=>`<option value="fam:${esc(f)}">${esc(f)}</option>`).join("")}</optgroup></select></label><br>
   <label data-for="patterns quick">Genre <select id="sr-style"><option value="">any</option>${PL.GENRES.map(g=>`<option value="${g.id}">${g.name}</option>`).join("")}</select></label><br data-for="patterns quick">
   <label data-for="quick">Difficulty <select id="sr-diff"><option value="1" title="quarters and eighths">easy</option><option value="2" selected title="adds dotted and syncopated rhythms">medium</option><option value="3" title="adds sixteenths and triplets">hard</option></select></label><br data-for="quick">
+  <label data-for="quick" id="sr-qsyncRow">Rhythm in each hand <select id="sr-qsync"><option value="">different</option><option value="1">the same (hands together)</option></select></label><br data-for="quick">
   <label data-for="quick">Focus on <select id="sr-focus"><option value="">neither, mix both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></label><br data-for="quick">
   <span id="sr-focusBox" data-for="quick"><label>Its pattern <select id="sr-focusPat"><option value="">app picks</option>${FAMS.map(f=>`<optgroup label="${esc(f)}"><option value="fam:${esc(f)}">any ${esc(f).toLowerCase()}</option>${PL.NOTES.filter(p=>p.path[0]===f).map(p=>`<option value="${esc(p.id)}">${esc(p.path.slice(1).join(" › ")||f)} · ${esc(p.code)}</option>`).join("")}</optgroup>`).join("")}</select></label><br>
   <label>Its rhythm <select id="sr-focusRhy"><option value="">app picks</option>${PL.RHYTHMS.map(r=>`<option value="${esc(r.id)}">${esc(r.path.join(" › "))} · ${esc(r.code)}</option>`).join("")}</select></label><br></span>
@@ -236,7 +237,7 @@ const sight=(()=>{
   <fieldset data-for="patterns" class="pats"><legend>Rhythms</legend>${libChecks("rhy",PL.RHYTHMS,["q","q e e"],PL.name)}<small>Only rhythms that fit the time signature and style are shown.</small></fieldset>
   <fieldset><legend>Practice</legend><label>BPM <input id="sr-bpm" type="number" min="30" max="160" value="60"></label><label><input type="checkbox" id="sr-metro" checked> Metronome</label><label><input type="checkbox" id="sr-inf"> ∞ Infinite mode (new music until you stop)</label><br><label>Look first <select id="sr-look"><option value="0">no</option><option value="10" selected>10 s</option><option value="30">30 s</option></select></label><br><label><input type="checkbox" id="sr-live" checked> Live feedback</label><label><input type="checkbox" id="sr-names"> Note names afterward</label><br><label>Timing adjust (ms) <input id="sr-adj" type="number" step="10" value="0"></label></fieldset></div>
   <div id="sr-summary"></div><button id="sr-open" class="big">Practice ›</button><div id="sr-warn"></div>`;
-  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","style","lfam","mode","diff","focus","focusPat","focusRhy","bpm","look"],TICKS=["inf","extra","sevenths","closest","metro","live","names","blend","sync"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy"];
+  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","style","lfam","mode","diff","qsync","focus","focusPat","focusRhy","bpm","look"],TICKS=["inf","extra","sevenths","closest","metro","live","names","blend","sync"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy"];
   const ticked=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)].filter(e=>e.checked).map(e=>e.value);
   /* ticked boxes the current category, style and time signature show; hidden ones keep their tick for later */
   const boxes=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)],shown=e=>e.parentElement.style.display!=="none";
@@ -267,12 +268,14 @@ const sight=(()=>{
     const fit=id=>{const r=PL.rhythm(id);return r&&PL.fitsTime(r,o.beats)};
     if(focus==="right"){if(fr&&fit(fr))rr=[fr];lr=[any(rhythms(1)).id]}
     if(focus==="left"){if(fr&&fit(fr))lr=[fr];rr=[any(rhythms(1)).id]}
+    /* the same rhythm in both hands: the focus hand's rhythm if there is one, otherwise the right hand's */
+    const same=o.hand==="both"&&q("qsync").value==="1";if(same&&focus==="left")rr=lr;
     const pats=(side,fam)=>focus===side&&fp&&!fp.startsWith("fam:")?[fp]:shuffle(pool(side,fam)).slice(0,1+(Math.random()<.4)).map(p=>p.id);
     const g=PL.GENRES.find(x=>x.id===style);
     return{...o,cat:"patterns",quick:true,diff,style,styleName:g?g.name:"",family:o.hand==="left"?lf:rf,lfam:lf,prog:any(G.STYLE_PROGS[style]||G.STYLE_PROGS[""]),
       rpat:pats("right",rf),lpat:pats("left",lf),focus,
       /* a hand playing alone uses the rhythms meant for it */
-      rhythms:o.hand==="left"?lr:[...new Set(rr)],lrhythms:o.hand==="both"?lr:null,blend:false,sync:false,harmony:true,barAligned:true};
+      rhythms:o.hand==="left"?lr:[...new Set(rr)],lrhythms:o.hand==="both"&&!same?lr:null,blend:false,sync:same,harmony:true,barAligned:true};
   }
   function options(){
     const o=advanced();return q("mode").value==="quick"?quickPick(o):o;
@@ -296,7 +299,7 @@ const sight=(()=>{
     q("cat").parentElement.hidden=q("opts").hidden=quick;
     q("modeNote").innerHTML=quick?"<small>Pick a genre and difficulty (easy: quarters and eighths; medium adds dotted and syncopated rhythms; hard adds sixteenths and triplets). Each exercise picks a chord progression in your key that suits the genre, and a pattern and rhythm for each hand. Choose exact patterns and rhythms under Advanced.</small>":"<small>Choose exactly what to read. Quick picks it for you from a genre.</small>";
     q("rightBox").hidden=q("rpatBox").hidden=h==="left";q("leftBox").hidden=q("lpatBox").hidden=h==="right";
-    if(quick){const fh=q("focus").value;q("focusBox").style.display=fh?"":"none";
+    if(quick){const fh=q("focus").value;q("qsyncRow").style.display=h==="both"?"":"none";q("focusBox").style.display=fh?"":"none";
       q("focusPat").querySelectorAll("option[value]:not([value=''])").forEach(op=>{const v=op.value;op.hidden=op.disabled=!!fh&&(v.startsWith("fam:")?!PL.NOTES.some(p=>p.path[0]===v.slice(4)&&suits(fh)(p)):!suits(fh)(PL.note(v)))});
       q("focusPat").querySelectorAll("optgroup").forEach(g=>g.hidden=![...g.children].some(op=>!op.disabled));
       if(q("focusPat").selectedOptions[0]&&q("focusPat").selectedOptions[0].disabled)q("focusPat").value="";
