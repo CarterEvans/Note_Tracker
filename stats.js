@@ -3,7 +3,7 @@ const stats=(()=>{
   const KEY="pianoStats";let data={songs:[],sight:[],intervals:[],improv:[]},saveFailed=false;
   try{data={...data,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
   /* note-by-note rows take the most room, so only recent tries keep them */
-  function trim(){for(const[list,keep]of[[data.songs,200],[data.sight,100]])for(let i=0;i<list.length-keep;i++){delete list[i].notes;delete list[i].pedal}}
+  function trim(){for(const[list,keep]of[[data.songs,200],[data.sight,100]])for(let i=0;i<list.length-keep;i++){delete list[i].notes;delete list[i].pat;delete list[i].pedal}}
   function save(){trim();try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}}
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,pct=v=>Math.round(v)+"%",day=t=>new Date(t).toLocaleDateString();
   const same=(a,b)=>a.piece===b.piece&&a.hand===b.hand&&a.from===b.from&&a.to===b.to&&a.repeats===b.repeats;
@@ -92,19 +92,20 @@ const stats=(()=>{
   }
   function improvHTML(){const g={};for(const a of data.improv)(g[a.name]=g[a.name]||[]).push(a);
     return table(["Progression","Takes","Best","Timing","Harmony","Phrasing","Variety","Trend"],Object.entries(g).map(([n,a])=>{const r=a.slice(-5),m=k=>Math.round(avg(r.map(x=>x[k]))),f=a.filter(full);return[n,a.length,f.length?Math.max(...f.map(x=>x.overall)):"–",m("timing"),m("harmony"),m("phrasing"),m("variety"),trend(f.map(x=>x.overall),5,false,3)]}))+(data.improv.length?"<p><small>Timing, harmony, phrasing and variety average your last 5 takes.</small></p>":"")}
-  const view={tab:"songs",song:null,cat:null};
+  const view={tab:"songs",song:null,cat:null,plevel:2,phand:"both",psrc:"all"};
   function show(){
     const body=$("statsBody"),tabs=(list,on,kind)=>"<div class='tabs'>"+list.map(([k,t])=>`<button data-${kind}="${k}"${k===on?" class='sel'":""}>${t}</button>`).join("")+"</div>";
-    let html=tabs([["weak","🎯 What to practise"],["songs","Songs"],["sight","Sight reading"],["intervals","Intervals"],["improv","Jazz improv"],["filter","🔍 Filter"]],view.tab,"tab");
+    let html=tabs([["weak","🎯 What to practise"],["songs","Songs"],["sight","Sight reading"],["patterns","🧩 Patterns"],["intervals","Intervals"],["improv","Jazz improv"],["filter","🔍 Filter"]],view.tab,"tab");
     if(view.tab==="weak")html+="<div id='weakBox'></div>";
     else if(view.tab==="songs"){const ids=[...new Set(data.songs.map(a=>a.piece))];
       if(view.song&&ids.includes(view.song))html+="<button data-all='1'>‹ All songs</button>"+songHTML(view.song);
       else html+=ids.map(id=>{const a=data.songs.filter(x=>x.piece===id);return`<button class="pick" data-song="${esc(id)}"><b>${esc(a[a.length-1].name)}</b><small>${status(id)} · ${a.length} tries</small></button>`}).join("")||"<p>No song attempts yet.</p>"}
     else if(view.tab==="sight"){const names={...(window.sightGen?sightGen.CATS:{}),old:"Earlier levels"},have=[...new Set(data.sight.map(a=>a.cat||"old"))],cats=Object.keys(names).filter(c=>c!=="old"||have.includes("old"));
       if(!cats.includes(view.cat))view.cat=have[have.length-1]||cats[0];html+=tabs(cats.map(c=>[c,names[c]]),view.cat,"cat")+sightHTML(view.cat)}
+    else if(view.tab==="patterns")html+=window.patternLib?patternLib.statsHTML(data,view.plevel,view.phand,view.psrc):"";
     else if(view.tab==="intervals")html+=intervalsHTML();else if(view.tab==="filter")html+="<div id='filterBox'></div>";else html+=improvHTML()+graphs.improv(data.improv);
     body.innerHTML=html;
-    body.querySelectorAll("button").forEach(b=>b.onclick=()=>{const d=b.dataset;if(d.tab){view.tab=d.tab;view.song=null}else if(d.cat)view.cat=d.cat;else if(d.song)view.song=d.song;else if(d.all)view.song=null;show()});
+    body.querySelectorAll("button").forEach(b=>b.onclick=()=>{const d=b.dataset;if(d.tab){view.tab=d.tab;view.song=null}else if(d.cat)view.cat=d.cat;else if(d.plevel)view.plevel=+d.plevel;else if(d.phand)view.phand=d.phand;else if(d.psrc)view.psrc=d.psrc;else if(d.song)view.song=d.song;else if(d.all)view.song=null;show()});
     if(view.tab==="weak")weak.mount($("weakBox"),data);
     if(view.tab==="filter")statFilter.mount($("filterBox"),data);
     if($("songPanel"))analysis.songPanel($("songPanel"),data.songs.filter(a=>a.piece===view.song));
@@ -151,7 +152,9 @@ const stats=(()=>{
     }catch(e){$("backupMsg").textContent="That file couldn't be restored."}
   }
   $("backup").onclick=backup;$("restore").onchange=e=>{if(e.target.files[0])restore(e.target.files[0]);e.target.value=""};
-  return{addSong,addSight,addImprov,status,cheer,show,judge,remove,
+  /* patterns spotted while playing freely */
+  function addPlays(list){data.plays=data.plays||[];data.plays.push(...list);if(data.plays.length>4000)data.plays.splice(0,data.plays.length-4000);save()}
+  return{addSong,addSight,addImprov,addPlays,status,cheer,show,judge,remove,
     addInterval(x){data.intervals.push({date:Date.now(),...x});if(data.intervals.length>4000)data.intervals.shift();save();return data.intervals[data.intervals.length-1]},
     intervals:()=>data.intervals,save};
 })();

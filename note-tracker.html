@@ -20,7 +20,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 .stageSheet.osmd{flex:1;min-height:0;max-height:none;margin:4px 8px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;user-select:none}.stageSheet::-webkit-scrollbar{display:none}
 .stagePiano #scroll{margin:0;overflow:hidden}.stagePiano #piano{min-width:0;width:100%;height:var(--ph)}
 .panel{position:absolute;right:8px;top:100px;bottom:calc(var(--ph) + 8px);width:min(430px,calc(100% - 16px));overflow:auto;background:#1e222d;border:1px solid #555;border-radius:12px;padding:10px;z-index:6;box-shadow:0 8px 30px #000a}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px;align-items:start;text-align:left}.cards label{display:inline-block;margin:0 10px 0 0;line-height:2.4}.cards select,.cards input[type=number]{font:inherit;padding:6px}.cards input[type=number]{width:70px}fieldset small{display:block;color:#aaa;line-height:1.4;margin-top:4px}#sr-summary{margin:12px;color:#9fc3ff}#sr-warn,#pr-note{color:#ffc66d;min-height:20px}.topRow{display:flex}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px;align-items:start;text-align:left}.cards label{display:inline-block;margin:0 10px 0 0;line-height:2.4}.cards select,.cards input[type=number]{font:inherit;padding:6px}.cards input[type=number]{width:70px}fieldset small{display:block;color:#aaa;line-height:1.4;margin-top:4px}#sr-summary{margin:12px;color:#9fc3ff}.cards .pats label{line-height:1.5;margin:3px 0}.pats b{display:inline-block;margin-top:6px}#sr-warn,#pr-note{color:#ffc66d;min-height:20px}.topRow{display:flex}
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;margin-bottom:8px}.tabs button.sel{background:#3b5fa8}button.pick{display:block;width:100%;text-align:left}button.pick small{display:block;color:#aaa}#statsBody td,#statsBody th{padding:6px 8px}
 .ghost{position:absolute;pointer-events:none}.ghost.head{background:#e0242c;border-radius:50%;transform:rotate(-20deg)}.ghost.ledger{background:#e0242c}.ghost.sign{color:#e0242c;font-weight:700;text-align:center}.ghostName{color:#d92d35;font-weight:700;font-style:normal}
 @media (min-width:900px){#songSetup{max-width:1200px;margin:0 auto}#sightpage #srSetup{max-width:1200px;margin:0 auto}#sheetBox,#srSheet{user-select:none}}
@@ -245,7 +245,8 @@ ready=true;
 const dupAt={};let dups=0;
 function midiCheck(n,source){const t=performance.now(),dup=t-(dupAt[n]??-1e9)<30;if(dup)dups++;else dupAt[n]=t;
   $("midiCheck").textContent="Last key: "+name(n)+" from "+source+(dups?" · ignored "+dups+" duplicate message(s)":"");return dup}
-function on(n,v=70){if(mode!=="free"){down.add(n);held.set(n,{t:0,d:null});render();if(mode==="interval")trainer.play(n);if(mode==="music"&&window.practice)practice.play(n,v);if(mode==="sight"&&window.sight)sight.play(n);if(mode==="improv"&&window.improv)improv.play(n,v);return}timed.on(n,v);release(n);down.add(n);waiting_=[...down].sort((a,b)=>a-b);noteChord();const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
+function on(n,v=70){if(window.patternLib&&(mode==="free"||mode==="improv")){const im=mode==="improv",prog=im&&$("im-prog").value;patternLib.hear(n,mode,{bpm:+$(im?"im-bpm":"bpm").value,fifths:im?patternLib.fifthsOf(+$("im-key").value+(prog==="minor"?3:0)):undefined})}
+if(mode!=="free"){down.add(n);held.set(n,{t:0,d:null});render();if(mode==="interval")trainer.play(n);if(mode==="music"&&window.practice)practice.play(n,v);if(mode==="sight"&&window.sight)sight.play(n);if(mode==="improv"&&window.improv)improv.play(n,v);return}timed.on(n,v);release(n);down.add(n);waiting_=[...down].sort((a,b)=>a-b);noteChord();const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
 function off(n){if(mode==="free"){takeChord();growing=false;timed.off(n)}if(mode==="improv"&&window.improv)improv.off(n);if(mode==="music"&&window.practice)practice.off(n);down.delete(n);if(!pedal)release(n);render();settle();}
 function sustain(v){if(v===pedal)return;if(mode!=="free"){pedal=v;if(mode==="improv"&&window.improv)improv.pedal(v);if(mode==="music"&&window.practice)practice.pedal(v);if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);$("ped").textContent="Pedal: "+(v?"down":"up");render();return}pedal=v;timed.pedal(v);marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");render();if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
 const BL=[1,3,6,8,10],keys=[];let wi=0,wk="",bk="";
@@ -424,6 +425,6 @@ render();drawScore();center();
 <script src="learn.js"></script>
 <script src="practice.js"></script>
 <script src="music.js"></script>
-<script src="sight.js"></script>
+<script src="patternlib.js"></script><script src="sight.js"></script>
 <script src="improv.js"></script>
 </body></html>

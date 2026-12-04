@@ -135,7 +135,27 @@ Press Ctrl+F5 first.
 - [ ] ☰ opens the other modes and saved recordings; ⚙ has Statistics, Connect piano and the other settings.
 - [ ] Nothing shows above the keys when you aren't playing. Chords show their inversion, and the last three chords are listed under the current notes.
 
-## 12. Timing fixes (Dec 4)
+## 11. Sight reading patterns (step 1)
+Press Ctrl+F5 first.
+- [ ] Sight reading → Category **Patterns**. Left-hand, right-hand and rhythm lists show, and the lists follow the Hands choice.
+- [ ] Left hand "Arpeggios › From an octave › Up › [1 8] 3' 5' 8'" in C reads as C2+C3 together, then E3, G3, C4.
+- [ ] Tick several patterns and rhythms: the music mixes them, follows the progression, and patterns run across bar lines.
+- [ ] Dotted quarters and Charleston (with its half rest) display correctly.
+- [ ] Play a first read: it saves and appears under Statistics → Sight reading → Patterns.
+
+## 12. Pattern stats, blending and hands together
+- [ ] Sight reading → Patterns: tick **Blend motifs** and check that new figures appear (halves joined, backwards, upside down, moved up).
+- [ ] Hands: both hands, tick **Both hands share the rhythm**. Both hands now play on the same beats.
+- [ ] After a few first reads: Statistics → 🧩 Patterns shows a pattern × rhythm grid. Try Families, Groups and Exact patterns, and each hand.
+- [ ] What to practise lists a weak pattern once one is clearly behind, and **Set it up** opens Patterns with only that pattern and rhythm.
+
+## 13. Pattern recognition in songs, free play and improv
+- [ ] Statistics → 🧩 Patterns → "Patterns found in your pieces" lists patterns for every piece, including one you've just added.
+- [ ] Practise a song, then pick the **Songs** source: its patterns get scores.
+- [ ] Free play: set the BPM, play an arpeggio (C E G C) or an Alberti bass (C G E G) a few times, pause for 2 seconds, then check the **Free play** source.
+- [ ] Jazz improv: play a walking bass or a shell voicing, then check the **Jazz improv** source.
+
+## 14. Timing fixes (Dec 4)
 Press Ctrl+F5 first.
 - [ ] Set **Timing adjust** back to 0 in Music practice and Jazz improv, then play carefully on the click. It should score as on time without adjusting. If it still leans early or late, note by how much.
 - [ ] Audio tab: the P-225 playback sounds steady, and Stop leaves no stuck notes.
