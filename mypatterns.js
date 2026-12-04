@@ -12,7 +12,7 @@ const myPatterns=(()=>{
   const PC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],nm=n=>PC[n%12]+(Math.floor(n/12)-1);
   const KEYS=[];for(let f=-6;f<=6;f++){const t=((f*7)%12+12)%12;KEYS.push({f,name:PC[t]+" major"})}
   const GAP=50,CHORD_MAX=150,NEW_TAKE=3000;
-  let take=[],held=new Map(),last=0,hearing=null,keyTouched=false,bpmOver=0;
+  let take=[],held=new Map(),last=0,hearing=null,keyTouched=false,bpmOver=0,groupTouched=false;
   /* one save card per hand (r, l) or for the whole take (a); each remembers which of its boxes you changed by hand */
   const CARDS={r:"right",l:"left",a:"all"},fresh=()=>({name:false,root:false,code:false,desc:false,hand:false,use:false,rhy:false,rcode:false});let touched={r:fresh(),l:fresh(),a:fresh()};
 
@@ -59,7 +59,7 @@ const myPatterns=(()=>{
     const x={midi:n,v,t,end:null,on:true};take.push(x);held.set(n,x);last=t;draw();
   }
   function off(n){const x=held.get(n);if(!x)return;x.end=performance.now();held.delete(n);last=Math.max(last,x.end);draw()}
-  function reset(redraw=true){take=[];held.clear();keyTouched=false;touched={r:fresh(),l:fresh(),a:fresh()};if(redraw)draw()}
+  function reset(redraw=true){take=[];held.clear();keyTouched=false;groupTouched=false;touched={r:fresh(),l:fresh(),a:fresh()};if(redraw)draw()}
 
   /* the take split into hands: each a list of steps, a step being the keys struck together */
   const split=()=>$$("split").value;
@@ -215,10 +215,11 @@ const myPatterns=(()=>{
     const gs=new Set(ch.map(c=>grp(c.kind))),group=gs.size===1?[...gs][0]:"mixed";
     const all=[...ch.flatMap(c=>c.ms),...Ls.flatMap(s=>s.notes.map(x=>x.midi))],f=guessKey(all),tonic=((f*7)%12+12)%12;
     const nums=ch.map(c=>numeral(c.root,tonic,c.kind)).join(" ");
-    const fm=new Set(ch.map(c=>c.fmt)),one=fm.size===1?[...fm][0]:null;
-    const chords=ch.map(c=>c.kind+" "+c.inv+(one?"":c.fmt==="block"?"":" "+c.fmt)).join(", ");
-    const r=prefix+group+" "+nums+(one&&one!=="block"?", "+one:"")+" > "+chords;
-    return{r,l:bass,a:r};
+    /* Carter (from a real take): the progression ("triad I IV V I") is the group, and the name lists each chord with
+       its figure after it ("major triad Root arpeggio up, …"; nothing after a block chord) */
+    const chords=ch.map(c=>c.kind+" "+c.inv+(c.fmt==="block"?"":" "+c.fmt)).join(", ");
+    const r=prefix+chords;
+    return{r,l:bass,a:r,g:group+" "+nums};
   }
   /* the key the notes fit best, preferring fewer sharps and flats */
   function guessKey(ms){let best=0,bs=-1;for(let f=-6;f<=6;f++){const sc=PL.scaleOf(f).map(x=>x%12),s=ms.filter(m=>sc.includes(m%12)).length*10-Math.abs(f);if(s>bs){bs=s;best=f}}return best}
@@ -289,7 +290,7 @@ const myPatterns=(()=>{
     $$("take").querySelectorAll(".step").forEach(el=>el.onclick=()=>{const t=+el.dataset.t,back=el.classList.contains("off");
       for(const s of steps(take.filter(x=>x.on===back)))if(s.t===t)s.notes.forEach(x=>x.on=!back);for(const k in touched)touched[k].code=false;draw()});
     const exact=$$("exact").checked;$$("keyBox").hidden=exact;
-    const auto=autoName(ps);
+    const auto=autoName(ps);if(!groupTouched)$$("group").value=auto.g||"";
     if(!keyTouched&&order.length)$$("key").value=String(guessKey(order.map(x=>x.midi)));
     if($$("detect").checked){const b=detectBpm();if(b){$$("bpm").value=b;$$("bpmNote").textContent="found from your playing"}else $$("bpmNote").textContent="play a few more notes to find the tempo"}else $$("bpmNote").textContent="";
     for(const k in CARDS){const f=id=>$$(k+"-"+id),p=ps.find(x=>kOf(x)===k),T=touched[k];
@@ -415,7 +416,8 @@ const myPatterns=(()=>{
       const toks=lens.map(l=>{const t=TOKS.find(([v])=>Math.abs(v-l)<.02);return t?t[1]:null});
       const rhythm=toks.every(Boolean)?toks.join(" "):undefined;
       /* Carter's chord-progression name when the measure spells chords; otherwise the measure and hand */
-      let name=(p.id==="left"&&ps.length>1?an.l:an.r)||"";name=name?name+" (m. "+(mi+1)+")":"Measure "+(mi+1)+" ("+p.name.toLowerCase()+")";
+      /* the group here is the piece, so the progression ("triad I IV V I") stays in front of the chords */
+      let name=(p.id==="left"&&ps.length>1?an.l:an.r&&an.g?an.g+" > "+an.r:an.r)||"";name=name?name+" (m. "+(mi+1)+")":"Measure "+(mi+1)+" ("+p.name.toLowerCase()+")";
       if(taken(name)){let i=2;while(taken(name+" "+i))i++;name=name+" "+i}
       const notes=p.steps.flatMap(s=>s.notes),t0=notes[0].t;
       const desc=[describeChords(p),"from "+group+", measure "+(mi+1)].filter(Boolean).join(" · ");
@@ -463,6 +465,7 @@ const myPatterns=(()=>{
   for(const k in CARDS){const f=id=>$$(k+"-"+id),T=()=>touched[k];
     f("use").onchange=()=>T().use=true;f("rcode").oninput=()=>{T().rcode=true;showRhythm(k,parts().find(x=>kOf(x)===k))};f("saveRhy").onchange=()=>T().rhy=true;f("hand").onchange=()=>T().hand=true;f("desc").oninput=()=>T().desc=true;f("name").oninput=()=>T().name=!!f("name").value.trim();
     f("root").onchange=()=>{T().root=true;T().code=false;draw()};f("code").oninput=()=>{T().code=true;checkCode(k)}}
+  $$("group").oninput=()=>groupTouched=!!$$("group").value.trim();
   $$("key").onchange=()=>{keyTouched=true;for(const k in touched)touched[k].code=false;draw()};
   $$("exact").onchange=()=>{for(const k in touched)touched[k].code=false;draw()};
   $$("bpm").oninput=()=>{$$("detect").checked=false;draw()};$$("detect").onchange=draw;
