@@ -57,7 +57,7 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
   let ac=null,ci=0,measure=-1,over=false,near=false,out=playback.length?midiOut():null,oi=0;
   const other=[];if(out)for(const n of playback){other.push([n.at*msq,144,n.midi,volume]);other.push([(n.at+n.dur)*msq-15,128,n.midi,0])}other.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
   try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
-  function beep(c){if(!ac)return;const t=audioAt(ac,t0+c.q*msq),o=ac.createOscillator(),g=ac.createGain();o.frequency.value=c.accent?1500:1000;g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06)}
+  function beep(c){clickAt(ac,t0+c.q*msq,c.accent)}
   let bi=0,mi=0;const shown=new Set();
   const timer=setInterval(()=>{
     const el=performance.now()-t0;
@@ -97,7 +97,7 @@ const resultHTML=(r,title="Results")=>{
 const practice=(()=>{
   let learning=false,piece,score,view=null,make=null,run=null,next=null,marks=new Map(),painted=[],misses=[],loopTimer=null,token=0,pass=0,drag=null,anchor=null,dragged=false;
   const q=i=>$("pr-"+i);
-  const SAVED=[["hand","value"],["speed","value"],["metro","checked"],["live","checked"],["adj","value"],["play","value"],["vol","value"],["mode","value"],["wait","value"],["times","value"],["size","value"],["tempos","checked"],["wait4","checked"],["lloop","checked"],["lspeed","value"],["lsound","value"]];
+  const SAVED=[["hand","value"],["speed","value"],["metro","checked"],["live","checked"],["play","value"],["vol","value"],["mode","value"],["wait","value"],["times","value"],["size","value"],["tempos","checked"],["wait4","checked"],["lloop","checked"],["lspeed","value"],["lsound","value"]];
   const onStage=()=>!$("songStage").hidden;
   function build(){
     const n=score.measures.length;

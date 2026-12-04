@@ -146,10 +146,10 @@ $("recFolderBtn").onclick=async()=>{let r;try{r=await recStore.choose(takes)}cat
   if(r.found.length){takes=recStore.order([...takes,...r.found]);count=Math.max(count,takes.length);recStore.setCount(count).catch(()=>{});list()}
   folderUI("Copied "+r.copied+" recording"+(r.copied===1?"":"s")+" to “"+r.name+"”."+(r.found.length?" Brought back "+r.found.length+" from the folder.":"")+" New ones will be saved there too.")};
 $("recFolderOff").onclick=async()=>{await recStore.forget().catch(()=>{});folderUI("Recordings will only be kept in this browser. Files already in the folder stay there.")};
-const rel=()=>performance.now()-t0-(+$("adj").value||0);
+const rel=()=>noteTime()-t0-(+$("adj").value||0);
 const fmt=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
-function click(time,accent){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=accent?1500:1000;g.gain.setValueAtTime(.3,time);g.gain.exponentialRampToValueAtTime(.001,time+.05);o.connect(g).connect(audio.destination);o.start(time);o.stop(time+.06)}
-function tick(){const q=e8*2/1000;while(a0+nextClick*q<audio.currentTime+.2){if(nextClick<beats||$("click").checked)click(a0+nextClick*q,nextClick%beats===0);if(nextClick===beats-1)click(a0+(nextClick+.5)*q,false);nextClick++}
+/* clicks are placed on the performance clock; clickAt corrects for speaker delay or uses the piano */
+function tick(){const q=e8*2,c0=t0-beats*q;while(c0+nextClick*q<performance.now()+200){if(nextClick<beats||$("click").checked)clickAt(audio,c0+nextClick*q,nextClick%beats===0);if(nextClick===beats-1)clickAt(audio,c0+(nextClick+.5)*q,false);nextClick++}
   const b=Math.floor((performance.now()-t0)/(e8*2));$("beat").textContent=b<0?"Count-in: "+countWord(Math.max(0,b+beats),beats):"Measure "+(Math.floor(b/beats)+1)+", beat "+(b%beats+1)}
 function start(){if(pendingTake)return;pause();const bpm=Math.min(200,Math.max(40,+$("bpm").value||80));$("bpm").value=bpm;beats=+$("sig").value;e8=30000/bpm;
   rc={bpm,beats,notes:[],peds:[],ev:[]};if(pedal){rc.ev.push([0,2,1]);rc.peds.push({k:0,s:"Ped."})}
@@ -291,7 +291,7 @@ ready=true;
 const dupAt={};let dups=0;
 function midiCheck(n,source){const t=performance.now(),dup=t-(dupAt[n]??-1e9)<30;if(dup)dups++;else dupAt[n]=t;
   $("midiCheck").textContent="Last key: "+name(n)+" from "+source+(dups?" · ignored "+dups+" duplicate message(s)":"");return dup}
-function on(n,v=70){if(window.patternLib&&(mode==="free"||mode==="improv")){const im=mode==="improv",prog=im&&$("im-prog").value;patternLib.hear(n,mode,{bpm:+$(im?"im-bpm":"bpm").value,fifths:im?patternLib.fifthsOf(+$("im-key").value+(prog==="minor"?3:0)):undefined})}
+function on(n,v=70){if(window.timing&&timing.note(n))return;if(window.patternLib&&(mode==="free"||mode==="improv")){const im=mode==="improv",prog=im&&$("im-prog").value;patternLib.hear(n,mode,{bpm:+$(im?"im-bpm":"bpm").value,fifths:im?patternLib.fifthsOf(+$("im-key").value+(prog==="minor"?3:0)):undefined})}
 if(mode!=="free"){down.add(n);held.set(n,{t:0,d:null});render();if(mode==="interval")trainer.play(n);if(mode==="music"&&window.practice)practice.play(n,v);if(mode==="sight"&&window.sight)sight.play(n);if(mode==="improv"&&window.improv)improv.play(n,v);return}timed.on(n,v);release(n);down.add(n);waiting_=[...down].sort((a,b)=>a-b);noteChord();const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
 function off(n){if(mode==="free"){takeChord();growing=false;timed.off(n)}if(mode==="improv"&&window.improv)improv.off(n);if(mode==="music"&&window.practice)practice.off(n);down.delete(n);if(!pedal)release(n);render();settle();}
 function sustain(v){if(v===pedal)return;if(mode!=="free"){pedal=v;if(mode==="improv"&&window.improv)improv.pedal(v);if(mode==="music"&&window.practice)practice.pedal(v);if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);$("ped").textContent="Pedal: "+(v?"down":"up");render();return}pedal=v;timed.pedal(v);marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");render();if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
@@ -414,16 +414,22 @@ function repeat(){if(!running||paused)return;if(waiting){clearTimeout(timer);wai
 function toggle(){if(!running)return;held_=[];paused=!paused;q("pause").textContent=paused?"Resume":"Pause";
   if(paused){clearTimeout(timer);if(!waiting)elapsed+=performance.now()-t0;q("msg").textContent=mic()?"Paused. Say “resume” or tap Resume.":"Paused."}else{if(waiting)timer=setTimeout(next,2000);else{t0=performance.now();prompt_()}}}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null,netErrors=0;
+/* Newer Chrome can recognise speech on this computer instead of sending it away: faster, and works without internet.
+   The language pack is downloaded once, which needs a click (turning the mic on counts). */
+let local=false;const LOCAL={langs:["en-US"],processLocally:true};
+async function useLocal(){if(!SR||!SR.available)return;try{let st=await SR.available(LOCAL);
+  if(st==="downloadable"||st==="downloading"){q("heard").textContent="Downloading speech recognition to this computer (one time only)…";if(await SR.install(LOCAL))st="available"}
+  local=st==="available"}catch(e){local=false}}
 function micStop(){const s=sr;sr=null;if(s)try{s.abort()}catch(e){}}
 function micOff(m){q("mic").checked=false;micStop();q("heard").textContent=m;micChanged()}
 function micStart(){if(sr||!mic()||mode!=="interval")return;if(!SR){micOff("This browser has no speech recognition. Use Chrome or Edge.");return}
-  const s=new SR();sr=s;s.lang="en-US";s.continuous=true;s.interimResults=false;s.maxAlternatives=5;
+  const s=new SR();sr=s;s.lang="en-US";if(local)s.processLocally=true;s.continuous=true;s.interimResults=false;s.maxAlternatives=5;
   s.onresult=e=>{netErrors=0;for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal&&sr===s)hear([...e.results[i]].map(a=>a.transcript))};
-  s.onerror=e=>{if(sr!==s)return;if(["not-allowed","service-not-allowed"].includes(e.error))micOff("Microphone blocked. Allow it in the browser, then turn the mic on again.");else if(e.error==="audio-capture")micOff("No microphone found.");else if(e.error==="network"&&++netErrors>=3)micOff("Speech recognition can't reach its service. Check your internet.")};
+  s.onerror=e=>{if(sr!==s)return;if(local&&["service-not-allowed","language-not-supported"].includes(e.error)){local=false;return}if(["not-allowed","service-not-allowed"].includes(e.error))micOff("Microphone blocked. Allow it in the browser, then turn the mic on again.");else if(e.error==="audio-capture")micOff("No microphone found.");else if(e.error==="network"&&++netErrors>=3)micOff("Speech recognition can't reach its service. Check your internet.")};
   s.onend=()=>{if(sr!==s)return;sr=null;setTimeout(micStart,250)};
-  try{s.start();q("heard").textContent="Listening…"}catch(e){micOff("Couldn't start the microphone.")}}
+  try{s.start();q("heard").textContent=local?"Listening (on this computer)…":"Listening…"}catch(e){micOff("Couldn't start the microphone.")}}
 function micChanged(){held_=[];q("wrong").hidden=mic();if(running&&!waiting){phase=mic()&&first===null?"say":"play";if(!paused)prompt_()}}
-q("mic").onchange=()=>{q("mic").blur();netErrors=0;if(mic())micStart();else{micStop();q("heard").textContent=""}micChanged()};
+q("mic").onchange=()=>{q("mic").blur();netErrors=0;if(mic())useLocal().finally(micStart);else{micStop();q("heard").textContent=""}micChanged()};
 const boxes=()=>[...document.querySelectorAll("#iv-sets input")];
 q("sets").innerHTML=SETS.map(s=>`<label><input type="checkbox" value="${s.id}"> ${s.a} / ${s.b}</label>`).join("");
 let pref={sets:["m3","M3"],all:false,reverse:true,split:false,grace:3};try{pref={...pref,...JSON.parse(localStorage.getItem("ivPrefs"))}}catch(e){}
@@ -472,5 +478,5 @@ render();drawScore();center();
 <script src="practice.js"></script>
 <script src="music.js"></script>
 <script src="patternlib.js"></script><script src="sight.js"></script>
-<script src="improv.js"></script>
+<script src="improv.js"></script><script src="timing.js"></script>
 </body></html>
