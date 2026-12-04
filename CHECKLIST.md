@@ -208,6 +208,7 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] "Order pressed" lists the keys in the order they went down (a rolled chord keeps its order), and the saved pattern shows "Pressed: …" with it.
 - [ ] A staff (Notation) shows the figure under the take and next to each saved pattern.
 - [ ] With "Find the tempo from my playing" ticked, the BPM fills in from your playing and each hand's rhythm shows as notes, named when it is (or repeats) a library or your own rhythm. "Save its rhythm too" is on by default.
+- [ ] The Rhythm box can be typed in (w h q e s, . dotted, 3 triplet, r rest); it is checked and drawn as you type and stays as typed while you keep playing. "Edit rhythm" / "Add rhythm" changes a saved pattern's rhythm, and editing one of your rhythms changes it for every pattern that uses it.
 - [ ] Your patterns has three logs: Note patterns, Rhythm patterns (your rhythms and library rhythms your patterns used), and Notes + rhythm (🔊 plays it in its rhythm at the tempo you played).
 - [ ] Save with a name: it appears under Your patterns, and in Sight reading → Category → Carter created patterns, and in the Quick tab's pattern lists, without reloading.
 - [ ] Rename and Delete work, and Sight reading updates.
