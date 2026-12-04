@@ -14,7 +14,7 @@ const myPatterns=(()=>{
   const GAP=50,CHORD_MAX=150,NEW_TAKE=3000;
   let take=[],held=new Map(),last=0,hearing=null,keyTouched=false;
   /* one save card per hand (r, l) or for the whole take (a); each remembers which of its boxes you changed by hand */
-  const CARDS={r:"right",l:"left",a:"all"},fresh=()=>({root:false,code:false,desc:false,hand:false,use:false,rhy:false});let touched={r:fresh(),l:fresh(),a:fresh()};
+  const CARDS={r:"right",l:"left",a:"all"},fresh=()=>({root:false,code:false,desc:false,hand:false,use:false,rhy:false,rcode:false});let touched={r:fresh(),l:fresh(),a:fresh()};
 
   /* ---- the page ---- */
   const page=document.createElement("div");page.id="mypatpage";page.hidden=true;
@@ -40,7 +40,7 @@ const myPatterns=(()=>{
 <label>Code <input type="text" id="mp-${k}-code" class="mpcode" spellcheck="false"></label> <span id="mp-${k}-codeNote"></span><br>
 <label>Description <input type="text" id="mp-${k}-desc" maxlength="120" style="width:22em" placeholder="filled in from the chord and inversion"></label>
 <label>Played by <select id="mp-${k}-hand"><option value="right">right hand</option><option value="left">left hand</option><option value="any">either hand</option></select></label><br>
-Rhythm: <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}-saveRhy" checked> Save its rhythm too</label><div id="mp-${k}-sheet"></div></div>`).join("")}</div>
+<label>Rhythm <input type="text" id="mp-${k}-rcode" class="mpcode" spellcheck="false" placeholder="e.g. q e e"></label> <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}-saveRhy" checked> Save its rhythm too</label><div id="mp-${k}-sheet"></div></div>`).join("")}</div>
 <button id="mp-save" class="big">Save</button><div id="mp-msg"></div>
 <small>Pattern code: numbers count from the root (1 root, 3 third, 5 fifth, 8 the root an octave up), [ ] are notes played together, ' raises a note an octave. With “Same intervals in every key” ticked, the pattern is moved as a whole to any key or chord: same inversion, same distances between the keys you pressed (C E G becomes D F# A on D). Unticked, plain numbers follow the key instead (on D in C major, 1 3 5 becomes D F A) and only b and # stay fixed. You can edit the code before saving.</small></fieldset>
 <h3>Your patterns</h3><div class="tabs" id="mp-logTabs"><button data-log="notes">Note patterns</button><button data-log="rhythms">Rhythm patterns</button><button data-log="both">Notes + rhythm</button></div><label>🔊 plays them in <select id="mp-hearKey">${PC.map((p,i)=>`<option value="${i}">${p} major</option>`).join("")}</select></label><div id="mp-list"></div>`;
@@ -207,11 +207,20 @@ Rhythm: <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}
         if(!T.desc)f("desc").value=describeChords(p);
       }else{if(!T.code)f("code").value="";if(!T.desc)f("desc").value=""}
       checkCode(k);
-      const r=rhythmFor(p),ok=r&&!r.includes("~");
-      const idr=ok&&identifyRhythm(r);
-      f("rhy").innerHTML=r?(ok?PL.rhythmSVG(r)+" <code>"+r+"</code> <small>"+(idr?(idr.mine?"your rhythm ":"library rhythm ")+"“"+esc(idr.path.join(" › "))+"”"+(idr.code!==r?" (repeated)":""):"a new rhythm")+"</small>":"<code>"+r+"</code> <small>(~ is a length that doesn't match a written note at this BPM; untick “Find the tempo” and type the BPM you played at)</small>"):"<i>none yet</i>";
-      f("saveRhy").disabled=!ok;if(!ok)f("saveRhy").checked=false;else if(!T.rhy)f("saveRhy").checked=true;
+      if(!T.rcode)f("rcode").value=rhythmFor(p)||"";
+      showRhythm(k,p);
       f("sheet").innerHTML=p.steps.length&&k!=="a"?staffSVG(p.steps.map(st=>st.notes.map(x=>({midi:x.midi,h:k==="l"?"l":"r"}))),{h:90}):"";}
+  }
+  /* the rhythm box: read from your playing until you type in it; checked and drawn as you type */
+  function rhythmCode(k){const r=$$(k+"-rcode").value.trim().replace(/\s+/g," ");if(!r||r.includes("~"))return null;try{PL.parseRhythm(r);return r}catch(e){return null}}
+  function showRhythm(k,p){
+    const f=id=>$$(k+"-"+id),T=touched[k],raw=f("rcode").value.trim(),r=rhythmCode(k);let h="";
+    if(!raw)h="<i>none yet</i>";
+    else if(raw.includes("~"))h="<small>(~ is a length that doesn't match a written note at this BPM: type the right one in its place, or untick “Find the tempo” and type the BPM you played at)</small>";
+    else if(!r){try{PL.parseRhythm(raw)}catch(e){h="<span class='warn'><small>"+esc(e.message)+". Use w h q e s, a dot for dotted, 3 for triplets, r for a rest.</small></span>"}}
+    else{const idr=identifyRhythm(r),n=PL.parseRhythm(r).filter(x=>!x.rest).length,steps=p?p.steps.length:0;
+      h=PL.rhythmSVG(r)+" <small>"+(idr?(idr.mine?"your rhythm ":"library rhythm ")+"“"+esc(idr.path.join(" › "))+"”"+(idr.code!==r?" (repeated)":""):"a new rhythm")+(steps&&n!==steps?" · "+n+" notes for "+steps+" steps (it "+(n<steps?"repeats":"is cut")+" to fit)":"")+"</small>"}
+    f("rhy").innerHTML=h;f("saveRhy").disabled=!r;if(!r)f("saveRhy").checked=false;else if(!T.rhy)f("saveRhy").checked=true;
   }
   function checkCode(k){
     const c=$$(k+"-code").value.trim();let msg="";
@@ -224,7 +233,7 @@ Rhythm: <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}
     const m=M.list(),groups=[...new Set(m.notes.map(p=>p.path.length>2?p.path[1]:"").filter(Boolean))];
     $$("groups").innerHTML=groups.map(g=>`<option value="${esc(g)}">`).join("");
     $$("logTabs").querySelectorAll("button").forEach(b=>b.classList.toggle("sel",b.dataset.log===log));
-    const hand={right:"right",left:"left",any:"either"},btns=(p,hear)=>`${hear?`<button data-hear="${esc(p.id)}" data-how="${hear}" title="${p.pair?"Play both hands together":"Play it"}">🔊${p.pair?" both":""}</button>`:""}<button data-edit="${esc(p.id)}">Rename</button>${p.code&&!p.level?`<button data-desc="${esc(p.id)}">Describe</button>`:""}<button data-del="${esc(p.id)}">Delete</button>`;
+    const hand={right:"right",left:"left",any:"either"},btns=(p,hear)=>`${hear?`<button data-hear="${esc(p.id)}" data-how="${hear}" title="${p.pair?"Play both hands together":"Play it"}">🔊${p.pair?" both":""}</button>`:""}<button data-edit="${esc(p.id)}">Rename</button>${p.level===undefined?`<button data-desc="${esc(p.id)}">Describe</button>`:""}<button data-rhy="${esc(p.id)}">${p.level===undefined?(p.rhythm?"Edit rhythm":"Add rhythm"):"Edit rhythm"}</button><button data-del="${esc(p.id)}">Delete</button>`;
     const name=p=>esc(p.path.slice(1).join(" › "))+(p.desc?"<br><small>"+esc(p.desc)+"</small>":"");
     let h="";
     if(log==="notes")h=m.notes.length?"<table><tr><th>Note pattern</th><th>Code</th><th>Hand</th><th></th></tr>"+m.notes.map(p=>`<tr><td>${name(p)}${p.played?"<br><small>Pressed: "+p.played.map(x=>nm(x[0])).join(" ")+"</small>":""}<br>${staffSVG(savedGroups(p),{h:80})}</td><td><code>${esc(p.code)}</code></td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td>${btns(p,"notes")}</td></tr>`).join("")+"</table>":"<p><i>No note patterns saved yet.</i></p>";
@@ -240,6 +249,14 @@ Rhythm: <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}
     $$("list").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.del);if(p&&confirm("Delete “"+p.path[p.path.length-1]+"”? Its statistics stay in your history."))M.remove(p.id)});
     $$("list").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.edit);if(!p)return;const n=prompt("New name",p.path[p.path.length-1]);if(n&&n.trim())M.edit(p.id,{name:n.trim()})});
     $$("list").querySelectorAll("[data-desc]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.desc);if(!p)return;const n=prompt("Description",p.desc||"");if(n!==null)M.edit(p.id,{desc:n.trim()})});
+    /* a pattern's rhythm can be typed in later (it links to the matching rhythm, or a new one goes in the rhythm log);
+       editing one of your rhythms changes it for every pattern that uses it */
+    $$("list").querySelectorAll("[data-rhy]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.rhy);if(!p)return;const isR=p.level!==undefined;
+      let n=prompt(isR?"Rhythm (w h q e s, a dot for dotted, 3 for triplets, r for a rest)":"Rhythm for “"+p.path[p.path.length-1]+"” (w h q e s, . dotted, 3 triplet, r rest; empty to remove)",isR?p.code:p.rhythm||"");if(n===null)return;n=n.trim().replace(/\s+/g," ");
+      if(n)try{PL.parseRhythm(n)}catch(e){alert(e.message);return}
+      if(isR){if(n)M.edit(p.id,{code:n});return}
+      if(!n){M.edit(p.id,{rhythm:""});return}
+      const known=identifyRhythm(n),rid=known?known.id:(M.addRhythm({name:p.path[p.path.length-1],code:n,level:/[s3]/.test(n)?3:/\./.test(n)?2:1})||{}).id;M.edit(p.id,{rhythm:n,rhythmId:rid})});
     $$("list").querySelectorAll("[data-hear]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.hear);if(p)hearSaved(p,b.dataset.how==="both")});
   }
 
@@ -278,7 +295,7 @@ Rhythm: <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}
     const two=todo.length>1,nameOf=x=>two?name+" ("+CARDS[x.k]+" hand)":name;
     for(const x of todo)if(M.list().notes.some(y=>y.path[y.path.length-1]===nameOf(x)&&(y.path.length>2?y.path[1]:"")===group))return msg("You already have a pattern called “"+nameOf(x)+"”"+(group?" in "+group:"")+". Pick another name.",true);
     const pair=two?"pair:"+Date.now().toString(36):undefined,done=[];
-    for(const x of todo){const{p,k}=x,f=id=>$$(k+"-"+id),r=rhythmFor(p),withR=f("saveRhy").checked&&r&&!r.includes("~");
+    for(const x of todo){const{p,k}=x,f=id=>$$(k+"-"+id),r=rhythmCode(k),withR=f("saveRhy").checked&&!!r;
       /* the keys exactly as pressed, in the order they went down: [MIDI, ms after the first key, ms held, velocity, hand] */
       const notes=p.steps.flatMap(s=>s.notes).sort((a,b)=>a.t-b.t||a.midi-b.midi),t0=notes.length?notes[0].t:0;
       const played=notes.map(n=>[n.midi,Math.round(n.t-t0),Math.round((n.end??performance.now())-n.t),n.v,n.h||(n.midi>=60?"r":"l")]);
@@ -299,7 +316,7 @@ Rhythm: <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}
   try{const [a,b]=(localStorage.getItem("mpHands")||"").split("|");if(a&&[...$$("split").options].some(o=>o.value===a))$$("split").value=a;if(b&&[...$$("reach").options].some(o=>o.value===b))$$("reach").value=b}catch(e){}
   $$("reachBox").hidden=$$("split").value!=="gap";
   for(const k in CARDS){const f=id=>$$(k+"-"+id),T=()=>touched[k];
-    f("use").onchange=()=>T().use=true;f("saveRhy").onchange=()=>T().rhy=true;f("hand").onchange=()=>T().hand=true;f("desc").oninput=()=>T().desc=true;
+    f("use").onchange=()=>T().use=true;f("rcode").oninput=()=>{T().rcode=true;showRhythm(k,parts().find(x=>kOf(x)===k))};f("saveRhy").onchange=()=>T().rhy=true;f("hand").onchange=()=>T().hand=true;f("desc").oninput=()=>T().desc=true;
     f("root").onchange=()=>{T().root=true;T().code=false;draw()};f("code").oninput=()=>{T().code=true;checkCode(k)}}
   $$("key").onchange=()=>{keyTouched=true;for(const k in touched)touched[k].code=false;draw()};
   $$("exact").onchange=()=>{for(const k in touched)touched[k].code=false;draw()};
