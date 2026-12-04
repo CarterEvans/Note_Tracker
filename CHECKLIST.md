@@ -134,3 +134,9 @@ Press Ctrl+F5 first.
 - [ ] Shift+R starts and stops a recording.
 - [ ] ☰ opens the other modes and saved recordings; ⚙ has Statistics, Connect piano and the other settings.
 - [ ] Nothing shows above the keys when you aren't playing. Chords show their inversion, and the last three chords are listed under the current notes.
+
+## 12. Timing fixes (Dec 4)
+Press Ctrl+F5 first.
+- [ ] Set **Timing adjust** back to 0 in Music practice and Jazz improv, then play carefully on the click. It should score as on time without adjusting. If it still leans early or late, note by how much.
+- [ ] Audio tab: the P-225 playback sounds steady, and Stop leaves no stuck notes.
+- [ ] The metronome click lines up with the P-225 playback.

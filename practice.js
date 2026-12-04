@@ -1,5 +1,16 @@
 /* Tempo mode: count-in, moving cursor, note and timing checks, review */
 const HIT=300,ONTIME=100; /* ms: widest window that counts as played, and what counts as on time */
+const AHEAD=100; /* ms: how far ahead piano playback is scheduled */
+
+/* AudioContext time at which a sound must start so it is heard at performance-time ms.
+   Uses the output clock where the browser offers it, which already includes speaker/driver delay. */
+function audioAt(ac,ms){
+  const now=performance.now();let t;
+  const o=ac.getOutputTimestamp&&ac.getOutputTimestamp();
+  if(o&&o.performanceTime>0&&o.contextTime>0)t=o.contextTime+(ms-o.performanceTime)/1000;
+  else t=ac.currentTime+(ms-now)/1000-(ac.outputLatency||ac.baseLatency||0);
+  return Math.max(ac.currentTime,t);
+}
 
 /* Pure scoring: expected [{ms,midi,m}], played [{ms,midi}] */
 function grade(expected,played){
@@ -14,8 +25,10 @@ function grade(expected,played){
   /* history for graphs: per written measure (0-based) and hand, [notes written, played correctly, on time] */
   const detail={};
   for(const e of exp){const m=detail[e.m]||(detail[e.m]={}),h=e.staff>1?"L":"R",c=m[h]||(m[h]=[0,0,0]);c[0]++;if(e.hit){c[1]++;if(Math.abs(e.hit.ms-e.ms)<=ONTIME)c[2]++}}
-  /* one row per written note: [measure, pitch, hand 1=left, hit, ms early(-)/late, wrong pitch played instead] */
-  const notes=exp.map(e=>{const w=wrong.find(x=>x.e===e);return[e.m,e.midi,e.staff>1?1:0,e.hit?1:0,e.hit?Math.round(e.hit.ms-e.ms):null,w?w.p.midi:0,e.rel]});
+  /* one row per written note: [measure, pitch, hand 1=left, hit, ms early(-)/late, wrong pitch played instead, beat in measure,
+     velocity played, ms the key was held, ms written] (the last three are null when unknown) */
+  const held=p=>p&&p.end!=null?Math.round(p.end-p.ms):null;
+  const notes=exp.map(e=>{const w=wrong.find(x=>x.e===e);return[e.m,e.midi,e.staff>1?1:0,e.hit?1:0,e.hit?Math.round(e.hit.ms-e.ms):null,w?w.p.midi:0,e.rel,e.hit&&e.hit.v!=null?e.hit.v:null,held(e.hit),e.end!=null?Math.round(e.end-e.ms):null]});
   return{notes,detail,hands:metrics.of(notes),expected:n,correct:hits.length,wrong:wrong.length,missed:missed.length,extra:loose.length,
     accuracy:n?Math.round(100*hits.length/(n+loose.length)):0,
     offBy:Math.round(avg(d.map(Math.abs))),bias:Math.round(avg(d)),
@@ -36,7 +49,7 @@ function midiOut(){if(!midi)return null;const o=[...midi.outputs.values()].filte
 /* One timed run through a timeline. Used by music practice and sight reading. */
 function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,startAt,onNearEnd,onBeat,onMeasure,onJudge,onEnd}){
   const msq=60000/bpm,first=tl.bars[0],beatQ=4/first.type,countBeats=countIn?first.beats:0,lead=300+countBeats*beatQ*msq;
-  const t0=startAt??performance.now()+lead,expected=tl.notes.map(n=>({...n,ms:n.at*msq,end:(n.at+n.dur)*msq})),played=[],taken=new Set();
+  const t0=startAt??performance.now()+lead,expected=tl.notes.map(n=>({...n,ms:n.at*msq,end:(n.at+n.dur)*msq})),played=[],taken=new Set(),pedals=[];
   const clicks=[];for(let b=-countBeats;b<0;b++)clicks.push({q:b*beatQ,accent:b===-countBeats,count:true,n:b+countBeats+1});
   if(countBeats)clicks.push({q:-beatQ/2,count:true,half:true});
   for(const bar of tl.bars){const q=4/bar.type,full=bar.beats*q,written=bar.written??bar.length,offset=written<full-.01?full-written:0;
@@ -44,32 +57,36 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
   let ac=null,ci=0,measure=-1,over=false,near=false,out=playback.length?midiOut():null,oi=0;
   const other=[];if(out)for(const n of playback){other.push([n.at*msq,144,n.midi,volume]);other.push([(n.at+n.dur)*msq-15,128,n.midi,0])}other.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
   try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
-  function beep(c){if(!ac)return;const t=ac.currentTime+Math.max(0,(t0+c.q*msq-performance.now())/1000),o=ac.createOscillator(),g=ac.createGain();o.frequency.value=c.accent?1500:1000;g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06)}
+  function beep(c){if(!ac)return;const t=audioAt(ac,t0+c.q*msq),o=ac.createOscillator(),g=ac.createGain();o.frequency.value=c.accent?1500:1000;g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.06)}
   let bi=0,mi=0;const shown=new Set();
   const timer=setInterval(()=>{
     const el=performance.now()-t0;
     while(ci<clicks.length&&clicks[ci].q*msq<=el+120){const c=clicks[ci++];if(c.count||metronome())beep(c)}
     while(bi<clicks.length&&clicks[bi].q*msq<=el){const c=clicks[bi++];if(!c.half&&onBeat)onBeat(c)}
     let m=null;for(const b of tl.bars)if(el>=b.at*msq)m=b.i;if(m!==null&&m!==measure){measure=m;onMeasure&&onMeasure(m)}
-    try{while(oi<other.length&&other[oi][0]<=el){const[,s,n,v]=other[oi++];out.send([s,n,v])}}catch(e){oi=other.length}
+    /* the piano's playback is handed to the browser a little ahead, stamped with when it should sound */
+    try{while(oi<other.length&&other[oi][0]<=el+AHEAD){const[at,s,n,v]=other[oi++];out.send([s,n,v],t0+at)}}catch(e){oi=other.length}
     expected.forEach((e,i)=>{if(!taken.has(i)&&!shown.has(i)&&el-adjust>e.ms+HIT){shown.add(i);onJudge&&onJudge("missed",e)}});
     if(onNearEnd&&!near&&el>=tl.length*msq-600){near=true;onNearEnd(t0+tl.length*msq)}
     if(el>tl.length*msq+HIT+Math.max(0,adjust))finish(false);
   },10);
-  function silence(){if(out)try{for(const n of new Set(other.map(o=>o[2])))out.send([128,n,0])}catch(e){}}
+  /* note-offs now and again just after anything already handed over could start */
+  function silence(){if(out)try{const later=performance.now()+AHEAD+20;for(const n of new Set(other.map(o=>o[2]))){out.send([128,n,0]);out.send([128,n,0],later)}}catch(e){}}
   function finish(stopped){if(over)return;over=true;clearInterval(timer);if(stopped||!near)silence();if(ac)setTimeout(()=>ac.close(),200);
     const el=performance.now()-t0-adjust,upto=stopped?el-HIT:Infinity,exp=expected.filter((e,i)=>e.ms<=upto||taken.has(i));
     const idle=idleBars(tl.bars,exp,played,msq),here=ms=>idle.some(b=>ms>=b.a-1&&ms<b.z-1),dur=Math.min(el,tl.length*msq);
-    const r=grade(exp.filter(e=>!here(e.ms)),played);r.partial=stopped;r.away=Math.round(idle.reduce((s,b)=>s+Math.max(0,Math.min(b.z,dur)-b.a),0)/1000);r.seconds=Math.max(0,Math.round(dur/1000)-r.away);onEnd(r)}
+    const r=grade(exp.filter(e=>!here(e.ms)),played);r.partial=stopped;r.pedal=pedals;r.away=Math.round(idle.reduce((s,b)=>s+Math.max(0,Math.min(b.z,dur)-b.a),0)/1000);r.seconds=Math.max(0,Math.round(dur/1000)-r.away);onEnd(r)}
   return{stop(){finish(true)},
+    off(midiNote){if(over)return;const ms=noteTime()-t0-adjust;for(let i=played.length-1;i>=0;i--)if(played[i].midi===midiNote){if(played[i].end==null)played[i].end=ms;break}},
+    pedal(down){if(over)return;pedals.push([Math.round(noteTime()-t0-adjust),down?1:0])},
     cancel(){if(over)return;over=true;clearInterval(timer);silence();if(ac)ac.close()},
     start:t0,
-    wants(m){const ms=performance.now()-t0-adjust;return expected.some((e,i)=>!taken.has(i)&&e.midi===m&&Math.abs(ms-e.ms)<=HIT)||tl.other.some(o=>o.midi===m&&Math.abs(ms-o.at*msq)<=HIT)},
-    note(midiNote){if(over)return;const ms=performance.now()-t0-adjust;if(ms<-HIT)return;
+    wants(m){const ms=noteTime()-t0-adjust;return expected.some((e,i)=>!taken.has(i)&&e.midi===m&&Math.abs(ms-e.ms)<=HIT)||tl.other.some(o=>o.midi===m&&Math.abs(ms-o.at*msq)<=HIT)},
+    note(midiNote,v){if(over)return;const ms=noteTime()-t0-adjust;if(ms<-HIT)return;
       let best=-1;expected.forEach((e,i)=>{if(!taken.has(i)&&e.midi===midiNote&&Math.abs(ms-e.ms)<=HIT&&(best<0||Math.abs(ms-e.ms)<Math.abs(ms-expected[best].ms)))best=i});
       /* notes belonging to the hand you aren't practising are ignored */
       if(best<0&&tl.other.some(o=>o.midi===midiNote&&Math.abs(ms-o.at*msq)<=HIT))return;
-      let bar=tl.bars[0];for(const b of tl.bars)if(ms>=b.at*msq)bar=b;const rel=Math.max(0,(ms/msq-bar.at)*(bar.written?bar.written/bar.length:1));played.push({ms,midi:midiNote,m:bar.i});
+      let bar=tl.bars[0];for(const b of tl.bars)if(ms>=b.at*msq)bar=b;const rel=Math.max(0,(ms/msq-bar.at)*(bar.written?bar.written/bar.length:1));played.push({ms,midi:midiNote,m:bar.i,v:v??null,end:null});
       if(best>=0){taken.add(best);onJudge&&onJudge("ok",expected[best],ms-expected[best].ms)}else onJudge&&onJudge("wrong",{midi:midiNote,m:bar.i,at:rel})}};
 }
 
@@ -199,7 +216,9 @@ const practice=(()=>{
     running:()=>!!(run||loopTimer||learn.active()),
     close(){stop();learn.clear();leaveFull();token++;marks.clear()},stop,
     refresh(){},
-    play(n){if(learn.active()){learn.note(n);return}if(!run)return;if(next&&!run.wants(n)&&(next.wants(n)||performance.now()>=next.start))next.note(n);else run.note(n)},
+    play(n,v){if(learn.active()){learn.note(n);return}if(!run)return;if(next&&!run.wants(n)&&(next.wants(n)||noteTime()>=next.start))next.note(n,v);else run.note(n,v)},
+    off(n){if(run)run.off(n);if(next)next.off(n)},
+    pedal(d){if(run)run.pedal(d);if(next)next.pedal(d)},
     color:n=>marks.get(n)
   };
 })();
