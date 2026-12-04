@@ -31,7 +31,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 #play{position:fixed;inset:0;display:flex;flex-direction:column;background:#14161c}#play[hidden],.drop[hidden]{display:none}
 #topBar{display:flex;align-items:center;gap:8px;padding:6px 10px;flex-wrap:wrap}#topBar b{margin-right:auto;font-size:20px}#homeStatus{font-size:13px;color:#aaa}#topBar .icon{font-size:22px;padding:4px 14px}
 .drop{position:absolute;right:10px;top:58px;z-index:4;background:#1e222d;border:1px solid #555;border-radius:12px;padding:10px;width:min(300px,calc(100% - 20px));max-height:70vh;overflow:auto;box-shadow:0 8px 30px #000a}.drop button{display:block;width:100%;margin:6px 0}.drop #midiCheck,.drop #status{font-size:13px;color:#aaa}
-#space{flex:1;min-height:0}#dock{display:flex;align-items:flex-end;gap:12px;padding:0 10px;flex-wrap:wrap}#rc{text-align:left;margin:0 0 4px}#rc #rec{margin-left:0}#names{flex:1;min-width:160px;margin-bottom:8px}
+#space{flex:1;min-height:0}#inv{min-height:22px;color:#9fc3ff;font-size:16px}#recent{min-height:78px;color:#aaa;font-size:17px;line-height:26px}#recent div:nth-child(2){opacity:.75}#recent div:nth-child(3){opacity:.55}#recent small{color:#7f93b5}#dock{display:flex;align-items:flex-end;gap:12px;padding:0 10px;flex-wrap:wrap}#rc{text-align:left;margin:0 0 4px}#rc #rec{margin-left:0}#names{flex:1;min-width:160px;margin-bottom:8px}
 .rcRow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.stepper{display:inline-flex;align-items:stretch;vertical-align:middle;border:1px solid #555;border-radius:8px;overflow:hidden}#rc .stepper input{width:56px;border:0;border-radius:0;padding:6px;text-align:center;font:inherit;-moz-appearance:textfield}.stepper input::-webkit-inner-spin-button{-webkit-appearance:none}.arrows{display:flex;flex-direction:column}.arrows button{margin:0;border:0;border-radius:0;padding:0 8px;font-size:11px;line-height:18px;flex:1;touch-action:none}
 #sigBtn{margin:0;padding:2px 6px;background:#fff;border:1px solid #555;line-height:0}
 /* the staff waits behind the keyboard until its tab is pulled */
@@ -50,7 +50,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 <div id="dock"><div id="rc"><button id="rec" title="Shift+R">● Record</button> <small>Shift+R</small>
 <div class="rcRow"><div><label class="metro"><input id="click" type="checkbox" checked> Metronome</label> <span class="stepper"><input id="bpm" type="number" min="40" max="200" value="80" aria-label="Beats per minute"><span class="arrows"><button type="button" data-d="1" aria-label="Faster">▲</button><button type="button" data-d="-1" aria-label="Slower">▼</button></span></span> bpm</div>
 <button type="button" id="sigBtn" title="Change time signature"></button><select id="sig" hidden><option value="4">4/4</option><option value="3">3/4</option></select></div><div id="beat"></div></div>
-<div id="names"><div id="chord">–</div><div id="notes"></div></div>
+<div id="names"><div id="chord"></div><div id="inv"></div><div id="notes"></div><div id="recent" aria-label="Last three chords"></div></div>
 <div id="drawer"><button type="button" id="staffTab" aria-expanded="false">▲ Notation</button><div id="sheetWrap"><div id="sheet"><svg id="staff"></svg></div></div></div></div>
 <div id="freePiano"><div id="scroll"><svg id="piano" viewBox="0 0 1040 120" preserveAspectRatio="none"></svg></div></div></section>
 <section id="notation" hidden><button id="recBack">‹ Home</button><h3>Saved recordings</h3><div id="saveNote"></div><div id="sheets"></div><h3>Note log</h3>
@@ -83,6 +83,15 @@ const N=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 const T=[["",[0,4,7]],["m",[0,3,7]],["dim",[0,3,6]],["aug",[0,4,8]],["sus2",[0,2,7]],["sus4",[0,5,7]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["dim7",[0,3,6,9]],["6",[0,4,7,9]],["m6",[0,3,7,9]],["add9",[0,2,4,7]],["9",[0,2,4,7,10]],["maj9",[0,2,4,7,11]],["m9",[0,2,3,7,10]]];
 const IV=["unison","minor 2nd","major 2nd","minor 3rd","major 3rd","perfect 4th","tritone","perfect 5th","minor 6th","major 6th","minor 7th","major 7th"];
 const $=i=>document.getElementById(i),name=n=>N[n%12]+(Math.floor(n/12)-1);
+/* which chord tone is lowest: root position or an inversion */
+function inversion(ns){
+  if(new Set(ns.map(n=>n%12)).size<3)return"";
+  const bass=Math.min(...ns)%12,pc=[...new Set(ns.map(n=>n%12))];
+  for(const r of [bass,...pc]){const k=pc.map(p=>(p-r+12)%12).sort((a,b)=>a-b).join(),m=T.find(t=>t[1].join()===k);
+    if(m){const d=(bass-r+12)%12;if(!d)return"root position";if(d===2&&!m[0].startsWith("sus"))return"9th in the bass";
+      return d<=5?"1st inversion":d<=8?"2nd inversion":"3rd inversion"}}
+  return"";
+}
 function identify(ns){
   if(!ns.length)return"";
   const s=[...ns].sort((a,b)=>a-b),bass=s[0]%12,pc=[...new Set(s.map(n=>n%12))];
@@ -100,9 +109,18 @@ const now=()=>{if(start===null)start=performance.now();return(performance.now()-
 function render(){
   $("log").innerHTML=events.slice(-100).reverse().map(e=>`<tr><td>${e.t.toFixed(2)}</td><td>${e.type}</td><td>${e.name}</td><td>${e.d==null?"…":e.d.toFixed(2)}</td></tr>`).join("");
   const s=[...held.keys()].sort((a,b)=>a-b);
-  $("notes").textContent=s.map(name).join("  ");$("chord").textContent=identify(s)||(s.length?N[s[0]%12]:"–");
+  $("notes").textContent=s.map(name).join("  ");$("chord").textContent=identify(s)||(s.length?N[s[0]%12]:"");$("inv").textContent=inversion(s);showRecent(s);
   paint(s);
 }
+/* the last chords played. A chord is read from the keys physically down, just before one is let go or after a short moment */
+let recent=[],waiting_=null,chordT,growing=false;
+function noteChord(){clearTimeout(chordT);chordT=setTimeout(takeChord,200)}
+function takeChord(){clearTimeout(chordT);if(!waiting_)return;const ns=waiting_;waiting_=null;const c=identify(ns);if(!inversion(ns)||c==="Unknown chord")return;
+  const x={name:c,inv:inversion(ns),notes:ns.join()};
+  /* notes added to a chord still being held replace it instead of counting as another chord */
+  if(growing&&recent.length)recent[0]=x;else recent.unshift(x);growing=true;recent.length=Math.min(recent.length,4);showRecent([...held.keys()].sort((a,b)=>a-b))}
+function showRecent(now_){const current=recent[0]&&now_.length&&recent[0].name===identify(now_);
+  $("recent").innerHTML=recent.slice(current?1:0).slice(0,3).map(x=>"<div><b>"+x.name+"</b> <small>"+x.inv+"</small></div>").join("")}
 function endChord(){if(chordEv){chordEv.d=now()-chordEv.t;chordEv=null;}}
 function settle(){clearTimeout(pending);if(mode!=="free")return;pending=setTimeout(()=>{
   const c=held.size>1?identify([...held.keys()]):"";
@@ -227,8 +245,8 @@ ready=true;
 const dupAt={};let dups=0;
 function midiCheck(n,source){const t=performance.now(),dup=t-(dupAt[n]??-1e9)<30;if(dup)dups++;else dupAt[n]=t;
   $("midiCheck").textContent="Last key: "+name(n)+" from "+source+(dups?" · ignored "+dups+" duplicate message(s)":"");return dup}
-function on(n,v=70){if(mode!=="free"){down.add(n);held.set(n,{t:0,d:null});render();if(mode==="interval")trainer.play(n);if(mode==="music"&&window.practice)practice.play(n);if(mode==="sight"&&window.sight)sight.play(n);if(mode==="improv"&&window.improv)improv.play(n,v);return}timed.on(n,v);release(n);down.add(n);const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
-function off(n){if(mode==="free")timed.off(n);if(mode==="improv"&&window.improv)improv.off(n);down.delete(n);if(!pedal)release(n);render();settle();}
+function on(n,v=70){if(mode!=="free"){down.add(n);held.set(n,{t:0,d:null});render();if(mode==="interval")trainer.play(n);if(mode==="music"&&window.practice)practice.play(n);if(mode==="sight"&&window.sight)sight.play(n);if(mode==="improv"&&window.improv)improv.play(n,v);return}timed.on(n,v);release(n);down.add(n);waiting_=[...down].sort((a,b)=>a-b);noteChord();const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
+function off(n){if(mode==="free"){takeChord();growing=false;timed.off(n)}if(mode==="improv"&&window.improv)improv.off(n);down.delete(n);if(!pedal)release(n);render();settle();}
 function sustain(v){if(v===pedal)return;if(mode!=="free"){pedal=v;if(mode==="improv"&&window.improv)improv.pedal(v);if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);$("ped").textContent="Pedal: "+(v?"down":"up");render();return}pedal=v;timed.pedal(v);marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");render();if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
 const BL=[1,3,6,8,10],keys=[];let wi=0,wk="",bk="";
 for(let n=21;n<=108;n++){const black=BL.includes(n%12);if(black)bk+=`<rect data-n="${n}" x="${wi*20-6}" y="0" width="12" height="75" fill="#111"/>`;else{wk+=`<rect data-n="${n}" x="${wi*20}" y="0" width="20" height="120" fill="#fff" stroke="#333"/>`+(n%12===0?`<text x="${wi*20+10}" y="113" font-size="9" text-anchor="middle" pointer-events="none">C${n/12-1}</text>`:"");wi++}}
@@ -268,7 +286,7 @@ function drawScore(){
   $("sheet").scrollLeft=W;
 }
 $("ped").onclick=()=>sustain(!pedal);
-$("clear").onclick=()=>{timed.clear();pedal=false;marks=[];dropped=0;$("ped").textContent="Pedal: up";clearTimeout(pending);down.clear();held.clear();events=[];chordEv=null;start=null;cols=[];drawScore();render()};
+$("clear").onclick=()=>{recent=[];waiting_=null;growing=false;timed.clear();pedal=false;marks=[];dropped=0;$("ped").textContent="Pedal: up";clearTimeout(pending);down.clear();held.clear();events=[];chordEv=null;start=null;cols=[];drawScore();render()};
 $("csv").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["time_s,event,name,held_s\n"+events.map(e=>[e.t.toFixed(3),e.type,'"'+e.name+'"',e.d==null?"":e.d.toFixed(3)].join()).join("\n")],{type:"text/csv"}));a.download="session.csv";a.click()};
 let midi=null;
 const setStatus=t=>{$("status").textContent=t;$("homeStatus").textContent=t;$("homeConnect").hidden=t.startsWith("Connected")};
@@ -371,7 +389,7 @@ q("wrong").onclick=()=>{if(!running||paused)return;if(waiting){if(!replay&&!befo
 setInterval(()=>{if(running&&!paused&&!waiting)q("time").textContent=((elapsed+performance.now()-t0)/1000).toFixed(1)},100);
 return{play,reset,enter:micStart,parse,build,SETS,ALL,WHITE}})();
 const center=()=>$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
-function go(m){if(m==="home")m="free";menus();if(m==="free")tab("play");clearTimeout(pending);timed.stop();if(mode==="free")endChord();down.clear();held.clear();trainer.reset();timed.leaveTab();if(mode==="music"&&window.music)music.leave();if(mode==="sight"&&window.sight)sight.leave();if(mode==="improv"&&window.improv)improv.leave();mode=m;
+function go(m){waiting_=null;growing=false;if(m==="home")m="free";menus();if(m==="free")tab("play");clearTimeout(pending);timed.stop();if(mode==="free")endChord();down.clear();held.clear();trainer.reset();timed.leaveTab();if(mode==="music"&&window.music)music.leave();if(mode==="sight"&&window.sight)sight.leave();if(mode==="improv"&&window.improv)improv.leave();mode=m;
   for(const id of ["free","interval","music","statspage","sightpage","improvpage"])$(id).hidden=id!==({stats:"statspage",sight:"sightpage",improv:"improvpage"}[m]||m);
   const slot={free:"freePiano",interval:"ivPiano",music:"musicPiano",sight:"sightPiano",improv:"improvPiano"}[m];if(slot)$(slot).appendChild($("scroll"));
   render();if(m==="free"){drawScore();if(!$("notation").hidden)timed.refresh()}if(m!=="home")center();if(m==="interval")trainer.enter();if(m==="music"&&window.music)music.enter();if(m==="stats"&&window.stats)stats.show();if(m==="sight"&&window.sight){sight.enter();center()}if(m==="improv"&&window.improv){improv.enter();center()}}

@@ -133,3 +133,4 @@ Press Ctrl+F5 first.
 - [ ] The app opens on free play: keyboard along the bottom (not stretched), record button above the metronome and time signature on the left, note names in the middle, a Notation tab on the right that slides the staff up and down.
 - [ ] Shift+R starts and stops a recording.
 - [ ] ☰ opens the other modes and saved recordings; ⚙ has Statistics, Connect piano and the other settings.
+- [ ] Nothing shows above the keys when you aren't playing. Chords show their inversion, and the last three chords are listed under the current notes.
