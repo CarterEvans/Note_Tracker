@@ -167,41 +167,74 @@ function pedalMark(v){if(!on_)return;const t=Math.max(0,rel());rc.ev.push([t,2,v
 $("saveYes").onclick=async()=>{count++;const tk={...pendingTake,id:Date.now()+"-"+count,name:$("saveName").value.trim()||"Recording "+count};takes.unshift(tk);pendingTake=null;$("saveBox").hidden=true;open=tk.id;list();
   const r=await keep(tk);$("beat").textContent=(r.ok?r.copied?"Saved, with a copy in your folder.":"Saved.":"Kept for now.")+" See ☰ → Saved recordings."};
 $("saveNo").onclick=()=>{pendingTake=null;$("saveBox").hidden=true;$("beat").textContent="Recording discarded."};
-function split(pos,len,bar,rest){const out=[];while(len>0){const at=pos%bar;let d;if(rest&&at===0&&len>=bar){d=bar;out.push({pos,d,full:true})}else{d=at%2?1:[8,6,4,3,2,1].find(v=>v<=Math.min(len,bar-at)&&!(rest&&(v===6||v===3)));out.push({pos,d})}pos+=d;len-=d}return out}
-function voice(list,total,bar){const starts=[...new Set(list.map(x=>x.s))].sort((a,b)=>a-b),out=[];let at=0;
+/* Sheets are written on a grid of 12 steps per beat. A straight beat uses sixteenths (3 steps) and a triplet beat uses
+   triplet eighths (4 steps). Each beat picks whichever fits the notes started in it, preferring the straight grid when both fit.
+   It works from the exact timings saved with every recording, so older recordings are re-written too. */
+const TPB=12;
+function engrave(tk){
+  const q=60000/tk.bpm,open_={},raw=[],pm=[];
+  for(const[t,type,a,b]of tk.ev){if(type===1){if(open_[a])open_[a].t1=t;open_[a]={n:a,v:b,t0:t,t1:null};raw.push(open_[a])}else if(type===0){if(open_[a]){open_[a].t1=t;delete open_[a]}}else pm.push({t,s:a?"Ped.":"✱"})}
+  for(const x of raw)if(x.t1==null)x.t1=tk.len;
+  const beatOf=t=>Math.floor(Math.round(t/(q/4))/4),trip=new Set(),by=new Map();
+  for(const x of raw){const b=beatOf(x.t0);(by.get(b)||by.set(b,[]).get(b)).push(x.t0-b*q)}
+  for(const[b,ts]of by){const err=g=>ts.reduce((s,t)=>s+Math.abs(t-Math.round(t/g)*g),0);
+    if(ts.some(t=>{const k=Math.round(t/(q/3));return k===1||k===2})&&err(q/3)+ts.length*q*.02<err(q/4))trip.add(b)}
+  const snap=t=>{const b=beatOf(t),g=trip.has(b)?4:3;return b*TPB+Math.max(0,Math.round((t-b*q)/(q*g/TPB))*g)};
+  const notes=raw.map(x=>({n:x.n,v:x.v,s:snap(x.t0),e:snap(x.t1)})).sort((a,b)=>a.s-b.s);
+  /* a short, detached note is written as an eighth (or up to the next note in that hand), so staccato doesn't fill the page with rests */
+  for(const x of notes){const tr=x.n>=60,next=notes.find(y=>(y.n>=60)===tr&&y.s>x.s),tb=trip.has(Math.floor(x.s/TPB));
+    x.end=Math.max(x.e,x.s+Math.min(tb?4:6,next?next.s-x.s:TPB,TPB-x.s%TPB),x.s+(tb?4:3));
+    /* letting go a moment early still counts as holding on: the note reaches the next note (or the next beat) when the gap is small */
+    const to=next?next.s:Math.ceil(x.end/TPB)*TPB;if(to>x.end&&to-x.end<=(x.end-x.s)/4)x.end=to}
+  return{notes,peds:pm.map(p=>({k:snap(p.t),s:p.s})),trip,fine:trip.size>0||notes.some(x=>x.s%6||x.end%6)};
+}
+/* lengths in steps: 48 whole, 36 dotted half, 24 half, 18 dotted quarter, 12 quarter, 9 dotted eighth, 6 eighth, 4 triplet eighth, 3 sixteenth */
+function split(pos,len,bar,rest,trip){const out=[];
+  while(len>0){const at=pos%bar,b=pos%TPB,beat=Math.floor(pos/TPB);let d;
+    if(rest&&at===0&&len>=bar){out.push({pos,d:bar,full:true});pos+=bar;len-=bar;continue}
+    if(trip.has(beat)&&(b||len<TPB))d=4;
+    else if(b)d=b===6&&len>=6?6:3;
+    else d=[48,36,24,18,12,9,6,3].find(v=>v<=Math.min(len,bar-at)&&!(rest&&(v===36||v===18||v===9))&&!(v===18&&trip.has(beat+1)));
+    d=Math.min(d||len,len);out.push({pos,d});pos+=d;len-=d}
+  return out}
+function voice(list,total,bar,trip){const starts=[...new Set(list.map(x=>x.s))].sort((a,b)=>a-b),out=[];let at=0;
   starts.forEach((st,i)=>{const g=list.filter(x=>x.s===st),end=Math.min(Math.max(...g.map(x=>x.end)),starts[i+1]??total);
-    if(st>at)split(at,st-at,bar,true).forEach(r=>out.push(r));
-    const parts=split(st,end-st,bar);parts.forEach((r,j)=>out.push({...r,ns:[...new Set(g.map(x=>x.n))].sort((a,b)=>a-b),tie:j<parts.length-1,cont:j>0}));at=end});
-  if(at<total)split(at,total-at,bar,true).forEach(r=>out.push(r));return out}
+    if(st>at)split(at,st-at,bar,true,trip).forEach(r=>out.push(r));
+    const parts=split(st,end-st,bar,false,trip);parts.forEach((r,j)=>out.push({...r,ns:[...new Set(g.map(x=>x.n))].sort((a,b)=>a-b),tie:j<parts.length-1,cont:j>0}));at=end});
+  if(at<total)split(at,total-at,bar,true,trip).forEach(r=>out.push(r));return out}
 function sheetRender(sh){
-  const {notes,peds,beats}=sh;
-  const bar=beats*2,max=Math.max(0,...notes.map(x=>x.end)),total=Math.max(1,Math.ceil(max/bar))*bar;
-  const X=k=>100+k*32+Math.floor(k/bar)*22,W=X(total)+10,Y=(st,tr)=>(tr?110:190)-(st-(tr?30:18))*5;
+  const {beats}=sh,{notes,peds,trip,fine}=engrave(sh);
+  const P=fine?8:32/6,bar=beats*TPB,max=Math.max(0,...notes.map(x=>x.end)),total=Math.max(1,Math.ceil(max/bar))*bar;
+  const X=k=>100+k*P+Math.floor(k/bar)*22,W=X(total)+10,Y=(st,tr)=>(tr?110:190)-(st-(tr?30:18))*5;
   const line=(x1,y1,x2,y2,w=1)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="${w}"/>`;
   const text=(x,y,t,z,extra="")=>`<text x="${x}" y="${y}" font-size="${z}" text-anchor="middle" ${extra}>${t}</text>`;
   let o="";
   for(const tr of [true,false]){const b=tr?30:18;for(let i=0;i<5;i++)o+=line(10,Y(b+i*2,tr),W-5,Y(b+i*2,tr));
     o+=text(30,tr?Y(b,tr)+6:Y(b+4,tr)+12,tr?"𝄞":"𝄢",tr?52:40)+text(58,Y(b+6,tr)+7,beats,22,'font-weight="700"')+text(58,Y(b+2,tr)+7,4,22,'font-weight="700"')}
   for(let m=0;m<=total/bar;m++){const x=m?X(m*bar)-22:10;o+=line(x,70,x,190)}
-  for(const tr of [true,false]){const b=tr?30:18,mid=Y(b+4,tr);
-    for(const r of voice(notes.filter(x=>(x.n>=60)===tr),total,bar)){const x=X(r.pos);
+  for(const tr of [true,false]){const b=tr?30:18,mid=Y(b+4,tr),marked=new Set();
+    for(const r of voice(notes.filter(x=>(x.n>=60)===tr),total,bar,trip)){const x=X(r.pos),beat=Math.floor(r.pos/TPB);
+      /* a small 3 over (treble) or under (bass) each beat written as a triplet */
+      if(trip.has(beat)&&!marked.has(beat)&&r.d===4){marked.add(beat);o+=text(X(beat*TPB+4),tr?Y(b+8,tr)-16:Y(b,tr)+26,"3",13,'font-style="italic" font-weight="700"')}
       if(!r.ns){if(r.full){const cx=(x+X(r.pos+r.d-1))/2;o+=`<rect x="${cx-7}" y="${mid-10}" width="14" height="5"/>`}
-        else if(r.d===8||r.d===4)o+=`<rect x="${x-7}" y="${r.d===8?mid-10:mid-5}" width="14" height="5"/>`;else o+=text(x,mid+8,r.d===2?"𝄽":"𝄾",30);continue}
-      const sts=r.ns.map(step),up=(sts[0]+sts[sts.length-1])/2<b+4;let prev=-99,sh=false;
-      r.ns.forEach((n,i)=>{const st=sts[i],y=Y(st,tr);sh=st-prev===1&&!sh;prev=st;const nx=x+(sh?12:0);
+        else if(r.d===48||r.d===24)o+=`<rect x="${x-7}" y="${r.d===48?mid-10:mid-5}" width="14" height="5"/>`;else o+=text(x,mid+8,r.d===12?"𝄽":r.d===3?"𝄿":"𝄾",30);continue}
+      const sts=r.ns.map(step),up=(sts[0]+sts[sts.length-1])/2<b+4;let prev=-99,sh_=false;
+      r.ns.forEach((n,i)=>{const st=sts[i],y=Y(st,tr);sh_=st-prev===1&&!sh_;prev=st;const nx=x+(sh_?12:0);
         for(let l=b-2;l>=st;l-=2)o+=line(nx-10,Y(l,tr),nx+10,Y(l,tr));for(let l=b+10;l<=st;l+=2)o+=line(nx-10,Y(l,tr),nx+10,Y(l,tr));
-        o+=`<ellipse cx="${nx}" cy="${y}" rx="6" ry="4.5" fill="${r.d>=4?"#fff":"#000"}" stroke="#000" stroke-width="1.5"/>`;
+        o+=`<ellipse cx="${nx}" cy="${y}" rx="6" ry="4.5" fill="${r.d>=24?"#fff":"#000"}" stroke="#000" stroke-width="1.5"/>`;
         if(ACC[n%12]&&!r.cont)o+=text(x-13-(i%2)*8,y+5,ACC[n%12],15);
-        if(r.d===3||r.d===6)o+=`<circle cx="${x+(sh?24:12)}" cy="${y-(st%2?0:3)}" r="2"/>`;
+        if(r.d===36||r.d===18||r.d===9)o+=`<circle cx="${x+(sh_?24:12)}" cy="${y-(st%2?0:3)}" r="2"/>`;
         if(r.tie){const x2=X(r.pos+r.d);o+=`<path d="M${nx+5} ${y+6} Q${(nx+x2)/2} ${y+16} ${x2-5} ${y+6}" fill="none" stroke="#000"/>`}});
-      if(r.d<8){const sx=up?x+6:x-6,y1=Y(up?sts[0]:sts[sts.length-1],tr),y2=Y(up?sts[sts.length-1]:sts[0],tr)+(up?-30:30);o+=line(sx,y1,sx,y2,1.5);
-        if(r.d===1)o+=`<path d="M${sx} ${y2} q12 ${up?8:-8} 7 ${up?20:-20}" fill="none" stroke="#000" stroke-width="2"/>`}}}
+      if(r.d<48){const sx=up?x+6:x-6,y1=Y(up?sts[0]:sts[sts.length-1],tr),y2=Y(up?sts[sts.length-1]:sts[0],tr)+(up?-30:30);o+=line(sx,y1,sx,y2,1.5);
+        for(let f=0;f<(r.d===3?2:r.d<12?1:0);f++){const fy=y2+(up?f*8:-f*8);o+=`<path d="M${sx} ${fy} q12 ${up?8:-8} 7 ${up?20:-20}" fill="none" stroke="#000" stroke-width="2"/>`}}}}
   const ys=notes.map(x=>Y(step(x.n),x.n>=60)),lo=Math.min(40,...ys.map(y=>y-36)),hi=Math.max(220,...ys.map(y=>y+36));
   let last="";[...new Set(notes.map(x=>x.s))].sort((a,b)=>a-b).forEach((k,i)=>{const at=notes.filter(x=>x.s===k),sound=notes.filter(x=>x.s<=k&&(x.end??1e9)>k).map(x=>x.n);
-    if(new Set(sound.map(n=>n%12)).size>2)o+=text(X(k),lo-4-(i%2)*14,identify(sound),13,'font-weight="700"');
+    if(new Set(sound.map(n=>n%12)).size>2&&identify(sound)!=="Unknown chord")o+=text(X(k),lo-4-(i%2)*14,identify(sound),13,'font-weight="700"');
     const d=dyn(Math.max(...at.map(x=>x.v)));if(d!==last){o+=text(X(k),hi+14,d,17,'font-style="italic" font-weight="700" font-family="serif"');last=d}});
   peds.forEach(m=>o+=text(X(m.k),hi+34,m.s,15,'font-style="italic" font-family="serif"'));
-  const top=lo-34,h=hi+44-top;o+=`<line class="cursor" y1="60" y2="200" stroke="#e5484d" stroke-width="2" opacity="0"/>`;sh.X=X;sh.svg.setAttribute("viewBox",`0 ${top} ${W} ${h}`);sh.svg.setAttribute("width",W);sh.svg.setAttribute("height",h);sh.svg.innerHTML=o;}
+  const top=lo-34,h=hi+44-top;o+=`<line class="cursor" y1="60" y2="200" stroke="#e5484d" stroke-width="2" opacity="0"/>`;
+  /* the playback cursor and measure taps work in milliseconds */
+  sh.at=ms=>X(ms/(60000/sh.bpm)*TPB);sh.barPx=bar*P+22;sh.svg.setAttribute("viewBox",`0 ${top} ${W} ${h}`);sh.svg.setAttribute("width",W);sh.svg.setAttribute("height",h);sh.svg.innerHTML=o;}
 const visible=()=>mode==="free"&&!$("notation").hidden;
 function output(){if(!midi)return null;const outs=[...midi.outputs.values()].filter(o=>o.state==="connected"&&!/through/i.test(o.name));
   return outs.find(o=>/p-?225|digital piano|yamaha/i.test(o.name))||outs[0]||null}
@@ -211,7 +244,7 @@ function stateAt(tk,pos){const notes=new Map();let ped=false,i=0;for(;i<tk.ev.le
   return{keys:d,sus,ped,i}}
 function send(m){try{pl.out.send(m);return true}catch(e){return false}}
 function silence(){if(!pl||!pl.playing)return;for(const n of new Set([...pl.keys,...pl.sus]))send([128,n,0]);send([176,64,0]);send([176,123,0])}
-function show(){if(!pl)return;const tk=pl.tk,u=pl.ui,k=pl.pos/(30000/tk.bpm),x=tk.X(k),c=tk.svg.querySelector(".cursor");
+function show(){if(!pl)return;const tk=pl.tk,u=pl.ui,x=tk.at(pl.pos),c=tk.svg.querySelector(".cursor");
   c.setAttribute("x1",x);c.setAttribute("x2",x);c.setAttribute("opacity",1);if(pl.playing||pl.drag)tk.view.scrollLeft=Math.max(0,x-tk.view.clientWidth/2);
   u.bar.value=Math.round(pl.pos);u.bar.style.setProperty("--p",(100*pl.pos/Math.max(1,tk.len))+"%");u.time.textContent=fmt(pl.pos)+" / "+fmt(tk.len);u.play.textContent=pl.playing?"❚❚":"▶";u.play.setAttribute("aria-label",pl.playing?"Pause":"Play")}
 function paintPlay(){render_();if(!pl||!pl.playing)return;const ns=[...pl.keys,...pl.sus];if(!ns.length)return;const sc=$("scroll"),w=sc.scrollWidth/52,n=Math.min(...ns),x=[...Array(Math.max(0,n-21)).keys()].filter(i=>!BL.includes((i+21)%12)).length*w;
@@ -243,7 +276,7 @@ function list(){drop();const box=$("sheets");box.innerHTML="";if(!takes.length){
     if(visible())q(".pianoSlot").appendChild($("scroll"));
     q(".pp").onclick=()=>pl.playing?pause():resume();
     q(".bar").oninput=e=>{pl.drag=true;seek(+e.target.value);pl.drag=false};
-    view.svg.onclick=e=>{const x=e.clientX-view.svg.getBoundingClientRect().left,bar=view.beats*2,m=Math.max(0,Math.floor((x-78)/(bar*32+22)));seek(m*bar*30000/view.bpm)};
+    view.svg.onclick=e=>{const x=e.clientX-view.svg.getBoundingClientRect().left,m=Math.max(0,Math.floor((x-78)/view.barPx));seek(m*view.beats*60000/view.bpm)};
     q(".ren").onclick=()=>{const n=prompt("New name",tk.name);if(n&&n.trim()){tk.name=n.trim();keep(tk);list()}};
     q(".del").onclick=()=>{if(confirm('Delete "'+tk.name+'"?'+(recStore.folderName()&&tk.file?" Its files in your recordings folder are deleted too.":"")+" This cannot be undone.")){takes.splice(takes.indexOf(tk),1);open=null;recStore.del(tk.id).catch(failed);recStore.remove(tk,true);list()}};
     paintPlay();show();center()}}

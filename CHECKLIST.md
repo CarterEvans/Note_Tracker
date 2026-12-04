@@ -98,7 +98,6 @@ You confirmed that the piano playback worked and the sheet music appears.
 |---|---|
 | Music practice | Solo mode; scoring note length, chords, dynamics, pedal and fluency |
 | Statistics | Weak patterns for sight reading; recording dynamics, pedal and note length |
-| Free practice | Sixteenths and triplets in recordings |
 | Jazz improv | More progressions, styles and backing patterns; saved takes |
 | General | Sync between devices |
 
@@ -154,3 +153,10 @@ Press Ctrl+F5 first.
 - [ ] Practise a song, then pick the **Songs** source: its patterns get scores.
 - [ ] Free play: set the BPM, play an arpeggio (C E G C) or an Alberti bass (C G E G) a few times, pause for 2 seconds, then check the **Free play** source.
 - [ ] Jazz improv: play a walking bass or a shell voicing, then check the **Jazz improv** source.
+
+## 12. Recordings: storage, folder and sixteenths/triplets
+- [ ] Your existing recordings are still under ☰ → Saved recordings after the update.
+- [ ] ⚙ → **Save recordings to a folder…**: pick a folder and allow it. A .json and a .mid for each recording appear there.
+- [ ] Record and save a new one: it shows up in the folder. Rename it and delete it: the folder follows.
+- [ ] Open a .mid file in another app (MuseScore, GarageBand): it plays what you played.
+- [ ] Record some sixteenths and some triplets: the sheet shows sixteenths, and triplet eighths with a 3 over them. Plain eighths and quarters still look as before.
