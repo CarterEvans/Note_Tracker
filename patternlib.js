@@ -175,17 +175,18 @@ const patternLib=(()=>{
   const mine={
     FAMILY:MINE_FAM,RFAMILY:MINE_RFAM,list:mineStore,
     /* adds a note pattern: {name, group?, code, hand, rhythm?} — returns the saved entry */
-    add({name,group,code,desc,hand="any",rhythm,rhythmId,bpm,genres,exact,played,pair}){
+    /* needs: marked "needs practice" (a problem measure from Learn mode); src: where it came from {piece, name, m} */
+    add({name,group,code,desc,hand="any",rhythm,rhythmId,bpm,genres,exact,played,pair,needs,src}){
       parseNotes(code);const m=mineStore(),p={id:newId(),path:[MINE_FAM,...(group?[group]:[]),name],code,hand,made:Date.now(),edited:Date.now()};
-      if(exact)p.exact=true;if(desc)p.desc=desc;if(played&&played.length)p.played=played;if(pair)p.pair=pair;if(rhythmId)p.rhythmId=rhythmId;if(bpm)p.bpm=bpm;if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
+      if(exact)p.exact=true;if(desc)p.desc=desc;if(played&&played.length)p.played=played;if(pair)p.pair=pair;if(rhythmId)p.rhythmId=rhythmId;if(bpm)p.bpm=bpm;if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;if(needs)p.needs=true;if(src)p.src=src;m.notes.push(p);return saveMine(m)?p:null},
     addRhythm({name,code,level=2}){
       parseRhythm(code);const m=mineStore(),r={id:newId(),path:[MINE_RFAM,name],code,level,made:Date.now(),edited:Date.now()};m.rhythms.push(r);return saveMine(m)?r:null},
     /* changes the name, group, code or hand of one of them; its id (and so its statistics) stays */
-    edit(id,{name,group,code,hand,desc,rhythm,rhythmId}){
+    edit(id,{name,group,code,hand,desc,rhythm,rhythmId,needs}){
       const m=mineStore(),p=m.notes.find(x=>x.id===id)||m.rhythms.find(x=>x.id===id);if(!p)return false;
       const isR=m.rhythms.includes(p);if(code!==undefined){(isR?parseRhythm:parseNotes)(code);p.code=code}
       if(name!==undefined||group!==undefined){const old=p.path.slice(1),nm=name??old[old.length-1],gr=group!==undefined?group:(old.length>1?old[0]:"");p.path=[isR?MINE_RFAM:MINE_FAM,...(gr&&!isR?[gr]:[]),nm]}
-      if(hand&&!isR)p.hand=hand;if(desc!==undefined){if(desc)p.desc=desc;else delete p.desc}
+      if(hand&&!isR)p.hand=hand;if(needs!==undefined){if(needs)p.needs=true;else delete p.needs}if(desc!==undefined){if(desc)p.desc=desc;else delete p.desc}
       /* a note pattern's rhythm (and the rhythm entry it links to); a rhythm entry's new code is copied to the patterns linked to it */
       if(!isR&&rhythm!==undefined){if(rhythm){parseRhythm(rhythm);p.rhythm=rhythm;if(rhythmId)p.rhythmId=rhythmId;else delete p.rhythmId}else{delete p.rhythm;delete p.rhythmId}}
       if(isR&&code!==undefined)for(const q of m.notes)if(q.rhythmId===id){q.rhythm=code;q.edited=Date.now()}

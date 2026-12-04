@@ -241,3 +241,10 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Block chords with LH root octaves (Dm G C): right hand name reads like "Octave root in base, triad ii V I > minor triad 2nd, major triad 1st, major triad Root". Mixed chord types say "mixed", all 7ths say "7th".
 - [ ] Arpeggiate each chord (C E G C, C F A C, D G B D, E G C E): name reads "triad I IV V I, arpeggio up > …". Alberti (C G E G…) says "Alberti"; up-and-down says "arpeggio up and down".
 - [ ] Mix block chords and arpeggios: the figure is written after each spread-out chord.
+
+## 25. Learn mode problem spotter (play anywhere, find problem measures)
+- [ ] Music practice → a piece → **Find my problem spots ›** → Start. Play a few notes from the middle of the piece without choosing measures: "Found you: measure N" appears within about four notes and the next notes are pointed out.
+- [ ] Jump to another place mid-way: it says "Listening for where you are…", then finds the new spot; the measure you left doesn't get the notes you played while moving.
+- [ ] Play a wrong note, skip a note, pause in a measure: Stop lists those measures under "Measures you miss most often" (red after repeated trouble). Coloured outlines stay on the sheet next time.
+- [ ] A section written twice (e.g. the Minuet's opening) may show as either copy until the music differs; check it doesn't count false mistakes there.
+- [ ] **＋ Save as a pattern to practise**: the measure appears in Carter created patterns with ⚑ Needs practice (named in Carter's progression format when the measure spells chords), in Statistics → What to practise as "Needs practice", and **Practise in Sight reading ›** ticks just that pattern.

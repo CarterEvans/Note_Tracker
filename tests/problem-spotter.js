@@ -1,0 +1,60 @@
+/* Checks Learn mode's problem spotter: it finds where you are from a few notes played anywhere in the Minuet, follows
+   you, logs a wrong note and a skipped note in the right measures, forgets the wrong notes heard while you jump
+   elsewhere, then saves a problem measure as a named "needs practice" pattern that shows in What to practise and can be
+   set up in sight reading. Run with: node tests/problem-spotter.js (needs Playwright with Chromium). */
+const {chromium}=require('playwright');const path=require('path');const ROOT=path.join(__dirname,'..');
+(async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.route('https://cdn.jsdelivr.net/**',rt=>rt.fulfill({status:404,body:''}));
+await p.route('http://app.test/**',async rt=>{const f=path.join(ROOT,decodeURIComponent(new URL(rt.request().url()).pathname));try{await rt.fulfill({path:f})}catch(e){await rt.fulfill({status:404,body:''})}});
+await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1500);
+const r=await p.evaluate(async()=>{
+  await library.ready();const piece=library.get("minuet"),score=parseScore(piece.xml),out={bad:[]},bad=t=>out.bad.push(t);
+  const tl=buildTimeline(score,{hand:"right"});let clock=0;const ev=[];
+  const sp=learn.spotter(tl.notes,{other:tl.other,now:()=>clock,on:(k,x)=>ev.push([k,x&&x.m])});
+  const st=sp.steps,play=(k,gap=400)=>{for(const n of st[k].notes){clock+=5;sp.note(n.midi)}clock+=gap};
+  /* start in measure 9 (somewhere in the middle) */
+  /* somewhere in the middle whose notes appear only once in the piece */
+  const sig=k=>st.slice(k,k+4).map(s=>s.notes.map(n=>n.midi).join("+")).join(","),from=st.findIndex((s,k)=>s.m>=8&&st.filter((x,j)=>sig(j)===sig(k)).length>1);out.startM=st[from].m+1;for(let k=from;k<from+6;k++)play(k);
+  const found=ev.find(e=>e[0]==="found");if(!found)bad("never found the spot");else out.foundAt=found[1]+1;
+  /* a passage written twice can be either copy: it must be following the same notes */
+  const same=(a,b)=>sig(a)===sig(b);if(!sp.at()||!same(st.indexOf(sp.at()),from+6))bad("not following: "+(sp.at()&&sp.at().m));
+  /* a wrong note, then carry on */
+  const k0=st.indexOf(sp.at());clock+=5;sp.note(st[k0].notes[0].midi+1);for(let k=k0;k<k0+4;k++)play(k);
+  /* skip a step */
+  const k1=st.indexOf(sp.at());for(let k=k1+1;k<k1+5;k++)play(k);
+  const T=JSON.parse(JSON.stringify(sp.tally()));out.afterRun=T;
+  if(!T[st[k0].m]||T[st[k0].m].wrong!==1)bad("wrong note not logged in measure "+(st[k0].m+1));
+  if(!T[st[k1].m]||T[st[k1].m].missed<1)bad("skipped note not logged in measure "+(st[k1].m+1));
+  /* jump to measure 1: the notes heard while moving shouldn't count as wrong in the measure left behind */
+  const left=sp.at().m,before=T[left]?T[left].wrong:0;
+  for(let k=0;k<7;k++)play(k);
+  const T2=sp.tally();out.jumpedTo=sp.at()&&sp.at().m+1;
+  if(!sp.at()||!same(st.indexOf(sp.at()),7))bad("didn't find measure 1 after the jump");
+  if((T2[left]?T2[left].wrong:0)!==before)bad("wrong notes counted while jumping: "+(T2[left]&&T2[left].wrong)+" vs "+before);
+  /* a passage written only once is found at its own measure */
+  {const sig6=k=>st.slice(k,k+6).map(s=>s.notes.map(n=>n.midi).join("+")).join(","),u=st.findIndex((s,k)=>k>0&&s.m!==st[k-1].m&&st.filter((x,j)=>sig6(j)===sig6(k)).length===1);
+   const ev2=[],sp2=learn.spotter(tl.notes,{other:tl.other,now:()=>clock,on:(k,x)=>ev2.push([k,x&&x.m])});for(let k=u;k<u+6;k++)for(const n of st[k].notes){clock+=300;sp2.note(n.midi)}
+   const f2=ev2.find(e=>e[0]==="found");out.unique=[st[u].m+1,f2&&f2[1]+1];if(!f2||f2[1]!==st[u].m)bad("unique passage found at the wrong measure")}
+  /* saving problem measures as patterns that need practice */
+  localStorage.removeItem("myPatterns");patternLib.mine.reload();
+  for(const m of[0,4,8]){const s=myPatterns.fromMeasure(score,m,{hand:"both",piece:{id:"minuet",name:piece.name}});
+    if(s.error){bad("save m"+(m+1)+": "+s.error);continue}
+    for(const x of s.saved){if(!x.needs||!x.src||x.src.m!==m)bad("not marked needs practice");try{patternLib.parseNotes(x.code)}catch(e){bad("bad code "+x.code)}}
+    (out.saved=out.saved||[]).push(...s.saved.map(x=>[x.hand,x.path.slice(1).join(" › "),x.code,x.rhythm||"",x.desc||""]))}
+  const sugg=weak.find?null:null;
+  /* What to practise and the sight reading drill */
+  const box=document.createElement("div");document.body.appendChild(box);await weak.mount(box,{songs:[],sight:[],intervals:[]});
+  out.weakCards=[...box.querySelectorAll(".card small")].map(e=>e.textContent).filter(t=>t==="Needs practice").length;
+  if(!out.weakCards)bad("no Needs practice suggestion");
+  const id=patternLib.mine.list().notes[0].id;go("sight");sight.drill(id);
+  out.drillMsg=document.getElementById("sr-warn").textContent;
+  out.ticked=[...document.querySelectorAll("input[name=sr-rpat]:checked,input[name=sr-lpat]:checked")].map(e=>e.value);
+  if(!out.ticked.includes(id))bad("pattern not ticked in sight reading");
+  document.getElementById("sr-open").click();await new Promise(r=>setTimeout(r,300));out.sightWarn=document.getElementById("sr-warn").textContent;
+  /* the button on the Learn setup */
+  go("music");await music.goTo("minuet",{hand:"both",from:1,to:4,speed:60});out.spotBtn=!!document.getElementById("pr-spot");if(!out.spotBtn)bad("no spot button");
+  return out;
+});
+console.log(JSON.stringify(r,null,1));if(errs.length)console.log("PAGE ERRORS",errs);
+console.log(r.bad.length||errs.length?"FAIL":"OK");
+await b.close();process.exit(r.bad.length||errs.length?1:0)})();
