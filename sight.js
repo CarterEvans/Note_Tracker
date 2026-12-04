@@ -134,7 +134,7 @@ const sightGen=(()=>{
     const [lo,hi]=r,P=window.patternLib,events=template.map(e=>({...e}));
     /* settings and saved notes name patterns by id; the steps come from the pattern's current code */
     const parsed=list=>list.map(code=>({code,steps:P.parseNotes((P.note(code)||{code}).code)})),pats=parsed(codes),patsB=codesB&&codesB.length?parsed(codesB):pats;
-    let cur=null,si=0,prev=lo+Math.floor((hi-lo)/2),inst=0,motif=null,recover=0;
+    let cur=null,si=0,prev=lo+Math.floor((hi-lo)/2),inst=0,motif=null,recover=0,last=null;
     /* in a piece (song), e.start marks where a figure begins afresh: "motif" states the idea, "again" repeats it on the
        chord in force, "new" brings a fresh one; e.b uses the B section's patterns. Cadence notes (e.cad) are written later. */
     for(const e of events){if(e.rest||e.cad)continue;
@@ -149,12 +149,14 @@ const sightGen=(()=>{
         const roots=range(lo-reach[1]-7,hi-reach[0]+7).filter(d=>degree(o.key,d)===deg&&d+reach[0]>=5&&d+reach[1]<=56);
         if(!roots.length)throw Error("A pattern doesn't fit on the keyboard. Choose a range nearer the middle.");
         /* melody rules: after a leap bigger than a 4th, turn back the other way; e.rise climbs toward the phrase's high point */
-        const want=e.rise?1:recover,cost=d=>Math.abs(d-prev)+(want&&d!==prev&&Math.sign(d-prev)!==want?4:0);
+        /* and the figure's first note within reach of the note just played, so the hand isn't stretched across octaves */
+        const f0=f.steps[0].n.map(t=>t.step),gap=d=>last===null?0:Math.min(...f0.map(s=>Math.abs(d+s-last)));
+        const want=e.rise?1:recover,cost=d=>Math.abs(d-prev)+(want&&d!==prev&&Math.sign(d-prev)!==want?4:0)+(gap(d)>7?20:gap(d)>4?2:0);
         const root=roots.sort((a,b)=>over(a)-over(b)||cost(a)-cost(b))[0];recover=Math.abs(root-prev)>3?-Math.sign(root-prev):0;
         if(newFig){cur={...f,root,m:e.m};si=0;inst++}else cur={...cur,root,m:e.m};prev=root}
       /* a sharp or flat is counted from the chord root's own major scale, so b7 is always a minor 7th above the root */
       const x=cur.steps[si++],st=x.n,rootPc=BASE[cur.root%7]+keyAlter(o.key,cur.root);e.d=st.map(n=>cur.root+n.step);
-      e.alt=st.map((n,k)=>n.alter?((rootPc+BASE[((n.step%7)+7)%7]+n.alter-BASE[e.d[k]%7])%12+18)%12-6:null);e.p=x.src;e.v=cur.v;e.i=inst}
+      e.alt=st.map((n,k)=>n.alter?((rootPc+BASE[((n.step%7)+7)%7]+n.alter-BASE[e.d[k]%7])%12+18)%12-6:null);e.p=x.src;e.v=cur.v;e.i=inst;last=e.d[0]}
     return range(0,o.measures-1).map(m=>events.filter(e=>e.m===m));
   }
   const chordAt=(o,m)=>o.chords?o.chords[m]:PROGS[o.prog][m%PROGS[o.prog].length];
@@ -477,9 +479,27 @@ const sightGen=(()=>{
       let ns=e.d.map((d,i)=>({d,a:e.alt?e.alt[i]:null})).sort((x,y)=>x.d-y.d),changed=false;
       for(let i=1;i<ns.length;i++){const low=pitchOf(ns[i-1].d,ns[i-1].a),iv=pitchOf(ns[i].d,ns[i].a)-low;
         if(iv<=0||iv>=12||low>=(LIL[iv]||0))continue;
-        const up=ns[i].d+7;if(up<=hiLimit&&!ns.some(x=>x.d===up))ns[i]={...ns[i],d:up};else ns.splice(i,1);
+        const up=ns[i].d+7;if(up<=hiLimit&&!ns.some(x=>x.d===up)&&pitchOf(up,ns[i].a)-pitchOf(ns[0].d,ns[0].a)<=12)ns[i]={...ns[i],d:up};else ns.splice(i,1);
         ns.sort((x,y)=>x.d-y.d);changed=true;i=0}
       if(changed){e.d=ns.map(x=>x.d);e.alt=ns.map(x=>x.a)}}};
+    /* one hand per staff: a chord spans at most an octave, and every note struck within a beat of another stays within
+       an octave of it, so nothing is stretched across octaves. A chord too wide loses its top note an octave (or the note
+       when that doubles another); a note too far from the ones just played moves by octaves toward them. Leaps of more
+       than an octave are still allowed when the hand has a beat or more to move. */
+    const oneHand=(bars,[lo,hi])=>{if(!bars)return;const full=o.beats*2,ps=e=>e.d.map((d,i)=>pitchOf(d,e.alt?e.alt[i]:null)),wide=l=>Math.max(...l)-Math.min(...l)>12;
+      const list=[];bars.forEach((bar,m)=>bar.forEach(e=>{if(!e.rest&&e.d&&e.d.length)list.push({e,t:m*full+e.at})}));
+      for(const {e} of list){let guard=8;while(e.d.length>1&&wide(ps(e))&&guard--){const ix=e.d.map((d,i)=>i).sort((a,b)=>e.d[b]-e.d[a])[0],nd=e.d[ix]-7;
+        if(e.d.includes(nd)){e.d.splice(ix,1);if(e.alt)e.alt.splice(ix,1)}else e.d[ix]=nd}
+        if(e.alt){const k=e.d.map((d,i)=>i).sort((a,b)=>e.d[a]-e.d[b]);e.d=k.map(i=>e.d[i]);e.alt=k.map(i=>e.alt[i])}else e.d.sort((a,b)=>a-b)}
+      /* octaves and chords may move along as a block (an octave run is one hand moving), so they are measured against the
+         notes just before them: bottom to bottom and top to top within an octave */
+      list.forEach((x,i)=>{const before=list.slice(0,i).filter(y=>x.t-y.t<2-1e-6);if(!before.length)return;const prevG=ps(before[before.length-1].e),block=x.e.d.length>1||prevG.length>1,near=before.flatMap(y=>ps(y.e));
+        const span=sh=>{const l=x.e.d.map((d,k)=>pitchOf(d+sh,x.e.alt?x.e.alt[k]:null));if(block)return Math.max(Math.abs(Math.min(...l)-Math.min(...prevG)),Math.abs(Math.max(...l)-Math.max(...prevG)));const u=[...near,...l];return Math.max(...u)-Math.min(...u)};
+        /* a move that fits the hand comes first, then one that stays near the hand's range, so a wide figure can't climb away */
+        const out=sh=>(span(sh)>12?100:0)+x.e.d.reduce((t,d)=>t+Math.max(0,lo-3-(d+sh))+Math.max(0,d+sh-hi-3),0);
+        if(span(0)<=12)return;const sh=[-7,7,-14,14,-21,21].filter(s=>x.e.d.every(d=>d+s>=5&&d+s<=56)).sort((a,b)=>out(a)-out(b)||span(a)-span(b)||Math.abs(a)-Math.abs(b))[0];
+        if(sh!==undefined&&span(sh)<span(0))x.e.d=x.e.d.map(d=>d+sh)})};
+    if(pat){oneHand(parts[1],o.right);oneHand(parts[2],o.left)}
     clear(parts[2],o.left[1]+7);clear(parts[1],o.right[1]+7);
     const clef=s=>{const r=s===1?o.right:o.left;return(r[0]+r[1])/2>=27?["G",2]:["F",4]};
     const extra=o.extra&&["single","intervals","mixed"].includes(o.cat);
