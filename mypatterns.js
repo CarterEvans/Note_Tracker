@@ -133,8 +133,8 @@ const myPatterns=(()=>{
      an octave on the chord's root), then each right-hand chord by its inversion (Root, 1st, 2nd, 3rd). Only for a
      progression of right-hand chords; "" otherwise, so the name box stays empty */
   const INV={"root position":"Root","1st inversion":"1st","2nd inversion":"2nd","3rd inversion":"3rd","9th in the bass":"9th"};
-  /* chord types in Carter's words ("minor 7th dom 7th major 7th minor 7th"), from Free play's chord-name suffixes */
-  const KIND={"":"major",m:"minor",dim:"dim",aug:"aug",sus2:"sus2",sus4:"sus4","7":"dom 7th",maj7:"major 7th",m7:"minor 7th","m7♭5":"half-dim 7th",dim7:"dim 7th","6":"major 6th",m6:"minor 6th",add9:"add 9","9":"dom 9th",maj9:"major 9th",m9:"minor 9th"};
+  /* chord types in Carter's words ("minor 7th dom 7th major 7th minor 7th"; a triad says triad and its type), from Free play's chord-name suffixes */
+  const KIND={"":"major triad",m:"minor triad",dim:"diminished triad",aug:"augmented triad",sus2:"sus2",sus4:"sus4","7":"dom 7th",maj7:"major 7th",m7:"minor 7th","m7♭5":"half-dim 7th",dim7:"dim 7th","6":"major 6th",m6:"minor 6th",add9:"add 9","9":"dom 9th",maj9:"major 9th",m9:"minor 9th"};
   const TONE={0:"Root",1:"b2nd",2:"2nd",3:"3rd",4:"3rd",5:"4th",6:"b5th",7:"5th",8:"#5th",9:"6th",10:"7th",11:"7th"};
   function autoName(ps){
     if(typeof identify!=="function")return{};
