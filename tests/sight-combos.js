@@ -37,7 +37,7 @@ const r=await p.evaluate(async()=>{await library.ready();const out={stuckEx:[],b
      if(tt!==12*+sig&&out.bad.length<30)out.bad.push({kind:"total",t,st,tt});
      for(const g of grp){if(!g)continue;g.sort((a,b)=>a-b);for(let q=1;q<g.length;q++){const iv=g[q]-g[q-1];if(iv<12&&g[q-1]<LIL[iv]&&out.bad.length<30)out.bad.push({kind:"muddy",t,st,g:g.join()})}}
      const TR=["[1 3 5]","[3 5 8]","[5 8 10]"],JZ=["[1 b7]","[1 3]","[3 5 7 9]"],isBlk=(st==="2"?o.lblock&&!(o.lpat||[]).some(c=>JZ.includes(c)):o.rblock&&!(o.rpat||[]).some(c=>JZ.includes(c)));const endPhrase=(i+1)%4===0||i===ms.length-1;
-     if(isBlk&&!endPhrase){const c=grp.filter(Boolean).map(g=>g.join());if(c.length>1){out.feat.blkBars++;if(c.every(z=>z===c[0])){out.feat.stuck++;if(out.stuckEx.length<6)out.stuckEx.push([t,st,i,c.join(" | "),o.sync,o.lrFixed,o.rrFixed,(st==="2"?o.lpat:o.rpat).join()])}}}}});
+     if(isBlk&&!endPhrase){const c=grp.filter(Boolean).map(g=>g.join());if(c.length>1){out.feat.blkBars++;if(c.some((z,k)=>k>=2&&z===c[k-1]&&z===c[k-2])&&!c.every(z=>z===c[0])){out.feat.runs=(out.feat.runs||0)+1;if(out.bad.length<30)out.bad.push({kind:"same chord 3 times in a row",t,st,bar:i+1,c:c.join(" | ")})}if(c.every(z=>z===c[0])){out.feat.stuck++;if(out.stuckEx.length<6)out.stuckEx.push([t,st,i,c.join(" | "),o.sync,o.lrFixed,o.rrFixed,(st==="2"?o.lpat:o.rpat).join()])}}}}});
   if(o.lblock)out.feat.blockL++;if(o.rblock)out.feat.blockR++;
   $('#srBack').click()}
  return out});
