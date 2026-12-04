@@ -87,7 +87,7 @@ const learn=(()=>{
   function clearNotes(){for(const n of painted)colorNote(ctx.view,n,null);painted=[];clearGhosts(ctx.view)}
   const point=s=>{if(!s){return}markMeasure(ctx.view,s.m);for(const n of s.notes){colorNote(ctx.view,n,"#2f7de1");painted.push(n)}ctx.beat("Measure "+(s.m+1)+": play "+s.notes.map(n=>noteName(n.midi)).join(" + "))};
   function hear(hand,from,to,pace){if(!ctx)return;stopListen();const tl=buildTimeline(ctx.score,{from:from-1,to:to-1,hand});
-    listen(tl,{msq:pace||60000/(tl.base*.6),view:ctx.view})}
+    listen(tl,{msq:pace||60000/(tl.base*.6),view:ctx.view,noPedal:true})}
 
   /* ---- listening: plays a section so you can hear it and play along if you like. Nothing is graded. ---- */
   let listening=null;
