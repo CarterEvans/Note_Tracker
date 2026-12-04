@@ -241,6 +241,48 @@ const sightGen=(()=>{
       [b1.ev,b2.ev,b3.ev,b4].forEach((ev,k)=>{if(s+k<o.measures)bars[s+k]=ev});
       if(!tmpl[L])tmpl[L]=[b1.ev,b2.ev,b3.ev].map(ev=>ev.map(e=>({at:e.at,len:e.len,rest:e.rest,r:"melody"})))});
     return{bars,tmpl,used}}
+  /* AI melody (ai.js): the model's notes for bars 2 and 3 of each phrase are tidied to fit the exercise. They are
+     snapped to the difficulty's note lengths, put in the key (jazz and blues may keep a chromatic note), moved into the
+     hand's range, given chord tones on the strong beats, and kept within the difficulty's largest leap.
+     Bar 1 (the idea it continued) and bar 4 (the cadence) stay as they were. */
+  function aiBars(o,bars,ai){
+    const full=o.beats*2,[lo,hi]=o.right,grid=o.diff>=3?.5:1,form=FORMS[Math.max(1,Math.min(4,Math.round(o.measures/4)))];
+    const lens=(o.diff===1?[8,6,4,2,1]:o.diff===2?[8,6,4,3,2,1]:[8,6,4,3,2,1.5,1,.5]).filter(l=>l<=full),rests=[8,6,4,2,1,.5].filter(l=>l<=full&&(full===6||l!==6));
+    const maxLeap=o.diff===1?4:o.diff===2?5:7,keep=o.style==="jazz"||o.style==="blues";
+    const chordTone=(d,m)=>[0,2,4].includes(((degree(o.key,d)-o.chords[m])%7+7)%7);
+    const toD=midi=>{const c=Math.round((midi/12-1)*7);let best=null;
+      for(let d=c-3;d<=c+3;d++){const k=midiAt(d,keyAlter(o.key,d));if(k===midi)return{d,alt:null};if(!best||Math.abs(k-midi)<Math.abs(best.k-midi)||(Math.abs(k-midi)===Math.abs(best.k-midi)&&k<best.k))best={d,k}}
+      if(keep)for(let d=c-3;d<=c+3;d++){const a=midi-midiAt(d,0);if(Math.abs(a)<=1&&a!==keyAlter(o.key,d))return{d,alt:a}}
+      return{d:best.d,alt:null}};
+    const out=bars.map(b=>b.map(e=>({...e,d:e.d&&[...e.d],alt:e.alt&&[...e.alt]})));
+    const last=m=>{for(let i=m;i>=0;i--){const n=out[i].filter(e=>!e.rest&&e.d);if(n.length)return n[n.length-1].d[0]}return Math.round((lo+hi)/2)};
+    const fill=(n,at,m,list)=>{const ev=[];while(n>1e-6){const r=list.find(l=>l<=n+1e-6)||n;ev.push({m,at,len:r,rest:true});at+=r;n-=r}return ev};
+    function bar(notes,m){
+      const steps=o.beats*4,ns=notes.map(n=>({...n,at:Math.round(n.start*.5/grid)*grid})).filter(n=>n.at>=0&&n.at<full-1e-6).sort((a,b)=>a.at-b.at);
+      const on=[];for(const n of ns)if(!on.length||on[on.length-1].at<n.at-1e-6)on.push(n);
+      if(!on.length)return null;
+      let prev=last(m-1);
+      /* the whole bar moves by octaves to sit in the range, near the line so far */
+      const shift=[-24,-12,0,12,24].map(k=>({k,c:on.reduce((t,n)=>{const d=toD(n.pitch+k).d;return t+10*(Math.max(0,lo-d)+Math.max(0,d-hi))},0)+Math.abs(toD(on[0].pitch+k).d-prev)})).sort((a,b)=>a.c-b.c)[0].k;
+      const ev=fill(on[0].at,0,m,rests);
+      on.forEach((n,i)=>{const at=n.at,ioi=(i+1<on.length?on[i+1].at:full)-at,len=lens.find(l=>l<=ioi+1e-6);if(!len){ev.push(...fill(ioi,at,m,rests));return}
+        let {d,alt}=toD(n.pitch+shift);
+        if(near(at,0)||(o.beats===4&&near(at,4))||len>=4){if(!chordTone(d,m)||alt!==null){const c=range(lo,hi).filter(x=>chordTone(x,m)).sort((a,b)=>Math.abs(a-d)-Math.abs(b-d));d=c[0];alt=null}}
+        while(Math.abs(d-prev)>maxLeap)d+=d>prev?-7:7;
+        while(d<lo)d+=7;while(d>hi)d-=7;
+        ev.push({m,at,len,rest:false,d:[d],alt:[alt]});prev=d;if(ioi-len>1e-6)ev.push(...fill(ioi-len,at+len,m,rests))});
+      return ev}
+    const first={};
+    form.forEach((f,p)=>{const L=f[0],s=p*4;if(s+2>=o.measures||!ai[L])return;
+      for(const k of[1,2]){const m=s+k;
+        if(first[L]!==undefined&&o.chords[first[L]+k]===o.chords[m]){out[m]=out[first[L]+k].map(e=>({...e,m,d:e.d&&[...e.d],alt:e.alt&&[...e.alt]}));continue}
+        const steps=o.beats*4,b=bar(ai[L].filter(n=>n.start>=(k-1)*steps&&n.start<k*steps).map(n=>({...n,start:n.start-(k-1)*steps})),m);if(b)out[m]=b}
+      if(first[L]===undefined)first[L]=s});
+    return out}
+  /* for the AI: a bar of the melody as sixteenth steps, and chord names for the model */
+  function seedNotes(o,ev){return ev.filter(e=>!e.rest&&e.d).map(e=>({pitch:midiAt(e.d[0],e.alt&&e.alt[0]!==null?e.alt[0]:keyAlter(o.key,e.d[0])),start:Math.round(e.at*2),end:Math.round((e.at+e.len)*2)}))}
+  function chordName(o,deg){const root=tonicStep(o.key)+deg,d=28+root,pc=midiAt(d,keyAlter(o.key,d))%12;
+    return["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"][pc]+["","m","m","","","m","dim"][deg]}
   /* eighths come in pairs, sixteenths in one-beat groups and triplet eighths three to a beat, so beats stay whole */
   const GROUPS={1:[[1,1]],s:[[.5,.5,.5,.5],[1,.5,.5],[.5,.5,1]],t:[[2/3,2/3,2/3]]};
   function bars(o){
@@ -278,7 +320,10 @@ const sightGen=(()=>{
     const plan=pat&&o.song?songPlan(o):null;if(plan)o={...o,chords:plan.chords};
     const song=(side,r,codes,codesB,lists,groove,shared)=>{const x=songRhythm(o,plan,lists,groove,shared);return{bars:finishSong(o,plan,patterned(o,r,codes,x.events,codesB),r,side===2),tmpl:x.tmpl}};
     let rSong=null;
-    if(plan&&o.hand!=="left"&&o.melody){const m=melodyBars(o,plan,o.right);rSong={bars:finishSong(o,plan,m.bars,o.right,false),tmpl:m.tmpl};o={...o,melodyFrom:m.used.map(x=>x.src),motifs:m.used.map(x=>x.id)}}
+    if(plan&&o.hand!=="left"&&o.fixedRH){const fx=o.fixedRH.map(b=>b.map(e=>({...e,d:e.d&&[...e.d],alt:e.alt&&[...e.alt]})));
+      const tmpl={};plan.form.forEach((f,p)=>{if(!tmpl[f[0]])tmpl[f[0]]=[0,1,2].map(k=>(fx[p*4+k]||[]).map(e=>({at:e.at,len:e.len,rest:e.rest,r:"melody"})))});
+      rSong={bars:finishSong(o,plan,fx,o.right,false),tmpl}}
+    else if(plan&&o.hand!=="left"&&o.melody){const m=melodyBars(o,plan,o.right);rSong={bars:finishSong(o,plan,m.bars,o.right,false),tmpl:m.tmpl};o={...o,melodyFrom:m.used.map(x=>x.src),motifs:m.used.map(x=>x.id)}}
     else if(plan&&o.hand!=="left")rSong=song(1,o.right,o.rpat,o.rpatB,{a:o.rhythms,b:o.rhythmsB||o.rhythms},false);
     const lSong=plan&&o.hand!=="right"?song(2,o.left,o.lpat,null,{a:o.lrhythms||o.rhythms,b:o.lrhythms||o.rhythms},!o.sync,o.sync&&rSong?rSong.tmpl:null):null;
     const parts=plan?{1:rSong&&rSong.bars,2:lSong&&lSong.bars}:pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat,rhy()):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat,rhy(o.lrhythms)):null}
@@ -322,9 +367,9 @@ const sightGen=(()=>{
       const attrs=m===0?`<attributes><divisions>${DIV}</divisions><key><fifths>${FIFTHS[o.key]}</fifths></key><time><beats>${o.beats}</beats><beat-type>4</beat-type></time><staves>2</staves>${[1,2].map(s=>`<clef number="${s}"><sign>${clef(s)[0]}</sign><line>${clef(s)[1]}</line></clef>`).join("")}</attributes>`:"";
       out+=`<measure number="${m+1}">${attrs}${staffXML(1,m)}<backup><duration>${dur(full)}</duration></backup>${staffXML(2,m)}</measure>`}
     const xml=`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${out}</part></score-partwise>`;
-    return{xml,opts:o,label:describe(o),detail:o.quick?picked(o):"",beats:o.beats,score:parseScore(xml),tags:pat?tags:null};
+    return{xml,opts:o,rh:plan&&rSong?rSong.bars:null,form:plan?plan.form:null,label:describe(o),detail:o.quick?picked(o):"",beats:o.beats,score:parseScore(xml),tags:pat?tags:null};
   }
-  return{generate,describe,CATS,PROGS,STYLE_PROGS,IVS,FIFTHS,dName};
+  return{generate,aiBars,seedNotes,chordName,describe,CATS,PROGS,STYLE_PROGS,IVS,FIFTHS,dName};
 })();
 
 window.sightGen=sightGen;
@@ -345,7 +390,7 @@ const sight=(()=>{
   $("srSetupBody").innerHTML=`<style>#srSetupBody [hidden]{display:none!important}#srSetupBody select{max-width:100%}#srSetupBody fieldset{min-width:0}#sr-focusBox label{display:block}#sr-rateBox:not([hidden]){display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}#sr-rateBox button.sel{background:#3b5fa8}#sr-focusBox select{width:100%}</style><div class="tabs" id="sr-modeTabs"><button data-mode="quick">Quick</button><button data-mode="advanced">Advanced</button></div><input type="hidden" id="sr-mode" value="quick"><p id="sr-modeNote"></p><div class="cards"><fieldset><legend>What to read</legend><label>Category <select id="sr-cat">${Object.entries(G.CATS).filter(([v])=>v!=="patterns").map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}<optgroup label="Patterns">${FAMS.map(f=>`<option value="fam:${esc(f)}">${esc(f)}</option>`).join("")}</optgroup></select></label><br>
   <label data-for="patterns quick">Genre <select id="sr-style"><option value="">any</option>${PL.GENRES.map(g=>`<option value="${g.id}">${g.name}</option>`).join("")}</select></label><br data-for="patterns quick">
   <label data-for="quick">Difficulty <select id="sr-diff"><option value="1" title="quarters and eighths">easy</option><option value="2" selected title="adds dotted and syncopated rhythms">medium</option><option value="3" title="adds sixteenths and triplets">hard</option></select></label><br data-for="quick">
-  <label data-for="quick" id="sr-qsyncRow">Rhythm in each hand <select id="sr-qsync"><option value="">different</option><option value="1">the same (hands together)</option></select></label><br data-for="quick">
+  <label data-for="quick" title="Google Magenta's melody model continues each phrase's idea over the chords; the rules then tidy it. About 8 MB to download the first time."><input type="checkbox" id="sr-ai" checked> AI melody (Magenta)</label><br data-for="quick"><label data-for="quick" id="sr-qsyncRow">Rhythm in each hand <select id="sr-qsync"><option value="">different</option><option value="1">the same (hands together)</option></select></label><br data-for="quick">
   <label data-for="quick">Focus on <select id="sr-focus"><option value="">neither, mix both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></label><br data-for="quick">
   <span id="sr-focusBox" data-for="quick"><label>Its pattern <select id="sr-focusPat"><option value="">app picks</option>${FAMS.map(f=>`<optgroup label="${esc(f)}"><option value="fam:${esc(f)}">any ${esc(f).toLowerCase()}</option>${PL.NOTES.filter(p=>p.path[0]===f).map(p=>`<option value="${esc(p.id)}">${esc(p.path.slice(1).join(" › ")||f)} · ${esc(p.code)}</option>`).join("")}</optgroup>`).join("")}</select></label><br>
   <label>Its rhythm <select id="sr-focusRhy"><option value="">app picks</option>${PL.RHYTHMS.map(r=>`<option value="${esc(r.id)}">${esc(r.path.join(" › "))} · ${esc(r.code)}</option>`).join("")}</select></label><br></span>
@@ -365,7 +410,7 @@ const sight=(()=>{
   <fieldset data-for="patterns" class="pats"><legend>Rhythms</legend>${libChecks("rhy",PL.RHYTHMS,["q","q e e"],PL.name)}<small>Only rhythms that fit the time signature and style are shown.</small></fieldset>
   <fieldset><legend>Practice</legend><label>BPM <input id="sr-bpm" type="number" min="30" max="160" value="60"></label><label><input type="checkbox" id="sr-metro" checked> Metronome</label><label><input type="checkbox" id="sr-inf"> ∞ Infinite mode (new music until you stop)</label><br><label>Look first <select id="sr-look"><option value="0">no</option><option value="10" selected>10 s</option><option value="30">30 s</option></select></label><br><label><input type="checkbox" id="sr-live" checked> Live feedback</label><label><input type="checkbox" id="sr-names"> Note names afterward</label><br><label>Timing adjust (ms) <input id="sr-adj" type="number" step="10" value="0"></label></fieldset></div>
   <div id="sr-summary"></div><button id="sr-open" class="big">Practice ›</button><div id="sr-warn"></div>`;
-  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","style","lfam","mode","diff","qsync","focus","focusPat","focusRhy","bpm","look"],TICKS=["inf","extra","sevenths","closest","metro","live","names","blend","sync"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy"];
+  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","style","lfam","mode","diff","qsync","focus","focusPat","focusRhy","bpm","look"],TICKS=["ai","inf","extra","sevenths","closest","metro","live","names","blend","sync"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy"];
   const ticked=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)].filter(e=>e.checked).map(e=>e.value);
   /* ticked boxes the current category, style and time signature show; hidden ones keep their tick for later */
   const boxes=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)],shown=e=>e.parentElement.style.display!=="none";
@@ -488,7 +533,28 @@ const sight=(()=>{
   function fresh(){
     stop();let made;try{made=G.generate(options())}catch(e){q("warn").textContent=e.message;q("msg").textContent=e.message;return false}
     ex=made;marks.clear();painted=[];q("review").innerHTML="";showReview(false);q("title").textContent=ex.opts.quick?(ex.opts.styleName||"Any genre")+" · "+ex.detail:(ex.opts.family||G.CATS[ex.opts.cat])+" · "+ex.label;
-    q("msg").textContent=midi?"Look it over, then press Start.":"Connect your piano on the home screen to be scored.";rateReset();draw();return true}
+    q("msg").textContent=midi?"Look it over, then press Start.":"Connect your piano on the home screen to be scored.";rateReset();draw();aiImprove(ex,++aiToken);return true}
+  /* AI melody: the exercise appears straight away with the rule-based melody; when the model has written its own
+     bars 2-3 for each phrase (continuing bar 1 over the chords), the exercise is rebuilt with them, unless you've
+     already started playing or moved on. If the model can't load, the rule-based melody stays. */
+  let aiToken=0;
+  async function aiImprove(made,token){
+    const o=made.opts;if(!q("ai").checked||!o.quick||!o.melody||!made.rh||!made.form||typeof aiMelody==="undefined"||aiMelody.failed())return;
+    const note=t=>{if(token===aiToken&&!run)q("msg").textContent=t};
+    note(aiMelody.ready()?"AI is writing the melody…":"Loading the AI melody model (about 8 MB, first time only)…");
+    try{
+      const ai={},steps=o.beats*4,L=new Set();
+      for(const [p,f] of made.form.entries()){const s=p*4;if(L.has(f[0])||s+2>=o.measures)continue;L.add(f[0]);
+        const seed=G.seedNotes(o,made.rh[s]);if(!seed.length)continue;
+        const chords=[0,1,2].map(k=>G.chordName(o,o.chords[s+k]));
+        const temp=Math.max(.6,Math.min(1.3,.9*(o.mel&&o.mel.leap?Math.sqrt(o.mel.leap/.25):1)));
+        ai[f[0]]=(await aiMelody.continueMelody(seed,steps,2*steps,chords,temp)).map(n=>({...n,start:n.start-steps,end:n.end-steps}))}
+      if(token!==aiToken||run||looking||again||learn.listening())return;
+      const next=G.generate({...o,fixedRH:G.aiBars(o,made.rh,ai),ai:true});
+      ex=next;q("title").textContent=(ex.opts.styleName||"Any genre")+" · "+ex.detail+" · AI melody";painted=[];draw();
+      note(midi?"AI melody ready. Look it over, then press Start.":"AI melody ready. Connect your piano on the home screen to be scored.")
+    }catch(e){console.warn("AI melody",e);note("The AI melody couldn't load here, so this one uses the built-in melody.")}
+  }
   function enter(){q("bpm2").value=q("bpm").value;q("metro2").checked=q("metro").checked;screen(true);center();if(!fresh()){screen(false)}}
   function back(){stop();leaveFull();screen(false);showReview(false)}
   function idle(){clearTimeout(again);again=null;clearInterval(looking);looking=null;q("go").textContent="▶ Start"}
@@ -524,7 +590,7 @@ const sight=(()=>{
   function rateReset(){rated=null;document.querySelectorAll("input[name=sr-tag]").forEach(e=>e.checked=false);q("rated").textContent="";q("up").classList.remove("sel");q("down").classList.remove("sel");q("rateBox").hidden=!(ex&&ex.opts.quick)}
   function rate(up){if(!ex)return;const o=ex.opts,tags=[...document.querySelectorAll("input[name=sr-tag]:checked")].map(e=>e.value);
     if(up===undefined){if(!rated)return;up=rated.up}
-    const rec={t:rated?rated.t:Date.now(),up,tags,style:o.style||"",diff:o.diff,prog:o.prog,motifs:o.motifs||[],
+    const rec={t:rated?rated.t:Date.now(),up,tags,ai:!!o.ai,style:o.style||"",diff:o.diff,prog:o.prog,motifs:o.motifs||[],
       ids:[...(o.melody?[]:o.rpat||[]),...(o.lpat||[]),...(o.rhythms||[]),...(o.lrhythms||[]),"prog:"+o.prog,...(o.motifs||[]).flatMap(id=>["motif:"+id,"tune:"+id.split(":").slice(0,-1).join(":")])]};
     const all=ratings().filter(x=>!rated||x.t!==rated.t);all.push(rec);try{localStorage.setItem(RATE_KEY,JSON.stringify(all.slice(-500)))}catch(e){}
     if(typeof sharedRatings!=="undefined")sharedRatings.send(rec);
