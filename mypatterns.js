@@ -12,7 +12,7 @@ const myPatterns=(()=>{
   const PC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],nm=n=>PC[n%12]+(Math.floor(n/12)-1);
   const KEYS=[];for(let f=-6;f<=6;f++){const t=((f*7)%12+12)%12;KEYS.push({f,name:PC[t]+" major"})}
   const GAP=50,NEW_TAKE=3000;
-  let take=[],held=new Map(),last=0,hearing=null,keyTouched=false,handTouched=false,rootTouched=false,codeTouched=false;
+  let take=[],held=new Map(),last=0,hearing=null,keyTouched=false,handTouched=false,descTouched=false,rootTouched=false,codeTouched=false;
 
   /* ---- the page ---- */
   const page=document.createElement("div");page.id="mypatpage";page.hidden=true;
@@ -35,7 +35,7 @@ const myPatterns=(()=>{
 <label>Pattern code <input type="text" id="mp-code" spellcheck="false"></label> <span id="mp-codeNote"></span><br>
 <label>Name <input type="text" id="mp-name" maxlength="60" placeholder="e.g. My rolling arpeggio"></label>
 <label>Group (optional) <input type="text" id="mp-group" maxlength="40" list="mp-groups" placeholder="e.g. Left hand grooves"></label><datalist id="mp-groups"></datalist>
-<label>Played by <select id="mp-hand"><option value="right">right hand</option><option value="left">left hand</option><option value="any">either hand</option></select></label><br>
+<label>Description <input type="text" id="mp-desc" maxlength="120" style="width:22em" placeholder="filled in from the chord and inversion"></label><br><label>Played by <select id="mp-hand"><option value="right">right hand</option><option value="left">left hand</option><option value="any">either hand</option></select></label><br>
 <label>BPM <input type="number" id="mp-bpm" min="30" max="240" value="80" style="width:5em"></label> Rhythm: <span id="mp-rhy"></span>
 <label><input type="checkbox" id="mp-saveRhy"> Also save this rhythm</label><br>
 <button id="mp-save" class="big">Save pattern</button><div id="mp-msg"></div>
@@ -51,7 +51,7 @@ const myPatterns=(()=>{
     const x={midi:n,v,t,end:null,on:true};take.push(x);held.set(n,x);last=t;draw();
   }
   function off(n){const x=held.get(n);if(!x)return;x.end=performance.now();held.delete(n);last=Math.max(last,x.end);draw()}
-  function reset(redraw=true){take=[];held.clear();keyTouched=rootTouched=codeTouched=handTouched=false;if(redraw)draw()}
+  function reset(redraw=true){take=[];held.clear();keyTouched=rootTouched=codeTouched=handTouched=descTouched=false;if(redraw)draw()}
 
   /* the take split into hands: each a list of steps, a step being the keys struck together */
   const split=()=>$$("split").value;
@@ -105,6 +105,19 @@ const myPatterns=(()=>{
       const s=(h(3)||h(4)?3:0)+(h(7)?3:h(6)||h(8)?1:0)+(h(10)||h(11)?1:0)+(r===lo%12?.5:0);if(s>bs){bs=s;best=r}}
     return best;
   }
+  /* a description from the chords played, using Free play's chord namer (identify, inversion in note-tracker.html):
+     each chord struck together is named with its inversion; a figure played one note at a time (a broken chord) is
+     named from all its notes, its inversion from its lowest note */
+  function describeChords(p){
+    if(typeof identify!=="function"||typeof inversion!=="function"||!p.steps.length)return"";
+    /* e.g. "C major, 1st inversion (E in the bass)" */
+    const one=ms=>{const c=identify(ms),inv=inversion(ms);if(!c||c==="Unknown chord"||!inv)return"";
+      const[nm,bass]=c.split("/"),full=/^[A-G][#b]?$/.test(nm)?nm+" major":nm;return full+", "+inv+(bass?" ("+bass+" in the bass)":"")};
+    const blocks=[...new Set(p.steps.map(s=>s.notes.map(x=>x.midi)).filter(ms=>new Set(ms.map(m=>m%12)).size>=3).map(one).filter(Boolean))];
+    if(blocks.length)return(blocks.length>1?"Chords: ":"Chord: ")+blocks.join("; ");
+    const all=one(p.steps.flatMap(s=>s.notes.map(x=>x.midi)));
+    return all?"Broken chord: "+all:"";
+  }
   /* the key the notes fit best, preferring fewer sharps and flats */
   function guessKey(ms){let best=0,bs=-1;for(let f=-6;f<=6;f++){const sc=PL.scaleOf(f).map(x=>x%12),s=ms.filter(m=>sc.includes(m%12)).length*10-Math.abs(f);if(s>bs){bs=s;best=f}}return best}
   const TOK=[[8,"w"],[6,"h."],[4,"h"],[3,"q."],[2,"q"],[1.5,"e."],[4/3,"q3"],[1,"e"],[2/3,"e3"],[0.5,"s"]];
@@ -142,7 +155,8 @@ const myPatterns=(()=>{
           $$("msg").textContent="Switched the key to "+KEYS.find(x=>x.f===k).name+" so every note you played can be written from this root.";$$("msg").className=""}
         $$("code").value=c||""}
       if(!handTouched)$$("hand").value=p.hand;
-    }else if(!codeTouched)$$("code").value="";
+      if(!descTouched)$$("desc").value=describeChords(p);
+    }else{if(!codeTouched)$$("code").value="";if(!descTouched)$$("desc").value=""}
     checkCode();
     const r=rhythmFor(p),ok=r&&!r.includes("~");
     $$("rhy").innerHTML=r?(ok?PL.rhythmSVG(r)+" <code>"+r+"</code>":"<code>"+r+"</code> <small>(~ is a length that doesn't match a written note at this BPM; set the BPM you played at)</small>"):"<i>none yet</i>";
@@ -159,11 +173,12 @@ const myPatterns=(()=>{
     if(!m.notes.length&&!m.rhythms.length){$$("list").innerHTML="<p><i>No patterns saved yet.</i></p>";return}
     const hand={right:"right",left:"left",any:"either"};
     $$("list").innerHTML="<div class='tw'><table><tr><th>Pattern</th><th>Code</th><th>Hand</th><th></th></tr>"+
-      m.notes.map(p=>`<tr><td>${esc(p.path.slice(1).join(" › "))}</td><td><code>${esc(p.code)}</code>${p.rhythm?" "+PL.rhythmSVG(p.rhythm,{h:20}):""}</td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td><button data-hear="${esc(p.id)}">🔊</button><button data-edit="${esc(p.id)}">Rename</button><button data-del="${esc(p.id)}">Delete</button></td></tr>`).join("")+
+      m.notes.map(p=>`<tr><td>${esc(p.path.slice(1).join(" › "))}${p.desc?"<br><small>"+esc(p.desc)+"</small>":""}</td><td><code>${esc(p.code)}</code>${p.rhythm?" "+PL.rhythmSVG(p.rhythm,{h:20}):""}</td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td><button data-hear="${esc(p.id)}">🔊</button><button data-edit="${esc(p.id)}">Rename</button><button data-desc="${esc(p.id)}">Describe</button><button data-del="${esc(p.id)}">Delete</button></td></tr>`).join("")+
       m.rhythms.map(r=>`<tr><td>${esc(r.path.join(" › "))}</td><td>${PL.rhythmSVG(r.code,{h:20})} <code>${esc(r.code)}</code></td><td>rhythm</td><td><button data-edit="${esc(r.id)}">Rename</button><button data-del="${esc(r.id)}">Delete</button></td></tr>`).join("")+"</table></div>";
     const find=id=>m.notes.find(x=>x.id===id)||m.rhythms.find(x=>x.id===id);
     $$("list").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.del);if(p&&confirm("Delete “"+p.path[p.path.length-1]+"”? Its statistics stay in your history."))M.remove(p.id)});
     $$("list").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.edit);if(!p)return;const n=prompt("New name",p.path[p.path.length-1]);if(n&&n.trim())M.edit(p.id,{name:n.trim()})});
+    $$("list").querySelectorAll("[data-desc]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.desc);if(!p)return;const n=prompt("Description",p.desc||"");if(n!==null)M.edit(p.id,{desc:n.trim()})});
     $$("list").querySelectorAll("[data-hear]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.hear);if(p)hearSaved(p)});
   }
 
@@ -197,7 +212,7 @@ const myPatterns=(()=>{
     if(!name)return msg("Give it a name first.",true);
     const p=part(),r=rhythmFor(p),withR=$$("saveRhy").checked&&r&&!r.includes("~");
     if(M.list().notes.some(x=>x.path[x.path.length-1]===name&&(x.path.length>2?x.path[1]:"")===group))return msg("You already have a pattern called “"+name+"”"+(group?" in "+group:"")+". Pick another name.",true);
-    const saved=M.add({name,group,code,hand:$$("hand").value,rhythm:withR?r:undefined,exact:$$("exact").checked});
+    const saved=M.add({name,group,code,desc:$$("desc").value.trim(),hand:$$("hand").value,rhythm:withR?r:undefined,exact:$$("exact").checked});
     if(!saved)return msg("Couldn't save: browser storage is full or blocked.",true);
     if(withR&&!PL.RHYTHMS.some(x=>x.code===r))M.addRhythm({name,code:r,level:/[s3]/.test(r)?3:/\./.test(r)?2:1});
     msg("Saved “"+name+"” as "+code+(withR?" with its rhythm":"")+". Find it in Sight reading under Carter created patterns.");
@@ -212,6 +227,7 @@ const myPatterns=(()=>{
   $$("reachBox").hidden=$$("split").value!=="gap";
   $$("part").onchange=()=>{rootTouched=codeTouched=handTouched=false;draw()};
   $$("hand").onchange=()=>handTouched=true;
+  $$("desc").oninput=()=>descTouched=true;
   $$("key").onchange=()=>{keyTouched=true;codeTouched=false;draw()};
   $$("exact").onchange=()=>{codeTouched=false;draw()};
   $$("root").onchange=()=>{rootTouched=true;codeTouched=false;draw()};

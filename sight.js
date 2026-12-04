@@ -568,7 +568,7 @@ const sight=(()=>{
   const fitsValues=(r,v)=>!v||PL.parseRhythm(r.code).every(c=>c.rest?v.rests:v.lens.some(x=>Math.abs(x-c.len)<1e-6));
   const checks=(name,list,on)=>list.map(([v,t])=>`<label><input type="checkbox" name="sr-${name}" value="${v}"${on.includes(v)?" checked":""}> ${t}</label>`).join("");
   const PL=window.patternLib;
-  const libChecks=(name,list,on,label)=>list.map(p=>`<label style="display:block" data-fam="${esc(p.path[0])}"${p.from?` title="Heard in: ${esc(p.from)}"`:""}><input type="checkbox" name="sr-${name}" value="${esc(p.id)}"${on.includes(p.id)?" checked":""}> ${label(p)}${p.from?" ♪":""}</label>`).join("");
+  const libChecks=(name,list,on,label)=>list.map(p=>`<label style="display:block" data-fam="${esc(p.path[0])}"${p.from?` title="Heard in: ${esc(p.from)}"`:p.desc?` title="${esc(p.desc)}"`:""}><input type="checkbox" name="sr-${name}" value="${esc(p.id)}"${on.includes(p.id)?" checked":""}> ${label(p)}${p.from?" ♪":""}</label>`).join("");
   /* pattern categories are the library's families; each shows the types inside it */
   const suits=side=>p=>p.hand===side||p.hand==="any",FAMS=[...new Set(PL.NOTES.map(p=>p.path[0]))];
   const inFam=p=>(p.path.length>1?p.path.slice(1).join(" › ")+" · ":"")+p.code,
