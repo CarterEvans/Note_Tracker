@@ -66,7 +66,8 @@ const myPatterns=(()=>{
   function handsByGap(notes,reach){const st=steps(notes),H=PL.hands(st.map(s=>s.notes.map(x=>x.midi)),reach);st.forEach((s,i)=>s.notes.forEach((x,k)=>x.h=H[i][k]))}
   function parts(){
     const S=split(),on=take.filter(x=>x.on);
-    if(S==="0")return[{id:"all",name:"Everything",hand:"any",steps:steps(on)}];
+    /* one hand only: the keys still get a staff (treble or bass) by how far apart they are, for the notation */
+    if(S==="0"){handsByGap(on,12);return[{id:"all",name:"Everything",hand:"any",steps:steps(on)}]}
     if(S==="gap")handsByGap(on,+$$("reach").value);else on.forEach(x=>x.h=x.midi>=60?"r":"l");
     return[{id:"right",name:"Right hand",hand:"right",steps:steps(on.filter(x=>x.h==="r"))},{id:"left",name:"Left hand",hand:"left",steps:steps(on.filter(x=>x.h==="l"))}];
   }
@@ -132,6 +133,30 @@ const myPatterns=(()=>{
     return toks.join(" ");
   }
 
+  /* ---- notation: the keys on a small grand staff, in the order played (chords stacked), like Free play's staff.
+     groups: [[{midi, h:"r"|"l"}, …], …]; right-hand keys on the treble staff, left-hand keys on the bass staff ---- */
+  const ACCS=["","♯","","♭","","","♯","","♭","","♭",""],stepOf=n=>(Math.floor(n/12)-1)*7+[0,0,1,2,2,3,3,4,5,5,6,6][n%12];
+  function staffSVG(groups,{h=110}={}){
+    if(!groups.length)return"";const W=70+groups.length*38,Y=(st,tr)=>(tr?110:170)-(st-(tr?30:18))*5,line=(y,x1,x2)=>`<line x1="${x1}" x2="${x2}" y1="${y}" y2="${y}" stroke="#000"/>`;
+    let o="",lo=60,hi=180;
+    for(const tr of[true,false]){const b=tr?30:18;for(let i=0;i<5;i++)o+=line(Y(b+i*2,tr),4,W-4);
+      o+=`<text x="8" y="${tr?Y(b,tr)+6:Y(b+4,tr)+12}" font-size="${tr?46:36}">${tr?"𝄞":"𝄢"}</text>`}
+    o+=`<line x1="4" x2="4" y1="70" y2="170" stroke="#000"/><line x1="${W-4}" x2="${W-4}" y1="70" y2="170" stroke="#000"/>`;
+    groups.forEach((g,i)=>{const cx=62+i*38;
+      for(const tr of[true,false]){let prev=-99,shift=false,acc=0,ax=-99;const b=tr?30:18;
+        for(const x of g.filter(x=>(x.h==="r")===tr).sort((a,c)=>a.midi-c.midi)){const n=x.midi,st=stepOf(n),y=Y(st,tr);shift=st-prev===1&&!shift;prev=st;const nx=cx+(shift?11:0);
+          for(let l=b-2;l>=st;l-=2)o+=line(Y(l,tr),nx-9,nx+9);for(let l=b+10;l<=st;l+=2)o+=line(Y(l,tr),nx-9,nx+9);
+          o+=`<ellipse cx="${nx}" cy="${y}" rx="6" ry="4.5" fill="#000" transform="rotate(-20 ${nx} ${y})"/>`;
+          if(ACCS[n%12]){acc=st-ax<6?(acc+1)%3:0;ax=st;o+=`<text x="${cx-13-acc*8}" y="${y+5}" font-size="14" text-anchor="middle">${ACCS[n%12]}</text>`}
+          lo=Math.min(lo,y-10);hi=Math.max(hi,y+10)}}});
+    const vh=hi-lo+10;return`<svg class="mpstaff" viewBox="0 ${lo-5} ${W} ${vh}" height="${h}" width="${Math.round(W*h/vh)}" style="background:#fff;border-radius:6px;vertical-align:middle;max-width:100%" role="img" aria-label="notation">${o}</svg>`;
+  }
+  /* a saved pattern's notation: the keys as they were pressed, or (saved before that) its code from C */
+  function savedGroups(p){
+    if(p.played&&p.played.length){const out=[];let t=-1e9;for(const[m,at,,,h]of p.played){if(at-t<GAP&&out.length)out[out.length-1].push({midi:m,h});else{out.push([{midi:m,h}]);t=at}}return out}
+    const R=p.hand==="left"?48:60;return PL.midisOf(p.code,R,0,!!p.exact).map(g=>g.map(m=>({midi:m,h:p.hand==="left"?"l":p.hand==="right"?"r":m>=60?"r":"l"})));
+  }
+
   /* ---- drawing ---- */
   function draw(){
     if(page.hidden)return;
@@ -140,7 +165,10 @@ const myPatterns=(()=>{
     if(ps.some(p=>p.id===sel&&p.steps.length))$$("part").value=sel;else{const f=ps.find(p=>p.steps.length);if(f)$$("part").value=f.id}
     const rowOf=p=>`<div class="hrow"><b>${p.name}</b><div class="chips">${p.steps.length?p.steps.map(s=>`<span class="step" data-t="${s.t}" title="Click to leave this out">${s.notes.map(x=>nm(x.midi)).join(" + ")}<small title="how hard each key was struck (velocity)">${s.notes.map(x=>x.v).join("/")}</small></span>`).join(""):"<i>nothing yet</i>"}</div></div>`;
     const offs=take.filter(x=>!x.on);
-    $$("take").innerHTML=(take.length?ps.map(rowOf).join(""):"<p><i>Waiting for you to play…</i></p>")+(offs.length?`<div class="hrow"><b>Left out</b><div class="chips">${steps(offs).map(s=>`<span class="step off" data-t="${s.t}" title="Click to put it back">${s.notes.map(x=>nm(x.midi)).join(" + ")}</span>`).join("")}</div></div>`:"");
+    const order=take.filter(x=>x.on).sort((a,b)=>a.t-b.t);
+    const pp=part(),hOf=x=>pp.id==="left"?"l":pp.id==="right"?"r":(x.h||(x.midi>=60?"r":"l"));
+    const sheet=pp.steps.length?`<div class="hrow"><b>Notation</b><div>${staffSVG(pp.steps.map(st=>st.notes.map(x=>({midi:x.midi,h:hOf(x)}))),{h:150})}</div></div>`:"";
+    $$("take").innerHTML=(take.length?ps.map(rowOf).join("")+`<div class="hrow"><b>Order pressed</b><div class="chips" style="gap:2px 10px">${order.map((x,i)=>`<span><small>${i+1}.</small> ${nm(x.midi)}</span>`).join("")}</div></div>`+sheet:"<p><i>Waiting for you to play…</i></p>")+(offs.length?`<div class="hrow"><b>Left out</b><div class="chips">${steps(offs).map(s=>`<span class="step off" data-t="${s.t}" title="Click to put it back">${s.notes.map(x=>nm(x.midi)).join(" + ")}</span>`).join("")}</div></div>`:"");
     $$("take").querySelectorAll(".step").forEach(el=>el.onclick=()=>{const t=+el.dataset.t,back=el.classList.contains("off");
       for(const s of steps(take.filter(x=>x.on===back)))if(s.t===t)s.notes.forEach(x=>x.on=!back);codeTouched=false;draw()});
     const p=part(),all=p.steps.flatMap(s=>s.notes.map(x=>x.midi));
@@ -173,7 +201,7 @@ const myPatterns=(()=>{
     if(!m.notes.length&&!m.rhythms.length){$$("list").innerHTML="<p><i>No patterns saved yet.</i></p>";return}
     const hand={right:"right",left:"left",any:"either"};
     $$("list").innerHTML="<div class='tw'><table><tr><th>Pattern</th><th>Code</th><th>Hand</th><th></th></tr>"+
-      m.notes.map(p=>`<tr><td>${esc(p.path.slice(1).join(" › "))}${p.desc?"<br><small>"+esc(p.desc)+"</small>":""}</td><td><code>${esc(p.code)}</code>${p.rhythm?" "+PL.rhythmSVG(p.rhythm,{h:20}):""}</td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td><button data-hear="${esc(p.id)}">🔊</button><button data-edit="${esc(p.id)}">Rename</button><button data-desc="${esc(p.id)}">Describe</button><button data-del="${esc(p.id)}">Delete</button></td></tr>`).join("")+
+      m.notes.map(p=>`<tr><td>${esc(p.path.slice(1).join(" › "))}${p.desc?"<br><small>"+esc(p.desc)+"</small>":""}${p.played?"<br><small>Pressed: "+p.played.map(x=>nm(x[0])).join(" ")+"</small>":""}<br>${staffSVG(savedGroups(p),{h:80})}</td><td><code>${esc(p.code)}</code>${p.rhythm?" "+PL.rhythmSVG(p.rhythm,{h:20}):""}</td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td><button data-hear="${esc(p.id)}">🔊</button><button data-edit="${esc(p.id)}">Rename</button><button data-desc="${esc(p.id)}">Describe</button><button data-del="${esc(p.id)}">Delete</button></td></tr>`).join("")+
       m.rhythms.map(r=>`<tr><td>${esc(r.path.join(" › "))}</td><td>${PL.rhythmSVG(r.code,{h:20})} <code>${esc(r.code)}</code></td><td>rhythm</td><td><button data-edit="${esc(r.id)}">Rename</button><button data-del="${esc(r.id)}">Delete</button></td></tr>`).join("")+"</table></div>";
     const find=id=>m.notes.find(x=>x.id===id)||m.rhythms.find(x=>x.id===id);
     $$("list").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.del);if(p&&confirm("Delete “"+p.path[p.path.length-1]+"”? Its statistics stay in your history."))M.remove(p.id)});
@@ -212,7 +240,10 @@ const myPatterns=(()=>{
     if(!name)return msg("Give it a name first.",true);
     const p=part(),r=rhythmFor(p),withR=$$("saveRhy").checked&&r&&!r.includes("~");
     if(M.list().notes.some(x=>x.path[x.path.length-1]===name&&(x.path.length>2?x.path[1]:"")===group))return msg("You already have a pattern called “"+name+"”"+(group?" in "+group:"")+". Pick another name.",true);
-    const saved=M.add({name,group,code,desc:$$("desc").value.trim(),hand:$$("hand").value,rhythm:withR?r:undefined,exact:$$("exact").checked});
+    /* the keys exactly as pressed, in the order they went down: [MIDI, ms after the first key, ms held, velocity, hand] */
+    const notes=p.steps.flatMap(s=>s.notes).sort((a,b)=>a.t-b.t||a.midi-b.midi),t0=notes.length?notes[0].t:0;
+    const played=notes.map(x=>[x.midi,Math.round(x.t-t0),Math.round((x.end??performance.now())-x.t),x.v,x.h||(x.midi>=60?"r":"l")]);
+    const saved=M.add({name,group,code,played,desc:$$("desc").value.trim(),hand:$$("hand").value,rhythm:withR?r:undefined,exact:$$("exact").checked});
     if(!saved)return msg("Couldn't save: browser storage is full or blocked.",true);
     if(withR&&!PL.RHYTHMS.some(x=>x.code===r))M.addRhythm({name,code:r,level:/[s3]/.test(r)?3:/\./.test(r)?2:1});
     msg("Saved “"+name+"” as "+code+(withR?" with its rhythm":"")+". Find it in Sight reading under Carter created patterns.");

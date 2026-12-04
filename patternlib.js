@@ -173,9 +173,9 @@ const patternLib=(()=>{
   const mine={
     FAMILY:MINE_FAM,RFAMILY:MINE_RFAM,list:mineStore,
     /* adds a note pattern: {name, group?, code, hand, rhythm?} — returns the saved entry */
-    add({name,group,code,desc,hand="any",rhythm,genres,exact}){
+    add({name,group,code,desc,hand="any",rhythm,genres,exact,played}){
       parseNotes(code);const m=mineStore(),p={id:newId(),path:[MINE_FAM,...(group?[group]:[]),name],code,hand,made:Date.now()};
-      if(exact)p.exact=true;if(desc)p.desc=desc;if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
+      if(exact)p.exact=true;if(desc)p.desc=desc;if(played&&played.length)p.played=played;if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
     addRhythm({name,code,level=2}){
       parseRhythm(code);const m=mineStore(),r={id:newId(),path:[MINE_RFAM,name],code,level,made:Date.now()};m.rhythms.push(r);return saveMine(m)?r:null},
     /* changes the name, group, code or hand of one of them; its id (and so its statistics) stays */
