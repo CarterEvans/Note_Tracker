@@ -12,7 +12,7 @@ const learn=(()=>{
 
   /* ---- following ---- */
   function steps(notes){const g=[];for(const n of [...notes].sort((a,b)=>a.at-b.at)){let s=g[g.length-1];if(!s||Math.abs(s.at-n.at)>.001)g.push(s={at:n.at,m:n.m,notes:[]});s.notes.push(n)}return g}
-  function follower(notes,{wait=()=>true,now=()=>performance.now(),on=()=>{},done=()=>{}}={}){
+  function follower(notes,{wait=()=>true,now=()=>noteTime(),on=()=>{},done=()=>{}}={}){
     const st=steps(notes);let i,got,log,back,jump;
     function reset(){i=0;got=new Map();jump=null;back={};log=st.map(()=>({time:null,first:null,wrong:[],missed:false,hands:{}}))}
     reset();

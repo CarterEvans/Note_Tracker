@@ -246,9 +246,9 @@ const dupAt={};let dups=0;
 function midiCheck(n,source){const t=performance.now(),dup=t-(dupAt[n]??-1e9)<30;if(dup)dups++;else dupAt[n]=t;
   $("midiCheck").textContent="Last key: "+name(n)+" from "+source+(dups?" · ignored "+dups+" duplicate message(s)":"");return dup}
 function on(n,v=70){if(window.patternLib&&(mode==="free"||mode==="improv")){const im=mode==="improv",prog=im&&$("im-prog").value;patternLib.hear(n,mode,{bpm:+$(im?"im-bpm":"bpm").value,fifths:im?patternLib.fifthsOf(+$("im-key").value+(prog==="minor"?3:0)):undefined})}
-if(mode!=="free"){down.add(n);held.set(n,{t:0,d:null});render();if(mode==="interval")trainer.play(n);if(mode==="music"&&window.practice)practice.play(n);if(mode==="sight"&&window.sight)sight.play(n);if(mode==="improv"&&window.improv)improv.play(n,v);return}timed.on(n,v);release(n);down.add(n);waiting_=[...down].sort((a,b)=>a-b);noteChord();const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
-function off(n){if(mode==="free"){takeChord();growing=false;timed.off(n)}if(mode==="improv"&&window.improv)improv.off(n);down.delete(n);if(!pedal)release(n);render();settle();}
-function sustain(v){if(v===pedal)return;if(mode!=="free"){pedal=v;if(mode==="improv"&&window.improv)improv.pedal(v);if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);$("ped").textContent="Pedal: "+(v?"down":"up");render();return}pedal=v;timed.pedal(v);marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");render();if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
+if(mode!=="free"){down.add(n);held.set(n,{t:0,d:null});render();if(mode==="interval")trainer.play(n);if(mode==="music"&&window.practice)practice.play(n,v);if(mode==="sight"&&window.sight)sight.play(n);if(mode==="improv"&&window.improv)improv.play(n,v);return}timed.on(n,v);release(n);down.add(n);waiting_=[...down].sort((a,b)=>a-b);noteChord();const e={t:now(),type:"note",name:name(n)+" ("+dyn(v)+", "+v+")",d:null};events.push(e);held.set(n,e);addToScore(n,v);render();settle();}
+function off(n){if(mode==="free"){takeChord();growing=false;timed.off(n)}if(mode==="improv"&&window.improv)improv.off(n);if(mode==="music"&&window.practice)practice.off(n);down.delete(n);if(!pedal)release(n);render();settle();}
+function sustain(v){if(v===pedal)return;if(mode!=="free"){pedal=v;if(mode==="improv"&&window.improv)improv.pedal(v);if(mode==="music"&&window.practice)practice.pedal(v);if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);$("ped").textContent="Pedal: "+(v?"down":"up");render();return}pedal=v;timed.pedal(v);marks.push({at:dropped+cols.length,s:v?"Ped.":"✱"});events.push({t:now(),type:"pedal",name:v?"down":"up",d:0});drawScore();$("ped").textContent="Pedal: "+(v?"down":"up");render();if(!v)for(const n of [...held.keys()])if(!down.has(n))release(n);render();settle();}
 const BL=[1,3,6,8,10],keys=[];let wi=0,wk="",bk="";
 for(let n=21;n<=108;n++){const black=BL.includes(n%12);if(black)bk+=`<rect data-n="${n}" x="${wi*20-6}" y="0" width="12" height="75" fill="#111"/>`;else{wk+=`<rect data-n="${n}" x="${wi*20}" y="0" width="20" height="120" fill="#fff" stroke="#333"/>`+(n%12===0?`<text x="${wi*20+10}" y="113" font-size="9" text-anchor="middle" pointer-events="none">C${n/12-1}</text>`:"");wi++}}
 $("piano").innerHTML=wk+bk;
@@ -290,11 +290,14 @@ $("ped").onclick=()=>sustain(!pedal);
 $("clear").onclick=()=>{recent=[];waiting_=null;growing=false;timed.clear();pedal=false;marks=[];dropped=0;$("ped").textContent="Pedal: up";clearTimeout(pending);down.clear();held.clear();events=[];chordEv=null;start=null;cols=[];drawScore();render()};
 $("csv").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["time_s,event,name,held_s\n"+events.map(e=>[e.t.toFixed(3),e.type,'"'+e.name+'"',e.d==null?"":e.d.toFixed(3)].join()).join("\n")],{type:"text/csv"}));a.download="session.csv";a.click()};
 let midi=null;
+/* When the piano sent the message being handled. Timing by this instead of "now" keeps redraws and busy moments from making notes look late. */
+let midiAt=0;
+const noteTime=()=>{const n=performance.now();return midiAt>0&&midiAt<=n&&n-midiAt<1000?midiAt:n};
 const setStatus=t=>{$("status").textContent=t;$("homeStatus").textContent=t;$("homeConnect").hidden=t.startsWith("Connected")};
 $("connect").onclick=async()=>{
   if(!navigator.requestMIDIAccess){setStatus("No MIDI support. Use Chrome or Edge.");return}
   try{const m=await navigator.requestMIDIAccess();midi=m;const hook=()=>{const l=[];for(const i of m.inputs.values()){if(i.state!=="connected")continue;l.push(i.name);
-    i.onmidimessage=e=>{const[s,a,b]=e.data,c=s&240;if(c===144&&b>0){if(!midiCheck(a,i.name))on(a,b)}else if(c===128||c===144)off(a);else if(c===176&&a===64)sustain(b>=64)}}
+    i.onmidimessage=e=>{midiAt=e.timeStamp;try{const[s,a,b]=e.data,c=s&240;if(c===144&&b>0){if(!midiCheck(a,i.name))on(a,b)}else if(c===128||c===144)off(a);else if(c===176&&a===64)sustain(b>=64)}finally{midiAt=0}}}
     setStatus(l.length?"Connected: "+l.join(", "):"No piano found.")};m.onstatechange=hook;hook()}
   catch(e){setStatus("MIDI access blocked.")}
 };

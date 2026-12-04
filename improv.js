@@ -95,7 +95,7 @@ const improv=(()=>{
     try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
     q("msg").textContent=!midi?"Connect your piano on the home screen first. You can click keys to try it.":q("back").checked&&!out?"No piano output found, so there's no backing.":"";
     q("review").innerHTML="";q("sheet").hidden=true;q("replayBox").hidden=true;q("go").textContent="■ Stop";lock(true);showChord(s,0);
-    const now=()=>performance.now()-t0-adj;
+    const now=()=>noteTime()-t0-adj;
     run={
       note(n,v){const t=now();if(t<-msq/2)return;run.off(n);const x={ms:Math.max(0,t),end:null,midi:n,v};open.set(n,x);rec.notes.push(x);rec.ev.push([x.ms,144,n,v])},
       off(n){const x=open.get(n);if(x){x.end=Math.max(x.ms+30,now());open.delete(n);rec.ev.push([x.end,128,n,0])}},

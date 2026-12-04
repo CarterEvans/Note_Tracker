@@ -154,3 +154,9 @@ Press Ctrl+F5 first.
 - [ ] Practise a song, then pick the **Songs** source: its patterns get scores.
 - [ ] Free play: set the BPM, play an arpeggio (C E G C) or an Alberti bass (C G E G) a few times, pause for 2 seconds, then check the **Free play** source.
 - [ ] Jazz improv: play a walking bass or a shell voicing, then check the **Jazz improv** source.
+
+## 14. Timing fixes (Dec 4)
+Press Ctrl+F5 first.
+- [ ] Set **Timing adjust** back to 0 in Music practice and Jazz improv, then play carefully on the click. It should score as on time without adjusting. If it still leans early or late, note by how much.
+- [ ] Audio tab: the P-225 playback sounds steady, and Stop leaves no stuck notes.
+- [ ] The metronome click lines up with the P-225 playback.
