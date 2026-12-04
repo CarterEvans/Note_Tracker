@@ -98,7 +98,6 @@ You confirmed that the piano playback worked and the sheet music appears.
 |---|---|
 | Music practice | Solo mode; scoring note length, chords, dynamics, pedal and fluency |
 | Statistics | Weak patterns for sight reading; recording dynamics, pedal and note length |
-| Free practice | Sixteenths and triplets in recordings |
 | Jazz improv | More progressions, styles and backing patterns; saved takes |
 | General | Sync between devices |
 
@@ -161,7 +160,14 @@ Press Ctrl+F5 first.
 - [ ] Audio tab: the P-225 playback sounds steady, and Stop leaves no stuck notes.
 - [ ] The metronome click lines up with the P-225 playback.
 
-## 15. Timing, piano click and voice (Dec 4)
+## 15. Recordings: storage, folder and sixteenths/triplets
+- [ ] Your existing recordings are still under ☰ → Saved recordings after the update.
+- [ ] ⚙ → **Save recordings to a folder…**: pick a folder and allow it. A .json and a .mid for each recording appear there.
+- [ ] Record and save a new one: it shows up in the folder. Rename it and delete it: the folder follows.
+- [ ] Open a .mid file in another app (MuseScore, GarageBand): it plays what you played.
+- [ ] Record some sixteenths and some triplets: the sheet shows sixteenths, and triplet eighths with a 3 over them. Plain eighths and quarters still look as before.
+
+## 16. Timing, piano click and voice (Dec 4)
 Press Ctrl+F5 first.
 - [ ] The piano connects by itself when the page opens (after you've connected once before).
 - [ ] ⚙ → **Calibrate timing**: play one key on each of the 12 clicks after the 4 count-in clicks. It says how late or early you landed and sets Timing adjust. Do it twice: the two answers should be within about 10 ms.

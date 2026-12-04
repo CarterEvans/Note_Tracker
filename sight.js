@@ -57,7 +57,9 @@ const sightGen=(()=>{
      Each note pattern is placed on the root of the chord in force when it starts. */
   function rhythmEvents(o){
     const full=o.beats*2,P=window.patternLib,events=[];
-    const cells=o.rhythms.map(code=>{const c=P.parseRhythm(code);return{code,c,len:c.reduce((t,x)=>t+x.len,0)}});
+    const cells=o.rhythms.map(code=>{const c=P.parseRhythm((P.rhythm(code)||{code}).code);return{code,c,len:c.reduce((t,x)=>t+x.len,0)}})
+      .filter(x=>{const r=P.rhythm(x.code);return r?P.fitsTime(r,o.beats):x.len<=full});
+    if(!cells.length)throw Error("None of the chosen rhythms fit a "+o.beats+"/4 bar. Choose one of the rhythms shown for "+o.beats+"/4.");
     for(let m=0;m<o.measures;m++){let at=0;
       while(at<full){const fits=cells.filter(x=>x.len<=full-at);
         if(fits.length){const x=pick(fits);for(const c of x.c){events.push({m,at,len:c.len,rest:c.rest,r:x.code});at+=c.len}}
@@ -80,7 +82,8 @@ const sightGen=(()=>{
   }
   function patterned(o,r,codes,template){
     const [lo,hi]=r,P=window.patternLib,events=template.map(e=>({...e}));
-    const pats=codes.map(code=>({code,steps:P.parseNotes(code)}));
+    /* settings and saved notes name patterns by id; the steps come from the pattern's current code */
+    const pats=codes.map(code=>({code,steps:P.parseNotes((P.note(code)||{code}).code)}));
     let cur=null,si=0,prev=lo+Math.floor((hi-lo)/2),inst=0;
     for(const e of events){if(e.rest)continue;
       if(!cur||si>=cur.steps.length){const f=figure(o,pats),reach=P.reach(f.steps.map(x=>x.n)),deg=PROGS[o.prog][e.m%4];
@@ -147,7 +150,7 @@ const sight=(()=>{
   const WHITE=[];for(let d=5;d<=56;d++)WHITE.push(d);   /* A0 to C8 */
   const noteOptions=sel=>WHITE.map(d=>`<option value="${d}"${d===sel?" selected":""}>${G.dName(d)}${d===28?" (middle C)":""}</option>`).join("");
   const checks=(name,list,on)=>list.map(([v,t])=>`<label><input type="checkbox" name="sr-${name}" value="${v}"${on.includes(v)?" checked":""}> ${t}</label>`).join("");
-  const PL=window.patternLib,libChecks=(name,list,on)=>list.map(p=>`<label${p.from?` title="Heard in: ${p.from}"`:""}><input type="checkbox" name="sr-${name}" value="${p.code}"${on.includes(p.code)?" checked":""}> ${PL.name(p)}${p.from?" ♪":""}</label>`).join("<br>"),
+  const PL=window.patternLib,libChecks=(name,list,on)=>list.map(p=>`<label style="display:block"${p.from?` title="Heard in: ${p.from}"`:""}><input type="checkbox" name="sr-${name}" value="${p.id}"${on.includes(p.id)?" checked":""}> ${PL.name(p)}${p.from?" ♪":""}</label>`).join(""),
     patChecks=(name,side,on)=>libChecks(name,PL.NOTES.filter(p=>p.hand===side||p.hand==="any"),on);
   const handBox=(h,title,lo,hi)=>`<fieldset id="sr-${h}Box"><legend>${title}</legend><label>One octave <select id="sr-${h}Oct"><option value="">custom</option>${[1,2,3,4,5,6,7].map(o=>`<option value="${o}">C${o} to C${o+1}${o===4?" (from middle C)":""}</option>`).join("")}</select></label><br><label>Lowest <select id="sr-${h}Lo">${noteOptions(lo)}</select></label><label>Highest <select id="sr-${h}Hi">${noteOptions(hi)}</select></label></fieldset>`;
   $("srSetupBody").innerHTML=`<div class="cards"><fieldset><legend>What to read</legend><label>Category <select id="sr-cat">${Object.entries(G.CATS).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label><br>
@@ -173,12 +176,14 @@ const sight=(()=>{
   function save(){const p={};for(const f of FIELDS)p[f]=q(f).value;for(const f of TICKS)p[f]=q(f).checked;for(const g of GROUPS)p[g]=ticked(g);try{localStorage.setItem("srPrefs",JSON.stringify(p))}catch(e){}}
   function options(){
     const span=h=>{const a=+q(h+"Lo").value,b=+q(h+"Hi").value;return[Math.min(a,b),Math.max(a,b)]};
-    return{cat:q("cat").value,hand:q("hand").value,key:q("key").value,beats:+q("sig").value,measures:+q("count").value,lengths:ticked("len").map(Number),right:span("right"),left:span("left"),jump:+q("jump").value,ivs:ticked("iv").map(Number),together:q("together").value==="1",extra:q("extra").checked,quals:ticked("qual"),sevenths:q("sevenths").checked,invs:ticked("inv").map(Number),prog:q("prog").value,closest:q("closest").checked,lpat:ticked("lpat"),rpat:ticked("rpat"),rhythms:ticked("rhy"),blend:q("blend").checked,sync:q("sync").checked};
+    return{cat:q("cat").value,hand:q("hand").value,key:q("key").value,beats:+q("sig").value,measures:+q("count").value,lengths:ticked("len").map(Number),right:span("right"),left:span("left"),jump:+q("jump").value,ivs:ticked("iv").map(Number),together:q("together").value==="1",extra:q("extra").checked,quals:ticked("qual"),sevenths:q("sevenths").checked,invs:ticked("inv").map(Number),prog:q("prog").value,closest:q("closest").checked,lpat:ticked("lpat"),rpat:ticked("rpat"),rhythms:ticked("rhy").filter(c=>{const r=PL.rhythm(c);return!r||PL.fitsTime(r,+q("sig").value)}),blend:q("blend").checked,sync:q("sync").checked};
   }
   function refresh(){
     const c=q("cat").value,h=q("hand").value;
     $("srSetupBody").querySelectorAll("[data-for]").forEach(e=>e.hidden=!e.dataset.for.split(" ").includes(c));
-    q("rightBox").hidden=q("rpatBox").hidden=h==="left";q("leftBox").hidden=q("lpatBox").hidden=h==="right";
+    q("rightBox").hidden=q("rpatBox").hidden=h==="left";
+    /* only the rhythms that fit the chosen time signature are offered */
+    document.querySelectorAll("input[name=sr-rhy]").forEach(e=>{const r=PL.rhythm(e.value);e.parentElement.style.display=r&&!PL.fitsTime(r,+q("sig").value)?"none":"block"});q("leftBox").hidden=q("lpatBox").hidden=h==="right";
     q("summary").textContent=G.CATS[c]+": "+G.describe(options());q("warn").textContent="";
   }
   $("srSetupBody").addEventListener("change",e=>{const m=e.target.id.match(/^sr-(right|left)(Oct|Lo|Hi)$/);

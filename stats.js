@@ -4,7 +4,7 @@ const stats=(()=>{
   try{data={...data,...JSON.parse(localStorage.getItem(KEY))}}catch(e){}
   /* note-by-note rows take the most room, so only recent tries keep them */
   function trim(){for(const[list,keep]of[[data.songs,200],[data.sight,100]])for(let i=0;i<list.length-keep;i++){delete list[i].notes;delete list[i].pat;delete list[i].pedal}}
-  function save(){trim();try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}}
+  function save(){if(window.patternLib)patternLib.tally(data);trim();try{localStorage.setItem(KEY,JSON.stringify(data));saveFailed=false}catch(e){saveFailed=true}}
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,pct=v=>Math.round(v)+"%",day=t=>new Date(t).toLocaleDateString();
   const same=(a,b)=>a.piece===b.piece&&a.hand===b.hand&&a.from===b.from&&a.to===b.to&&a.repeats===b.repeats;
   const full=a=>!a.partial;
@@ -111,7 +111,7 @@ const stats=(()=>{
     if($("songPanel"))analysis.songPanel($("songPanel"),data.songs.filter(a=>a.piece===view.song));
     if($("sightPanel"))analysis.sightPanel($("sightPanel"),data.sight.filter(a=>(a.cat||"old")===view.cat));
     if($("ivPanel"))analysis.intervalPanel($("ivPanel"),data.intervals);
-    deleters(body);
+    deleters(body);storageNote();
   }
 
   /* deleting: always asks, and offers a backup first */
@@ -122,7 +122,7 @@ const stats=(()=>{
     d.innerHTML=`<div class="card" style="background:#1c1c1f;color:#eee;max-width:360px;margin:16px"><h3>Delete ${esc(what)}?</h3><p>This can't be undone unless you have a backup.</p><button data-a="backup">Download backup, then delete</button><button data-a="yes">Delete without backup</button><button data-a="no">Cancel</button></div>`;
     document.body.appendChild(d);
     d.querySelectorAll("button").forEach(b=>b.onclick=async()=>{const a=b.dataset.a;if(a!=="no"){if(a==="backup")await backup();
-      const gone=new Set(items);for(const k of kind==="all"?Object.keys(data):[kind])data[k]=kind==="all"?[]:data[k].filter(x=>!gone.has(x));if(kind==="all")localStorage.removeItem("pianoLearn");save();show()}d.remove()});
+      const gone=new Set(items);if(kind!=="all"&&window.patternLib)patternLib.untally(data,kind,items);for(const k of kind==="all"?Object.keys(data):[kind])data[k]=kind==="all"?[]:data[k].filter(x=>!gone.has(x));if(kind==="all")localStorage.removeItem("pianoLearn");save();show()}d.remove()});
   }
   /* delete buttons under the statistics: the exercise on screen, or everything */
   function deleters(body){
@@ -137,19 +137,45 @@ const stats=(()=>{
   }
 
   /* backup: statistics, library, saved recordings and preferences */
-  const EXTRA=["pianoLearn","pianoTakes","ivPrefs","prPrefs","srPrefs","statViews"];
+  const EXTRA=["pianoLearn","ivPrefs","prPrefs","srPrefs","statViews"];
+  /* recordings are in their own database (recordings.js) but go into the backup under their old name, so old and new backups match */
+  async function backupFile(name){
+    const local={};for(const k of EXTRA){try{local[k]=localStorage.getItem(k)}catch(e){}}
+    const rec=window.recStore&&await recStore.snapshot();if(rec)local.pianoTakes=JSON.stringify(rec);
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"piano-practice",version:1,saved:Date.now(),stats:data,pieces:library.list(),local})],{type:"application/json"}));
+    a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  }
   async function backup(){
-    await library.ready();const local={};for(const k of EXTRA){try{local[k]=localStorage.getItem(k)}catch(e){}}
-    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"piano-practice",version:1,stats:data,pieces:library.list(),local})],{type:"application/json"}));
-    a.download="piano-practice-backup.json";a.click();$("backupMsg").textContent="Backup downloaded.";
+    await library.ready();await backupFile("piano-practice-backup-"+new Date().toISOString().slice(0,10)+".json");
+    try{localStorage.setItem("lastBackup",String(Date.now()))}catch(e){}
+    $("backupMsg").textContent="Backup downloaded.";storageNote();
   }
   async function restore(file){
-    try{const b=JSON.parse(await file.text());if(b.app!=="piano-practice"||!b.stats||!Array.isArray(b.stats.songs))throw Error();
-      if(!confirm("Replace the statistics and recordings on this device with the backup?"))return;
-      await library.ready();await library.restore((b.pieces||[]).filter(p=>p&&p.id&&typeof p.xml==="string"));
-      data={songs:[],sight:[],intervals:[],improv:[],...b.stats};save();for(const k of EXTRA)if(b.local&&typeof b.local[k]==="string")localStorage.setItem(k,b.local[k]);
+    let b;try{b=JSON.parse(await file.text());if(b.app!=="piano-practice"||!b.stats||!Array.isArray(b.stats.songs))throw Error()}catch(e){$("backupMsg").textContent="That file isn't a Piano Practice backup.";return}
+    if(!confirm("Replace the statistics, recordings, Learn history and settings on this device with the backup"+(b.saved?" from "+day(b.saved):"")+"?\n\nSongs in the backup are added to your library. Songs that are only on this device are kept.\n\nA copy of what's on this device now downloads first, in case you want it back."))return;
+    try{await library.ready();await backupFile("piano-practice-before-restore-"+new Date().toISOString().slice(0,10)+".json");
+      await library.restore((b.pieces||[]).filter(p=>p&&p.id&&typeof p.xml==="string"));
+      data={songs:[],sight:[],intervals:[],improv:[],...b.stats};save();
+      /* a key the backup didn't have is cleared, so the device matches the backup */
+      for(const k of EXTRA)if(b.local&&typeof b.local[k]==="string")localStorage.setItem(k,b.local[k]);else localStorage.removeItem(k);
+      let tk=null;try{tk=JSON.parse(b.local&&b.local.pianoTakes)}catch(e){}
+      await recStore.replace(tk&&Array.isArray(tk.takes)?tk.takes:[],tk&&tk.count);localStorage.removeItem("pianoTakes");
+      if(saveFailed)throw Error("full");
       location.reload();
-    }catch(e){$("backupMsg").textContent="That file couldn't be restored."}
+    }catch(e){$("backupMsg").textContent=e.message==="full"?"The backup is too big for this browser's storage. Some of it wasn't restored. The copy that just downloaded has what was here before.":"That file couldn't be fully restored. The copy that just downloaded has what was here before."}
+  }
+  /* browser storage (localStorage) holds about 5 million characters; the music library is stored separately */
+  function storageNote(){
+    const el=$("storageNote");if(!el)return;let used={},total=0;
+    try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),n=k.length+(localStorage.getItem(k)||"").length;total+=n;used[k]=n}}catch(e){el.textContent="Browser storage is blocked, so nothing is saved between visits.";return}
+    const LIMIT=5e6,share=Math.round(100*total/LIMIT),part=k=>Math.round(100*(used[k]||0)/LIMIT)+"%";
+    let last=0;try{last=+localStorage.getItem("lastBackup")||0}catch(e){}
+    const old=Date.now()-last>14*864e5,warn=share>=80||saveFailed||window.takesSaveFailed;
+    el.innerHTML="<p"+(warn?" class='warn'":"")+">Browser storage: about "+share+"% used (statistics "+part("pianoStats")+", Learn "+part("pianoLearn")+"). Recordings and songs are kept separately, with much more room.</p>"
+      +(saveFailed?"<p class='warn'>Your latest statistics couldn't be saved because storage is full.</p>":"")
+      +(window.takesSaveFailed?"<p class='warn'>Your latest recording couldn't be saved because storage is full.</p>":"")
+      +(share>=80?"<p class='warn'>Storage is nearly full. Download a backup, then delete old recordings or tries.</p>":"")
+      +"<p>"+(last?"Last backup: "+day(last)+".":"No backup yet on this device.")+(old?" A backup every couple of weeks keeps your progress safe.":"")+"</p>";
   }
   $("backup").onclick=backup;$("restore").onchange=e=>{if(e.target.files[0])restore(e.target.files[0]);e.target.value=""};
   /* patterns spotted while playing freely */
