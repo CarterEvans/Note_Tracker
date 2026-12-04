@@ -253,4 +253,4 @@ Menu → Carter created patterns, with the piano connected.
 
 ## 25. Rename all saved patterns
 - [ ] Carter created patterns → Your patterns → "Rename all in the progression style": the confirm box lists old → new names. Progressions get group "triad I IV V I" etc.; one chord gets group "major triad" and name like "1st arpeggio up" / "Root block".
-- [ ] "Undo the rename" puts the old names back. Patterns that aren't chords (scale runs) and measures saved from pieces keep their names.
+- [ ] Renaming also rewrites right-hand descriptions chord by chord ("Chords: D minor triad, 2nd inversion; G major triad, 1st inversion (arpeggio up)"). "Undo the rename" puts the old names and descriptions back. Patterns that aren't chords (scale runs) and measures saved from pieces keep their names.
