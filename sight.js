@@ -400,7 +400,7 @@ const sightGen=(()=>{
         const notes=bar.filter(e=>!e.rest&&e.d),n=notes.length;
         /* the figure for this bar */
         let seq=notes.map(()=>v);
-        if(n>1&&!cad){const names=Object.keys(FIG).filter(f=>f!=="neighbor"||pool.some(x=>root(x[0]))),w=names.map(x=>FIG[x]*(o.mel&&o.mel.weight?o.mel.weight("blk:"+x):1));let r0=Math.random()*w.reduce((a,b)=>a+b,0),f=names[names.length-1];for(let i=0;i<names.length;i++){r0-=w[i];if(r0<=0){f=names[i];break}}figs.add(f);
+        if(n>1&&!cad){const names=Object.keys(FIG).filter(f=>(f!=="neighbor"||pool.some(x=>root(x[0])))&&(f!=="hold"||n<=4)),w=names.map(x=>FIG[x]*(o.mel&&o.mel.weight?o.mel.weight("blk:"+x):1));let r0=Math.random()*w.reduce((a,b)=>a+b,0),f=names[names.length-1];for(let i=0;i<names.length;i++){r0-=w[i];if(r0<=0){f=names[i];break}}figs.add(f);
           if(f==="neighbor"){const r=root(v[0])?v:near1(pool.filter(x=>root(x[0]))),nb=[r[0],r[1]+1,r[2]+1];v=r;seq=notes.map((_,i)=>i%2&&fits(nb)?nb:r);if(n>2)seq[n-1]=r}
           else if(f==="rock"){const w=fits(up(v))?up(v):down(v);seq=notes.map((_,i)=>i%2?w:v)}
           else if(f==="split"){const r=near1(pool.filter(x=>root(x[0])).concat([v])),b=root(r[0])?r[0]:v.find(root)||v[0],low=b-7>=lo-2?b-7:b,top=[...r.filter(d=>d!==b)];seq=notes.map((_,i)=>i%2?top:[low])}
@@ -413,6 +413,62 @@ const sightGen=(()=>{
     if(plan&&o.lblock&&parts[2]&&!(o.lpat||[]).some(c=>!BT.includes(c)&&isBlock(c)))blockify(parts[2],o.left,oL,o.lpat.every(isBlock)?o.lpat:null,!!o.lrFixed);
     if(plan&&o.rblock&&parts[1]&&!(o.rpat||[]).some(c=>!BT.includes(c)&&isBlock(c)))blockify(parts[1],o.right,o,o.rpat,!!o.rrFixed);
     if(figs.size)o={...o,blkFigs:[...figs]};
+    /* less repetition inside a bar: the bar is cut into beats (or half bars when a figure spans two beats), and a
+       beat that plays the same notes in the same rhythm as the beat before is varied: its notes go in another order,
+       move an octave, or start on the next note, or it becomes one held note or chord (when that value is ticked).
+       A third identical beat in a row is always varied; a second one often is. A repeated phrase (A A′) keeps the
+       first phrase's bars where its chords are the same. The app's melody, phrase endings and a shared rhythm
+       (rhythm stays, notes may change) are respected. */
+    const vary=(bars,[lo,hi],oo,shared)=>{const T=6,tk=v=>Math.round(v*T),full=o.beats*2,sig=evs=>evs.map(e=>(e.rest?"r":(e.d||[]).join("."))+"@"+tk(e.at)%T+":"+tk(e.len)).join(" ");
+      const ok=v=>v[0]>=lo-2&&v[v.length-1]<=hi+2,flat=evs=>evs.filter(e=>!e.rest&&e.d);
+      const ops=(seg,m)=>{const ns=flat(seg),out=[],c=x=>x.map(e=>({...e,d:e.d&&[...e.d],alt:e.alt&&[...e.alt]}));
+        /* every note moves to the next chord tone up (or down): a single note steps along the chord, an octave or a
+           chord moves as a whole */
+        const deg=o.chords[m],ct=d=>[0,2,4].includes(((degree(o.key,d)-deg)%7+7)%7);
+        if(ns.length)for(const dir of[1,-1]){const u=c(seg);let fine=true;flat(u).forEach(e=>{const nd=e.d.map(d0=>{let x=d0+dir;while(!ct(x)&&Math.abs(x-d0)<5)x+=dir;return ct(x)?x:null});
+          if(nd.some(x=>x===null)||new Set(nd).size<nd.length||!ok([...nd].sort((a,b)=>a-b)))fine=false;else{e.d=nd;e.alt=nd.map(()=>null)}});if(fine)out.push(u)}
+        if(ns.length>1){const r=c(seg),rn=flat(r),ds=ns.map(e=>[e.d,e.alt]).reverse();rn.forEach((e,i)=>{e.d=[...ds[i][0]];e.alt=ds[i][1]&&[...ds[i][1]]});out.push(r);
+          const t=c(seg),tn=flat(t),rot=ns.map(e=>[e.d,e.alt]);tn.forEach((e,i)=>{const x=rot[(i+1)%rot.length];e.d=[...x[0]];e.alt=x[1]&&[...x[1]]});out.push(t)}
+        for(const sh of[7,-7]){const u=c(seg);if(flat(u).every(e=>ok(e.d.map(d=>d+sh)))){flat(u).forEach(e=>e.d=e.d.map(d=>d+sh));out.push(u)}}
+        /* a chord: another inversion (lowest note up an octave, or highest down) */
+        for(const dir of[1,-1]){const u=c(seg);let fine=flat(u).length>0;flat(u).forEach(e=>{if(e.d.length<2){fine=false;return}const ix=e.d.map((d,i)=>i).sort((a,b)=>e.d[a]-e.d[b]),j=dir>0?ix[0]:ix[ix.length-1],nd=e.d[j]+7*dir;if(e.d.includes(nd)){fine=false;return}e.d[j]=nd});if(fine&&flat(u).every(e=>ok([...e.d].sort((a,b)=>a-b))))out.push(u)}
+        /* the same note or chord again and again inside the beat: every other one moves to the next chord tone */
+        if(ns.length>2)for(const dir of[1,-1]){const u=c(seg);let fine=true;flat(u).forEach((e,i)=>{if(i%2===0)return;const nd=e.d.map(d0=>{let x=d0+dir;while(!ct(x)&&Math.abs(x-d0)<5)x+=dir;return ct(x)?x:null});
+          if(nd.some(x=>x===null)||new Set(nd).size<nd.length||!ok([...nd].sort((a,b)=>a-b)))fine=false;else{e.d=nd;e.alt=nd.map(()=>null)}});if(fine)out.push(u)}
+        /* a chord without its top note (every other one when the beat has several) */
+        if(ns.length&&ns.every(e=>e.d.length>1)){const u=c(seg);flat(u).forEach((e,i)=>{if(ns.length>1&&i%2===0)return;const ix=e.d.map((d,k)=>k).sort((a,b)=>e.d[b]-e.d[a])[0];e.d=e.d.filter((d,k)=>k!==ix);if(e.alt)e.alt=e.alt.filter((d,k)=>k!==ix)});out.push(u)}
+        /* repeated chords inside the beat: every other one in the next inversion */
+        if(ns.length>2&&ns.every(e=>e.d.length>1))for(const dir of[1,-1]){const u=c(seg);let fine=true;flat(u).forEach((e,i)=>{if(i%2===0)return;const ix=e.d.map((d,k)=>k).sort((a,b)=>e.d[a]-e.d[b]),j=dir>0?ix[0]:ix[ix.length-1],nd=e.d[j]+7*dir;if(e.d.includes(nd)){fine=false;return}e.d[j]=nd;if(!ok([...e.d].sort((a,b)=>a-b)))fine=false});if(fine)out.push(u)}
+        /* one note or chord on the beat: played twice as two shorter notes */
+        if(!shared&&seg.length===1&&!seg[0].rest&&valOK(oo,seg[0].len/2,false)){const e=seg[0],h=e.len/2;out.push([{...e,len:h,d:[...e.d],alt:e.alt&&[...e.alt]},{...e,at:e.at+h,len:h,d:[...e.d],alt:e.alt&&[...e.alt]}])}
+        const len=seg.reduce((a,e)=>a+e.len,0);if(!shared&&ns.length&&seg.length>1&&valOK(oo,len,false))out.push([{...ns[0],at:seg[0].at,len,d:[...ns[0].d],alt:ns[0].alt&&[...ns[0].alt]}]);
+        return out};
+      const done={};
+      plan.form.forEach((f,p)=>{for(let k=0;k<3;k++){const m=p*4+k,bar=bars[m];if(!bar||bar.some(e=>e.cad))continue;
+        const key=f[0]+k;if(done[key]&&done[key].chord===o.chords[m]&&done[key].was===sig(bar)){const src=done[key].bar;bar.length=0;src.forEach(e=>bar.push({...e,d:e.d&&[...e.d],alt:e.alt&&[...e.alt]}));continue}
+        const was=sig(bar);
+        for(const seg of[2,4]){if(full%seg)continue;const cuts=[];let fine=true;for(let a=0;a<full;a+=seg){const g=bar.filter(e=>tk(e.at)>=tk(a)&&tk(e.at)<tk(a+seg));if(!g.length||tk(g[0].at)!==tk(a)||tk(g.reduce((x,e)=>x+e.len,0))!==tk(seg)){fine=false;break}cuts.push(g)}
+          if(!fine)continue;let run=1;
+          for(let i=0;i<cuts.length;i++){if(i===0){const v=cuts[0].filter(e=>!e.rest).map(e=>(e.d||[]).join("."));if(!v.some((x,q)=>q>=2&&x===v[q-1]&&x===v[q-2]))continue}            const a=cuts[i].map(e=>(e.rest?"r":(e.d||[]).join("."))+":"+tk(e.len)).join(" "),b=(cuts[i-1]||[]).map(e=>(e.rest?"r":(e.d||[]).join("."))+":"+tk(e.len)).join(" ");
+            run=a===b?run+1:1;
+            /* a beat that hammers one note or chord three times is varied too */
+            const inner=(()=>{const before=cuts.slice(0,i).flat().filter(e=>!e.rest).length,v=cuts.slice(0,i+1).flat().filter(e=>!e.rest).map(e=>(e.d||[]).join("."));return v.some((x,q)=>q>=2&&q>=before&&x===v[q-1]&&x===v[q-2])})();
+            if(!inner&&(run<2||(run===2&&Math.random()<.3)))continue;
+            const run3=list=>{const evs=list.filter(e=>!e.rest).map(e=>(e.d||[]).join("."));return evs.filter((v,q)=>q>=2&&v===evs[q-1]&&v===evs[q-2]).length},base3=run3(cuts.flat()),nx=cuts[i+1]?cuts[i+1].map(e=>(e.rest?"r":(e.d||[]).join("."))+":"+tk(e.len)).join(" "):null,alts=ops(cuts[i],m).filter(x=>{const z=x.map(e=>(e.rest?"r":(e.d||[]).join("."))+":"+tk(e.len)).join(" ");if(z===b||z===nx)return false;
+              /* and never three identical notes or chords in a row */
+              const r3=run3([...cuts.slice(0,i).flat(),...x,...cuts.slice(i+1).flat()]);return r3===0||r3<base3});if(!alts.length)continue;
+            const pickd=pick(alts);cuts[i]=pickd;run=1}
+          bar.length=0;cuts.flat().forEach(e=>bar.push(e));break}
+        /* whatever the beats, never the same note or chord three times running: the third one changes */
+        {const deg=o.chords[m],ct=d=>[0,2,4].includes(((degree(o.key,d)-deg)%7+7)%7),ns=flat(bar),key2=e=>e.d.join(".");
+          for(let q=2;q<ns.length;q++){const e=ns[q];if(key2(e)!==key2(ns[q-1])||key2(e)!==key2(ns[q-2]))continue;
+            const tries=[],al=e.alt||e.d.map(()=>null);if(e.d.length>1){const ix=e.d.map((d,k)=>k).sort((a,b)=>e.d[b]-e.d[a])[0];tries.push([e.d.filter((d,k)=>k!==ix),al.filter((d,k)=>k!==ix)])}
+            for(const dir of[1,-1]){const nd=e.d.map(d0=>{let x=d0+dir;while(!ct(x)&&Math.abs(x-d0)<5)x+=dir;return ct(x)?x:null});if(!nd.includes(null)&&new Set(nd).size===nd.length&&ok([...nd].sort((a,b)=>a-b)))tries.push([nd,nd.map(()=>null)])}
+            for(const sh of[7,-7]){const nd=e.d.map(d=>d+sh);if(ok([...nd].sort((a,b)=>a-b)))tries.push([nd,[...al]])}
+            const t2=tries.find(([nd])=>nd.join(".")!==key2(ns[q-1])&&(!ns[q+1]||nd.join(".")!==key2(ns[q+1])))||tries[0];if(t2){e.d=[...t2[0]];e.alt=[...t2[1]]}}}
+        done[key]={chord:o.chords[m],was,bar:bar.map(e=>({...e,d:e.d&&[...e.d],alt:e.alt&&[...e.alt]}))}}})};
+    if(plan&&parts[1]&&!o.melody&&!o.fixedRH)vary(parts[1],o.right,o,o.sync);
+    if(plan&&parts[2])vary(parts[2],o.left,oL,o.sync);
     /* a clear bass: notes sounding together low down need room. Below these MIDI notes an interval of that many
        semitones turns muddy (the usual low interval limits), so the upper note moves up an octave or is left out */
     const LIL={1:52,2:51,3:48,4:46,5:46,6:46,7:34,8:43,9:41,10:41,11:41};
