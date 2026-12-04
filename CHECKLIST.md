@@ -142,3 +142,9 @@ Press Ctrl+F5 first.
 - [ ] Tick several patterns and rhythms: the music mixes them, follows the progression, and patterns run across bar lines.
 - [ ] Dotted quarters and Charleston (with its half rest) display correctly.
 - [ ] Play a first read: it saves and appears under Statistics → Sight reading → Patterns.
+
+## 12. Pattern stats, blending and hands together
+- [ ] Sight reading → Patterns: tick **Blend motifs** and check that new figures appear (halves joined, backwards, upside down, moved up).
+- [ ] Hands: both hands, tick **Both hands share the rhythm**. Both hands now play on the same beats.
+- [ ] After a few first reads: Statistics → 🧩 Patterns shows a pattern × rhythm grid. Try Families, Groups and Exact patterns, and each hand.
+- [ ] What to practise lists a weak pattern once one is clearly behind, and **Set it up** opens Patterns with only that pattern and rhythm.

@@ -15,7 +15,7 @@ const sightGen=(()=>{
   function describe(o){
     const hands=[o.hand!=="left"?"RH "+dName(o.right[0])+"–"+dName(o.right[1]):null,o.hand!=="right"?"LH "+dName(o.left[0])+"–"+dName(o.left[1]):null].filter(Boolean);
     const parts=[hands.join(", "),o.key+" major",o.beats+"/4"];
-    if(o.cat==="patterns"){parts.push(o.prog);if(o.hand!=="right")parts.push("LH "+(o.lpat||[]).join(" / "));if(o.hand!=="left")parts.push("RH "+(o.rpat||[]).join(" / "));parts.push("rhythm "+(o.rhythms||[]).join(" / "));return parts.join(" · ")}
+    if(o.cat==="patterns"){parts.push(o.prog);if(o.hand!=="right")parts.push("LH "+(o.lpat||[]).join(" / "));if(o.hand!=="left")parts.push("RH "+(o.rpat||[]).join(" / "));parts.push("rhythm "+(o.rhythms||[]).join(" / "));if(o.blend)parts.push("blended");if(o.sync&&o.hand==="both")parts.push("hands share the rhythm");return parts.join(" · ")}
     parts.push(lengths(o.lengths)+" notes");
     if(o.cat==="single")parts.push("jumps up to "+IVS[o.jump].replace(/s$/,""));
     if(o.cat==="intervals")parts.push(o.ivs.map(i=>IVS[i]).join(" ")+(o.together?" together":" one after another"));
@@ -55,26 +55,43 @@ const sightGen=(()=>{
   }
   /* Patterns category: rhythm cells fill each measure, and note patterns flow through them, across bar lines.
      Each note pattern is placed on the root of the chord in force when it starts. */
-  function patterned(o,r,codes){
-    const [lo,hi]=r,full=o.beats*2,P=window.patternLib;
-    const pats=codes.map(code=>{const steps=P.parseNotes(code);return{code,steps,reach:P.reach(steps)}});
+  function rhythmEvents(o){
+    const full=o.beats*2,P=window.patternLib,events=[];
     const cells=o.rhythms.map(code=>{const c=P.parseRhythm(code);return{code,c,len:c.reduce((t,x)=>t+x.len,0)}});
-    const events=[];
     for(let m=0;m<o.measures;m++){let at=0;
       while(at<full){const fits=cells.filter(x=>x.len<=full-at);
         if(fits.length){const x=pick(fits);for(const c of x.c){events.push({m,at,len:c.len,rest:c.rest,r:x.code});at+=c.len}}
         else{const l=full-at>=2?2:1;events.push({m,at,len:l,rest:false,r:"fill"});at+=l}}}
+    return events;
+  }
+  /* Blending makes a new figure from the chosen motifs: half of one joined to half of another, one played backwards,
+     one turned upside down, or one moved to start on another chord tone. Every note remembers the motif it came from. */
+  const BLENDS={join:"joined",reverse:"backwards",invert:"upside down",shift:"moved up"};
+  function figure(o,pats){
+    const a=pick(pats),own=p=>p.steps.map(n=>({n,src:p.code}));
+    const ops=Object.keys(BLENDS).filter(k=>(k!=="join"||pats.length>1)&&(k==="shift"||a.steps.length>1));
+    if(!o.blend||Math.random()<.4||!ops.length)return{steps:own(a),v:""};
+    const op=pick(ops);let steps;
+    if(op==="join"){const b=pick(pats.filter(x=>x!==a));steps=[...own(a).slice(0,Math.ceil(a.steps.length/2)),...own(b).slice(Math.floor(b.steps.length/2))]}
+    else if(op==="reverse")steps=own(a).reverse();
+    else if(op==="invert"){const pivot=a.steps[0][0].step;steps=own(a).map(x=>({...x,n:x.n.map(t=>({...t,step:2*pivot-t.step}))}))}
+    else{const by=pick([2,4]);steps=own(a).map(x=>({...x,n:x.n.map(t=>({...t,step:t.step+by}))}))}
+    return{steps,v:op};
+  }
+  function patterned(o,r,codes,template){
+    const [lo,hi]=r,P=window.patternLib,events=template.map(e=>({...e}));
+    const pats=codes.map(code=>({code,steps:P.parseNotes(code)}));
     let cur=null,si=0,prev=lo+Math.floor((hi-lo)/2),inst=0;
     for(const e of events){if(e.rest)continue;
-      if(!cur||si>=cur.steps.length){const p=pick(pats),deg=PROGS[o.prog][e.m%4];
-        /* prefer a root where the whole pattern fits the range; otherwise the one that goes outside it least */
-        const over=d=>Math.max(0,lo-(d+p.reach[0]))+Math.max(0,d+p.reach[1]-hi);
-        const roots=range(lo-p.reach[1]-7,hi-p.reach[0]+7).filter(d=>degree(o.key,d)===deg&&d+p.reach[0]>=5&&d+p.reach[1]<=56);
-        if(!roots.length)throw Error("The pattern "+p.code+" doesn't fit on the keyboard.");
-        const root=roots.sort((a,b)=>over(a)-over(b)||Math.abs(a-prev)-Math.abs(b-prev))[0];cur={...p,root};si=0;inst++;prev=root}
+      if(!cur||si>=cur.steps.length){const f=figure(o,pats),reach=P.reach(f.steps.map(x=>x.n)),deg=PROGS[o.prog][e.m%4];
+        /* prefer a root where the whole figure fits the range; otherwise the one that goes outside it least */
+        const over=d=>Math.max(0,lo-(d+reach[0]))+Math.max(0,d+reach[1]-hi);
+        const roots=range(lo-reach[1]-7,hi-reach[0]+7).filter(d=>degree(o.key,d)===deg&&d+reach[0]>=5&&d+reach[1]<=56);
+        if(!roots.length)throw Error("A pattern doesn't fit on the keyboard. Choose a range nearer the middle.");
+        const root=roots.sort((a,b)=>over(a)-over(b)||Math.abs(a-prev)-Math.abs(b-prev))[0];cur={...f,root};si=0;inst++;prev=root}
       /* a sharp or flat is counted from the chord root's own major scale, so b7 is always a minor 7th above the root */
-      const st=cur.steps[si++],rootPc=BASE[cur.root%7]+keyAlter(o.key,cur.root);e.d=st.map(n=>cur.root+n.step);
-      e.alt=st.map((n,k)=>n.alter?((rootPc+BASE[((n.step%7)+7)%7]+n.alter-BASE[e.d[k]%7])%12+18)%12-6:null);e.p=cur.code;e.i=inst}
+      const x=cur.steps[si++],st=x.n,rootPc=BASE[cur.root%7]+keyAlter(o.key,cur.root);e.d=st.map(n=>cur.root+n.step);
+      e.alt=st.map((n,k)=>n.alter?((rootPc+BASE[((n.step%7)+7)%7]+n.alter-BASE[e.d[k]%7])%12+18)%12-6:null);e.p=x.src;e.v=cur.v;e.i=inst}
     return range(0,o.measures-1).map(m=>events.filter(e=>e.m===m));
   }
   function bars(o){
@@ -95,7 +112,8 @@ const sightGen=(()=>{
     if(["chords","inversions","mixed"].includes(o.cat)&&!o.quals.length)throw Error("Choose at least one chord type.");
     if(o.cat==="inversions"&&!o.invs.filter(i=>i<(o.sevenths?4:3)).length)throw Error("Choose at least one inversion.");
     const full=o.beats*2,rh=pat?null:bars(o),lh=pat?null:o.cat==="progressions"||o.cat==="chords"||o.cat==="inversions"?rh:bars(o);
-    const parts=pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat):null}
+    const shared=pat&&o.sync?rhythmEvents(o):null,rhy=()=>shared||rhythmEvents(o);
+    const parts=pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat,rhy()):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat,rhy()):null}
       :{1:o.hand!=="left"?hand(o,o.right,rh):null,2:o.hand!=="right"?hand(o,o.left,lh):null};
     const clef=s=>{const r=s===1?o.right:o.left;return(r[0]+r[1])/2>=27?["G",2]:["F",4]};
     const extra=o.extra&&["single","intervals","mixed"].includes(o.cat);
@@ -108,7 +126,7 @@ const sightGen=(()=>{
       if(fixed!==null)alter=fixed;
       else if(extra&&!chord&&Math.random()<.15)alter=alter===0?pick([1,-1]):0;
       if(alter!==expect)shown=acc(alter);bar.set(d,alter);
-      if(tag)tags[tag.m+"|"+Math.round(tag.at/2*100)/100+"|"+midiOf(d,alter)+"|"+(staff>1?1:0)]=[tag.p,tag.r,tag.i];
+      if(tag)tags[tag.m+"|"+Math.round(tag.at/2*100)/100+"|"+midiOf(d,alter)+"|"+(staff>1?1:0)]=[tag.p,tag.r,tag.i,tag.v||""];
       return`<note>${chord?"<chord/>":""}<pitch><step>${L[d%7]}</step>${alter?`<alter>${alter}</alter>`:""}<octave>${Math.floor(d/7)}</octave></pitch><duration>${len}</duration><voice>${staff===1?1:5}</voice><type>${TYPE[len]}</type>${len===6||len===3?"<dot/>":""}${shown}<staff>${staff}</staff></note>`};
     const restXML=(len,s)=>`<note><rest/><duration>${len}</duration><voice>${s===1?1:5}</voice><type>${TYPE[len]}</type>${len===6||len===3?"<dot/>":""}<staff>${s}</staff></note>`;
     const staffXML=(s,m)=>(bar=new Map(),parts[s])?parts[s][m].map(n=>n.rest?restXML(n.len,s):n.d.map((d,i)=>noteXML(d,n.len,s,i>0,n.alt?n.alt[i]:null,n.p?n:null)).join("")).join(""):`<note><rest measure="yes"/><duration>${full}</duration><voice>${s===1?1:5}</voice><staff>${s}</staff></note>`;
@@ -145,17 +163,17 @@ const sight=(()=>{
   <div data-for="chords inversions progressions mixed"><label><input type="checkbox" id="sr-sevenths"> Seventh chords (instead of triads)</label></div>
   <div data-for="inversions"><b>Inversions</b><br>${checks("inv",[["0","root"],["1","1st"],["2","2nd"],["3","3rd (7ths)"]],["0","1","2"])}</div>
   <div data-for="progressions patterns"><label>Progression <select id="sr-prog">${Object.keys(G.PROGS).map(p=>`<option>${p}</option>`).join("")}</select></label><br><span data-for="progressions"><label><input type="checkbox" id="sr-closest" checked> Use the closest inversions</label></span></div>
-  <div data-for="patterns" class="pats"><div id="sr-lpatBox"><b>Left-hand patterns</b><br>${patChecks("lpat","left",["[1 8] 3' 5' 8'"])}</div><div id="sr-rpatBox"><b>Right-hand patterns</b><br>${patChecks("rpat","right",["1 2 3 4 5"])}</div><b>Rhythms</b><br>${libChecks("rhy",PL.RHYTHMS,["q","q e e"])}<small>♪ marks a figure taken from a piece or style; hover over it to see which. Patterns follow the chord progression and may run across bar lines. Any pattern can be played to any rhythm. A pattern goes a little outside your note range when it doesn't fit inside it.</small></div></fieldset>
+  <div data-for="patterns" class="pats"><div id="sr-lpatBox"><b>Left-hand patterns</b><br>${patChecks("lpat","left",["[1 8] 3' 5' 8'"])}</div><div id="sr-rpatBox"><b>Right-hand patterns</b><br>${patChecks("rpat","right",["1 2 3 4 5"])}</div><b>Rhythms</b><br>${libChecks("rhy",PL.RHYTHMS,["q","q e e"])}<br><label><input type="checkbox" id="sr-blend"> Blend motifs into new ones (join halves, play backwards, turn upside down, move up)</label><br><label><input type="checkbox" id="sr-sync"> Both hands share the rhythm (hands together)</label><br><small>♪ marks a figure taken from a piece or style; hover over it to see which. Patterns follow the chord progression and may run across bar lines. Any pattern can be played to any rhythm. A pattern goes a little outside your note range when it doesn't fit inside it.</small></div></fieldset>
   <fieldset><legend>Practice</legend><label>BPM <input id="sr-bpm" type="number" min="30" max="160" value="60"></label><label><input type="checkbox" id="sr-metro" checked> Metronome</label><label><input type="checkbox" id="sr-inf"> ∞ Infinite mode (new music until you stop)</label><br><label>Look first <select id="sr-look"><option value="0">no</option><option value="10" selected>10 s</option><option value="30">30 s</option></select></label><br><label><input type="checkbox" id="sr-live" checked> Live feedback</label><label><input type="checkbox" id="sr-names"> Note names afterward</label><br><label>Timing adjust (ms) <input id="sr-adj" type="number" step="10" value="0"></label></fieldset></div>
   <div id="sr-summary"></div><button id="sr-open" class="big">Practice ›</button><div id="sr-warn"></div>`;
-  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","bpm","look","adj"],TICKS=["inf","extra","sevenths","closest","metro","live","names"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy"];
+  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","bpm","look","adj"],TICKS=["inf","extra","sevenths","closest","metro","live","names","blend","sync"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy"];
   const ticked=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)].filter(e=>e.checked).map(e=>e.value);
   q("jump").value="2";q("hand").value="right";q("rightOct").value="4";q("leftOct").value="3";
   try{const p=JSON.parse(localStorage.getItem("srPrefs"));if(p){for(const f of FIELDS)if(p[f]!==undefined)q(f).value=p[f];for(const f of TICKS)if(p[f]!==undefined)q(f).checked=p[f];for(const g of GROUPS)if(p[g])document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=p[g].includes(e.value))}}catch(e){}
   function save(){const p={};for(const f of FIELDS)p[f]=q(f).value;for(const f of TICKS)p[f]=q(f).checked;for(const g of GROUPS)p[g]=ticked(g);try{localStorage.setItem("srPrefs",JSON.stringify(p))}catch(e){}}
   function options(){
     const span=h=>{const a=+q(h+"Lo").value,b=+q(h+"Hi").value;return[Math.min(a,b),Math.max(a,b)]};
-    return{cat:q("cat").value,hand:q("hand").value,key:q("key").value,beats:+q("sig").value,measures:+q("count").value,lengths:ticked("len").map(Number),right:span("right"),left:span("left"),jump:+q("jump").value,ivs:ticked("iv").map(Number),together:q("together").value==="1",extra:q("extra").checked,quals:ticked("qual"),sevenths:q("sevenths").checked,invs:ticked("inv").map(Number),prog:q("prog").value,closest:q("closest").checked,lpat:ticked("lpat"),rpat:ticked("rpat"),rhythms:ticked("rhy")};
+    return{cat:q("cat").value,hand:q("hand").value,key:q("key").value,beats:+q("sig").value,measures:+q("count").value,lengths:ticked("len").map(Number),right:span("right"),left:span("left"),jump:+q("jump").value,ivs:ticked("iv").map(Number),together:q("together").value==="1",extra:q("extra").checked,quals:ticked("qual"),sevenths:q("sevenths").checked,invs:ticked("inv").map(Number),prog:q("prog").value,closest:q("closest").checked,lpat:ticked("lpat"),rpat:ticked("rpat"),rhythms:ticked("rhy"),blend:q("blend").checked,sync:q("sync").checked};
   }
   function refresh(){
     const c=q("cat").value,h=q("hand").value;
@@ -211,7 +229,7 @@ const sight=(()=>{
   function preset(o){
     screen(false);
     if(o.opts){const s=o.opts;for(const[f,v]of[["cat",s.cat],["hand",s.hand],["key",s.key],["sig",s.beats],["count",s.measures],["jump",s.jump],["together",s.together?"1":"0"],["prog",s.prog],["rightLo",s.right[0]],["rightHi",s.right[1]],["leftLo",s.left[0]],["leftHi",s.left[1]]])q(f).value=v;
-      for(const f of["extra","sevenths","closest"])q(f).checked=s[f];for(const[g,v]of[["len",s.lengths],["iv",s.ivs],["qual",s.quals],["inv",s.invs],["lpat",s.lpat],["rpat",s.rpat],["rhy",s.rhythms]])if(v)document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=v.map(String).includes(e.value));q("rightOct").value=q("leftOct").value=""}
+      for(const f of["extra","sevenths","closest","blend","sync"])q(f).checked=!!s[f];for(const[g,v]of[["len",s.lengths],["iv",s.ivs],["qual",s.quals],["inv",s.invs],["lpat",s.lpat],["rpat",s.rpat],["rhy",s.rhythms]])if(v)document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=v.map(String).includes(e.value));q("rightOct").value=q("leftOct").value=""}
     else{q("cat").value=o.cat;q("hand").value=o.hand;if(o.lo!==undefined){q(o.hand+"Lo").value=o.lo;q(o.hand+"Hi").value=o.hi;q(o.hand+"Oct").value=""}}
     refresh();save();q("warn").textContent="Filled in from your practice suggestion."}
   return{preset,enter(){if(onStage()&&ex)draw()},
