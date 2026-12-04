@@ -7,7 +7,8 @@
      [ ] notes played together; spaces separate notes played one after another
      b or # before a number flats or sharps it from the chord root's own major scale, so b7 is always a minor 7th above the root
    Rhythm code, one length per note: w whole, h half, q quarter, e eighth; a dot after it makes it dotted;
-     r in front makes it a rest, e.g. "q. e rh" */
+     r in front makes it a rest, e.g. "q. e rh"
+   A rhythm is offered in every time signature whose bar it fits; "sig" limits it to the ones it is written for. */
 const patternLib=(()=>{
   /* "from" names a piece or style where the figure is heard. Songs still under copyright only lend their general
      accompaniment shape, never their melody.
@@ -26,6 +27,7 @@ const patternLib=(()=>{
     {id:"8 5 3",path:["Arpeggios","Pop","Falling three-note cycle"],code:"8 5 3",hand:"right",from:"pop piano riffs with a falling three-note arpeggio over even eighths"},
     {id:"1 5 3 5",path:["Broken chords","Alberti"],code:"1 5 3 5",hand:"left",from:"Mozart, Sonata in C K. 545"},
     {id:"1 3 5 3",path:["Broken chords","Up and back"],code:"1 3 5 3",hand:"any"},
+    {id:"5 3 1 3",path:["Broken chords","Down and back"],code:"5 3 1 3",hand:"any"},
     {id:"1 5",path:["Bass","Root and fifth"],code:"1 5",hand:"left"},
     {id:"[1 8]",path:["Bass","Octaves"],code:"[1 8]",hand:"left"},
     {id:"1 5,",path:["Bass","Bossa nova","Root and low fifth"],code:"1 5,",hand:"left",from:"bossa nova"},
@@ -37,17 +39,23 @@ const patternLib=(()=>{
     {id:"[1 5] [1 6]",path:["Bass","Boogie-woogie","Shuffle fifth-sixth"],code:"[1 5] [1 6]",hand:"left",from:"rock and roll piano and guitar shuffle"},
     {id:"1 8 5 b7",path:["Bass","Blues","Octave with fifth"],code:"1 8 5 b7",hand:"left",from:"blues piano"},
     {id:"[1 3 5]",path:["Block chords","Root position"],code:"[1 3 5]",hand:"any"},
+    {id:"[3 5 8]",path:["Block chords","First inversion"],code:"[3 5 8]",hand:"any"},
+    {id:"[5 8 10]",path:["Block chords","Second inversion"],code:"[5 8 10]",hand:"any"},
     {id:"[1 b7]",path:["Block chords","Jazz shell","Root and 7th"],code:"[1 b7]",hand:"left",from:"jazz comping (shell voicing)"},
     {id:"[1 3]",path:["Block chords","Jazz shell","Root and 3rd"],code:"[1 3]",hand:"left",from:"jazz comping (shell voicing)"},
     {id:"[3 5 7 9]",path:["Block chords","Jazz rootless","3-5-7-9"],code:"[3 5 7 9]",hand:"left",from:"jazz comping (rootless voicing)"},
     {id:"1, [1 3 5]",path:["Stride"],code:"1, [1 3 5]",hand:"left"},
     {id:"1, [3 5 8] 5, [3 5 8]",path:["Stride","Ragtime oom-pah"],code:"1, [3 5 8] 5, [3 5 8]",hand:"left",from:"Joplin, The Entertainer and Maple Leaf Rag"},
-    {id:"1 2 3 4 5",path:["Scale runs","Up"],code:"1 2 3 4 5",hand:"right"},
-    {id:"5 4 3 2 1",path:["Scale runs","Down"],code:"5 4 3 2 1",hand:"right"},
+    {id:"1 [3 5] [3 5]",path:["Waltz","Oom-pah-pah"],code:"1 [3 5] [3 5]",hand:"left",from:"Strauss, The Blue Danube (accompaniment)"},
+    {id:"1 [5 8 10] [5 8 10]",path:["Waltz","Wide oom-pah-pah"],code:"1 [5 8 10] [5 8 10]",hand:"left",from:"Chopin waltzes"},
+    {id:"1 5 8 5 3' 5",path:["Waltz","Rolling bass"],code:"1 5 8 5 3' 5",hand:"left",from:"Romantic waltzes and ballads in 3/4"},
+    {id:"1 2 3 4 5",path:["Scale runs","Up"],code:"1 2 3 4 5",hand:"any"},
+    {id:"5 4 3 2 1",path:["Scale runs","Down"],code:"5 4 3 2 1",hand:"any"},
     {id:"1 2 3 5 6 8",path:["Scale runs","Pentatonic up"],code:"1 2 3 5 6 8",hand:"right",from:"pop, rock and gospel riffs"},
     {id:"3 4 3",path:["Neighbour notes","Upper"],code:"3 4 3",hand:"right"},
     {id:"1 7, 1",path:["Neighbour notes","Lower"],code:"1 7, 1",hand:"right"},
     {id:"5 #4 5 #4 5",path:["Neighbour notes","Chromatic lower"],code:"5 #4 5 #4 5",hand:"right",from:"Beethoven, Für Elise opening"},
+    {id:"5 1 2 3 4 5 1 1",path:["Melody","Classical","Minuet climb"],code:"5 1 2 3 4 5 1 1",hand:"right",from:"Minuet in G (Petzold)"},
     {id:"3 3 4 5 5 4 3 2",path:["Melody","Classical","Stepwise phrase"],code:"3 3 4 5 5 4 3 2",hand:"right",from:"Beethoven, Ode to Joy"},
     {id:"1 1 5 5 6 6 5",path:["Melody","Folk","Leap and step down"],code:"1 1 5 5 6 6 5",hand:"right",from:"Twinkle, Twinkle, Little Star"},
     {id:"b3 3 5 3 1",path:["Melody","Blues","Blue-note slide"],code:"b3 3 5 3 1",hand:"right",from:"blues and boogie-woogie licks"},
@@ -68,7 +76,12 @@ const patternLib=(()=>{
     {id:"q. q. q",path:["Syncopation","3+3+2"],code:"q. q. q",from:"tresillo, heard across Latin, pop and rock"},
     {id:"q. e q q",path:["Syncopation","Habanera"],code:"q. e q q",from:"Bizet, Carmen (Habanera)"},
     {id:"e q q q e",path:["Syncopation","Pop push"],code:"e q q q e",from:"pop piano comping"},
-    {id:"q q q. e",path:["Syncopation","Anticipation"],code:"q q q. e",from:"pop and rock, the last eighth pushes into the next bar"}
+    {id:"q q q. e",path:["Syncopation","Anticipation"],code:"q q q. e",from:"pop and rock, the last eighth pushes into the next bar"},
+    {id:"h q",path:["Three-four","Waltz long–short"],code:"h q",sig:[3],from:"waltz melodies"},
+    {id:"q h",path:["Three-four","Short–long"],code:"q h",sig:[3],from:"Baroque sarabandes"},
+    {id:"h.",path:["Three-four","Whole bar"],code:"h.",sig:[3]},
+    {id:"q. e q",path:["Three-four","Dotted waltz"],code:"q. e q",sig:[3],from:"Viennese waltzes"},
+    {id:"q e e e e",path:["Three-four","Minuet"],code:"q e e e e",sig:[3],from:"Minuet in G (Petzold)"}
   ];
   const BASE={w:8,h:4,q:2,e:1};   /* lengths in eighths */
   function parseNotes(code){
@@ -85,6 +98,8 @@ const patternLib=(()=>{
       const len=BASE[x[2]]*(x[3]?1.5:1);if(len%1)throw Error("A dotted eighth needs sixteenths, which aren't supported yet");return{len,rest:!!x[1]}});
   }
   const name=p=>[...p.path,p.code].join(" › ");
+  /* whether a rhythm belongs in a bar of this many quarter beats */
+  const fitsTime=(r,beats)=>(!r.sig||r.sig.includes(beats))&&parseRhythm(r.code).reduce((t,x)=>t+x.len,0)<=beats*2;
   /* finds a pattern by its id, or by its current code for anything saved before ids existed */
   const byCode=(list,k)=>list.find(p=>p.id===k)||list.find(p=>p.code===k);
   /* the lowest and highest step a pattern reaches above its root */
@@ -255,7 +270,7 @@ const patternLib=(()=>{
         why:pc(x.notes)+" of notes right and "+pc(x.on)+" on time over "+x.n+" notes, against "+pc(base)+" across all patterns.",
         action:x.opts?{type:"sightPattern",opts:{...x.opts,hand:x.hand,cat:"patterns",blend:false,[x.hand==="left"?"lpat":"rpat"]:[x.p],rhythms:x.r==="fill"?x.opts.rhythms:[x.r]}}:null}));
   }
-  return{NOTES,RHYTHMS,parseNotes,parseRhythm,name,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
+  return{NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
     noteName:c=>{const p=byCode(NOTES,c);return p?name(p):c},rhythmName:c=>{const p=byCode(RHYTHMS,c);return p?name(p):c}};
 })();
 window.patternLib=patternLib;
