@@ -144,7 +144,7 @@ const practice=(()=>{
     q("spot2").onchange=()=>{save();if(!q("spot2").checked)learn.bgStop();else if(busy()&&!spotting)learn.bgStart({piece,score,hand:q("hand").value})};
     q("spots").onclick=showSpots;
     q("play2").onchange=()=>{q("play").value=q("play2").value;save();if(run||loopTimer){learn.bgStop();learn.bgStart(spotOpts());restart()}else if(learn.active()){learn.clear();startOwn()}};
-    q("go").onclick=()=>{if(learn.listening())stopListening();busy()?stop():q("metro").checked?(learn.bgStart(spotOpts()),learn.bgSeek(settings().from-1),begin()):startOwn()};
+    q("go").onclick=()=>{if(learn.listening())stopListening();busy()?stop():q("metro").checked?(learn.bgStart(spotOpts()),learn.bgSeek(settings().from-1,settings().to-1),begin()):startOwn()};
     q("open").onclick=()=>enter();q("learned").textContent=window.learn?learn.summary(piece.id):"";q("res").onclick=()=>showReview(true);
     anchor=null;q("from").oninput=q("to").oninput=shade;q("all").onclick=()=>{if(run||loopTimer)return;q("from").value=1;q("to").value=n;q("loop").checked=false;anchor=null;shade()};
     q("size").onchange=refit;
@@ -187,7 +187,7 @@ const practice=(()=>{
   function accomp(from,to){const who=q("play").value,h=q("hand").value,other=h==="right"?"left":h==="left"?"right":null;
     if(who==="none"||!other||(who!=="both"&&who!==other))return[];return buildTimeline(score,from?{from:from-1,to:to-1,hand:other}:{hand:other}).notes}
   function startOwn(){const s=settings();spotting=q("spot2").checked&&s.whole;learning=true;
-    if(spotting){learn.bgStop();startSpot()}else{learn.bgStart(spotOpts());learn.bgSeek(s.from-1);startLearn()}}
+    if(spotting){learn.bgStop();startSpot()}else{learn.bgStart(spotOpts());learn.bgSeek(s.from-1,s.to-1);startLearn()}}
   /* the metronome switched while playing: stop what's running without its report and start the other way of practicing */
   function switchMode(){learning=!q("metro").checked;mode_();if(!busy())return;
     if(learn.active())learn.clear();else{clearTimeout(loopTimer);loopTimer=null;if(next){next.cancel();next=null}if(run){run.cancel();run=null}}
@@ -250,7 +250,7 @@ const practice=(()=>{
     const s=settings(),part={from:s.from-1,to:s.to-1,repeats:s.repeats,tempos:q("tempos").checked},tl=buildTimeline(score,{...part,hand:s.hand});
     if(!tl.notes.length){q("live-msg").textContent="There are no notes for that hand in those measures.";idle();return}
     const who=q("play").value,playback=who==="none"?[]:buildTimeline(score,{...part,hand:who}).notes,chained=startAt!==undefined,number=++pass;
-    clearTimeout(loopTimer);loopTimer=null;learn.bgSeek(s.from-1);
+    clearTimeout(loopTimer);loopTimer=null;learn.bgSeek(s.from-1,q("loop").checked?s.to-1:null);
     if(!chained){
       if(!midi)q("live-msg").textContent="Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";else q("live-msg").textContent=playback.length&&!midiOut()?"No piano output found, so there is no playback.":"";
       clearMarks();anchor=null;shade();markMeasure(view,tl.bars[0].i);q("go").textContent="■ Stop"}
