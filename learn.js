@@ -54,7 +54,10 @@ const learn=(()=>{
     /* the other hand's notes sounding around a step (within a beat), for its bass octaves */
     const otherNear=s=>other.filter(n=>Math.abs(n.at-s.at)<=1);
     const has=(k,m)=>!!st[k]&&st[k].notes.some(n=>n.midi===m),isOther=(mm,m)=>[mm-1,mm,mm+1].some(x=>otherIn.has(x)&&otherIn.get(x).has(m));
-    const T={},tally=m=>T[m]||(T[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0,heldPed:0,notes:0});
+    const T={},tally=m=>T[m]||(T[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0,heldPed:0,notes:0,passes:[]});
+    /* a mistake counts in the session's totals and in this time through the measure (passes: one entry each time you
+       come into it, kept so recent times through can count for more) */
+    const bump=(m,f,d=1)=>{const x=tally(m);x[f]+=d;if(!x.passes.length)x.passes.push({wrong:0,missed:0,pause:0,uneven:0});const p=x.passes[x.passes.length-1];if(f in p)p[f]=Math.max(0,p[f]+d)};
     /* the sustain pedal only changes how notes sound: they are still judged by when each key goes down. A measure played
        with the pedal down from start to finish (never lifted) is counted, as that blurs the harmony (Carter, 2026-12-04) */
     let ped=false,pedAll=false;
@@ -71,13 +74,13 @@ const learn=(()=>{
         for(let b=1;b<=2&&j-b>=0;b++)if(has(j-b,m)){j-=b;used=1;n++;skip+=b-1;break}}
       /* notes that line up, with skipped steps as a tie-break (the closest match wins) */
       return n*10-skip}
-    function enter(k){const m=st[k].m;if(m!==lastM){if(lastM>=0&&pedAll&&ped)tally(lastM).heldPed++;tally(m).plays++;lastM=m;uneven=false;pedAll=ped}}
+    function enter(k){const m=st[k].m;if(m!==lastM){if(lastM>=0&&pedAll&&ped)tally(lastM).heldPed++;tally(m).plays++;tally(m).passes.push({wrong:0,missed:0,pause:0,uneven:0});lastM=m;uneven=false;pedAll=ped}}
     function advance(){pos++;got=new Set();lastPos=pos;if(pos>=st.length){pos=-1;lastM=-1;prev=null;on("end")}else{enter(pos);on("step",st[pos])}}
     /* the first key of step k went down at t: compare the time since the step before with your own pace */
     function started(k,t){
       if(prev&&prev.k===k-1){const d=st[k].at-st[k-1].at,dt=t-prev.t;
-        if(d>0&&dt<HOLD){const pace=median(ratios.slice(-20)),want=pace*d,x=tally(st[k].m),slow=ratios.length>=4&&dt>Math.max(2*want,want+700);
-          if(ratios.length>=4){if(slow)x.pause++;else if(!uneven&&Math.abs(dt/want-1)>.5){x.uneven++;uneven=true}}
+        if(d>0&&dt<HOLD){const pace=median(ratios.slice(-20)),want=pace*d,km=st[k].m,slow=ratios.length>=4&&dt>Math.max(2*want,want+700);
+          if(ratios.length>=4){if(slow)bump(km,"pause");else if(!uneven&&Math.abs(dt/want-1)>.5){bump(km,"uneven");uneven=true}}
           if(!slow){ratios.push(dt/d);if(ratios.length>40)ratios.shift()}}}
       prev={k,t}}
     function locate(){
@@ -91,7 +94,7 @@ const learn=(()=>{
       /* a passage written more than once: the copy that carries on from where you just were, else the first */
       const k=top?0:best.find(x=>lastPos>=0&&x>=lastPos-1&&x<=lastPos+8)??best[0];
       /* wrong notes heard just before you were lost were you moving somewhere else, unless you came back to the same place */
-      if(lost&&!(k>=lost.pos-1&&k<=lost.pos+4))for(const b of lost.bad)tally(b).wrong--;lost=null;
+      if(lost&&!(k>=lost.pos-1&&k<=lost.pos+4))for(const b of lost.bad)bump(b,"wrong",-1);lost=null;
       pos=k;got=new Set();prev=null;bad=[];enter(k);
       /* only the keys that line up with step k itself count as played there (not the chord before it) */
       fit(k);for(let r=recent.length-1;r>=0&&recent.length-r<=fitAtK;r--){const n=st[k].notes.find(n=>n.midi===recent[r].m&&!got.has(n));if(n)got.add(n)}
@@ -111,9 +114,9 @@ const learn=(()=>{
            Nothing moves until this note decides it (Carter, 2026-12-04) */
         if(pend){const P=pend,s0=st[pos];pend=null;
           const here=s0.notes.some(n=>n.midi===m&&!got.has(n)),cont=st[P.j].notes.some(n=>n.midi===m&&n.midi!==P.m)||has(P.j+1,m)||has(P.j+2,m);
-          if(cont&&!here){for(let i=pos;i<P.j;i++){tally(st[i].m).missed++;on("missed",st[i])}
+          if(cont&&!here){for(let i=pos;i<P.j;i++){bump(st[i].m,"missed",1);on("missed",st[i])}
             pos=P.j;got=new Set();prev=null;hist(null);enter(P.j);started(P.j,P.t);const n=st[P.j].notes.find(n=>n.midi===P.m);got.add(n);on("step",st[P.j]);on("ok",n);if(st[P.j].notes.every(n=>got.has(n)))advance()}
-          else{tally(s0.m).wrong++;hist(s0.m);on("wrong",{midi:P.m,m:s0.m,at:s0.notes[0].rel})}}
+          else{bump(s0.m,"wrong",1);hist(s0.m);on("wrong",{midi:P.m,m:s0.m,at:s0.notes[0].rel})}}
         if(pos<0){locate();return}
         const s=st[pos],free=s.notes.find(n=>n.midi===m&&!got.has(n));
         if(free){if(!got.size)started(pos,t);got.add(free);hist(null);on("ok",free);if(s.notes.every(n=>got.has(n)))advance();return}
@@ -121,8 +124,8 @@ const learn=(()=>{
         /* a note written a step or two ahead: wait for the next note to tell a skip from a wrong note */
         for(let j=pos+1;j<=pos+2&&j<st.length;j++)if(has(j,m)){pend={j,m,t};return}
         /* the same notes are written somewhere else too (a repeated section) and this note carries on from there (the last six notes all line up there, none skipped): move over */
-        for(const k of where.get(m)||[])if((k<pos-1||k>pos+2)&&recent.length>=LOOK&&fit(k)>=LOOK*10){for(const b of bad)if(b!==null)tally(b).wrong--;pos=k;got=new Set();prev=null;bad=[];enter(k);const n=st[k].notes.find(n=>n.midi===m);got.add(n);on("found",st[k]);on("ok",n);if(st[k].notes.every(n=>got.has(n)))advance();return}
-        tally(s.m).wrong++;hist(s.m);on("wrong",{midi:m,m:s.m,at:s.notes[0].rel});
+        for(const k of where.get(m)||[])if((k<pos-1||k>pos+2)&&recent.length>=LOOK&&fit(k)>=LOOK*10){for(const b of bad)if(b!==null)bump(b,"wrong",-1);pos=k;got=new Set();prev=null;bad=[];enter(k);const n=st[k].notes.find(n=>n.midi===m);got.add(n);on("found",st[k]);on("ok",n);if(st[k].notes.every(n=>got.has(n)))advance();return}
+        bump(s.m,"wrong",1);hist(s.m);on("wrong",{midi:m,m:s.m,at:s.notes[0].rel});
         /* a wrong note or a stutter (wrong, then right) keeps you where you are. Only four or more wrong notes in a row that
            line up somewhere else in the piece mean you jumped there (Carter, 2026-12-04) */
         let streak=0;for(let i=bad.length-1;i>=0&&bad[i]!==null;i--)streak++;
@@ -133,11 +136,26 @@ const learn=(()=>{
   /* saved totals per piece and hand, in this browser (localStorage "pianoSpots", in backups with the rest) */
   const SPOT_KEY="pianoSpots",spotAll=()=>{try{return JSON.parse(localStorage.getItem(SPOT_KEY))||{}}catch(e){return{}}},spotKey=(piece,hand)=>piece+"|"+hand;
   function spotSave(piece,hand,T){const all=spotAll(),k=spotKey(piece,hand),d=all[k]||(all[k]={m:{},sessions:0});d.sessions++;d.at=Date.now();
-    for(const[m,x]of Object.entries(T)){if(!x.plays&&!x.wrong)continue;const o=d.m[m]||(d.m[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0});for(const f of["plays","wrong","missed","pause","uneven","heldPed"])o[f]=(o[f]||0)+Math.max(0,x[f]||0);o.last=Date.now()}
+    for(const[m,x]of Object.entries(T)){if(!x.plays&&!x.wrong)continue;const o=d.m[m]||(d.m[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0});
+      for(const f of["plays","wrong","missed","pause","uneven","heldPed"])o[f]=(o[f]||0)+Math.max(0,x[f]||0);o.last=Date.now();
+      /* every time through, newest last: [when, wrong, skipped, pauses, uneven] (the last 30 are kept) */
+      o.h=[...(o.h||[]),...x.passes.map(p=>[Date.now(),p.wrong,p.missed,p.pause,p.uneven])].slice(-30)}
     try{localStorage.setItem(SPOT_KEY,JSON.stringify(all))}catch(e){}return d}
-  /* how much trouble each measure gives: mistakes per time through (uneven timing counts half) */
-  function problems(d){if(!d)return[];return Object.entries(d.m).map(([m,x])=>{const bad=x.wrong+x.missed+x.pause+x.uneven*.5,rate=bad/Math.max(1,x.plays);
-    return{...x,m:+m,bad,rate,colour:x.plays>=2&&rate>=.5||bad>=4?"red":bad>=1?"yellow":"green"}})}
+  /* how much trouble each measure gives now (Carter, 2026-12-04: first attempts at a song shouldn't weigh as much as how
+     you play it now). Each time through the measure is scored by its mistakes (uneven timing counts half) and the
+     times through are averaged with the newest counting most: each step back in time counts half as much as the one
+     after it (HALF = 1: the time before last counts half, the one before that a quarter…). So the last few times through decide, and early learning fades out.
+     - red: about one mistake or more per time through, lately
+     - yellow: some mistakes lately
+     - off the list: the last two times through were clean, whatever came before
+     Measures saved before this change have only totals; they count as one time through with their average. */
+  const HALF=1;
+  function problems(d){if(!d)return[];return Object.entries(d.m).map(([m,x])=>{
+    const h=x.h&&x.h.length?x.h:[[x.last||0,x.wrong/Math.max(1,x.plays),x.missed/Math.max(1,x.plays),x.pause/Math.max(1,x.plays),x.uneven/Math.max(1,x.plays)]];
+    const score=p=>p[1]+p[2]+p[3]+p[4]*.5;let sw=0,sb=0;h.forEach((p,i)=>{const w=Math.pow(.5,(h.length-1-i)/HALF);sw+=w;sb+=w*score(p)});
+    const rate=sw?sb/sw:0,clean=h.length>=2&&h.slice(-2).every(p=>!score(p)),recent=h.slice(-5),bad=recent.reduce((a,p)=>a+score(p),0);
+    return{...x,m:+m,bad,rate,recentPasses:recent.length,colour:clean||rate<.15?"green":rate>=.75&&h.length>=2?"red":"yellow",
+      wrong:recent.reduce((a,p)=>a+p[1],0),missed:recent.reduce((a,p)=>a+p[2],0),pause:recent.reduce((a,p)=>a+p[3],0),uneven:recent.reduce((a,p)=>a+p[4],0),plays:recent.length}})}
 
   /* ---- judging one run ---- */
   function judge(r){
@@ -304,7 +322,7 @@ const learn=(()=>{
     const box=ctx.panel("<h3>Problem spots: "+esc(s.name||"")+", "+(s.hand==="both"?"both hands":s.hand+" hand")+"</h3>"+
       (played?"<p>This time: "+heard+" notes heard, "+Object.values(T).filter(x=>x.plays).length+" measures played, "+sum("wrong")+" wrong note"+pl(sum("wrong"))+", "+sum("missed")+" skipped, "+sum("pause")+" pauses.</p>":"<p>"+(heard?heard+" notes heard, but they didn't match anywhere in the piece for this hand"+(spot.hand==="both"?"":" (check “I'm practising” is set to the hand being played)")+".":"No playing was detected this time.")+"</p>")+
       (()=>{const pm=Object.entries(T||{}).filter(([m,x])=>x.heldPed).map(([m])=>+m+1);return pm.length?"<p>🦶 The sustain pedal stayed down through all of measure"+(pm.length>1?"s ":" ")+pm.join(", ")+". Notes still count when the pedal is down, but holding it across chord changes blurs them: lift and press again as each chord changes.</p>":""})()+
-      (list.length?"<p>Measures you miss most often, over "+d.sessions+" session"+pl(d.sessions)+":</p>"+list.map((x,i)=>"<div class='card'><span style='display:inline-block;width:12px;height:12px;border-radius:3px;background:"+COL[x.colour]+"'></span> <b>Measure "+(x.m+1)+"</b>: "+why(x)+" in "+x.plays+" time"+pl(x.plays)+" through<br>"+
+      (list.length?"<p>Measures that give you trouble now (your latest times through count most, early attempts fade out; a measure leaves the list after two clean times through):</p>"+list.map((x,i)=>"<div class='card'><span style='display:inline-block;width:12px;height:12px;border-radius:3px;background:"+COL[x.colour]+"'></span> <b>Measure "+(x.m+1)+"</b>: "+why(x)+" in the last "+x.plays+" time"+pl(x.plays)+" through<br>"+
         "<button data-loop='"+i+"'>Loop it in Learn mode ›</button><button data-hear='"+i+"'>🔊 Hear it</button>"+(saved(x.m)?" <small>✓ saved as a pattern</small>":"<button data-pat='"+i+"'>＋ Save as a pattern to practise</button>")+"<div class='spmsg'></div></div>").join("")
         :"<p>No problem spots yet. Measures you get wrong more than once show up here.</p>")+
       (d?"<p><button data-forget='1'>🗑 Clear problem spot history for this piece</button></p>":""));

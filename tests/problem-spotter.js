@@ -68,6 +68,11 @@ const T2=sp.tally();out.jumpedTo=sp.at()&&sp.at().m+1;
    let c=0;const fl=learn.follower(both.notes.filter(n=>n.m>=20&&n.m<=23),{now:()=>c,wait:()=>true,done:r=>{fr=r}});let fr=null;
    for(const s of fl.steps)s.notes.forEach(n=>{c+=15;fl.note(n.midi);if(n.staff>1)fl.note(n.midi-12)});
    const fw=fr?fr.log.reduce((a,l)=>a+l.wrong.length,0):-1;out.octave_learn=fw;if(fw!==0)bad("bass octave counted wrong in Learn mode: "+fw)}
+  /* recency (Carter, 2026-12-04): early bad attempts fade, the last times through decide */
+  {const P=h=>learn.problems({m:{0:{plays:h.length,wrong:0,missed:0,pause:0,uneven:0,h:h.map(w=>[0,w,0,0,0])}}})[0].colour;
+   out.recency={learnedNow:P([3,4,2,1,0,0]),stillBad:P([0,0,0,2,2,1]),oneSlip:P([0,0,0,0,0,1]),improving:P([4,3,2,1,1,0]),firstTry:P([3])};
+   if(out.recency.learnedNow!=="green")bad("two clean times through should leave the list");if(out.recency.stillBad!=="red")bad("recent trouble should be red");
+   if(out.recency.oneSlip==="red")bad("one slip after clean runs shouldn't be red");if(out.recency.firstTry==="red")bad("a single first try shouldn't be red");if(out.recency.improving==="red")bad("improving lately shouldn't be red")}
   /* saving problem measures as patterns that need practice */
   localStorage.removeItem("myPatterns");patternLib.mine.reload();
   for(const m of[0,4,8]){const s=myPatterns.fromMeasure(score,m,{hand:"both",piece:{id:"minuet",name:piece.name}});
