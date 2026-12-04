@@ -246,5 +246,6 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Music practice → a piece → **Find my problem spots ›** → Start. Play a few notes from the middle of the piece without choosing measures: "Found you: measure N" appears within about four notes and the next notes are pointed out.
 - [ ] Jump to another place mid-way: it says "Listening for where you are…", then finds the new spot; the measure you left doesn't get the notes you played while moving.
 - [ ] Play a wrong note, skip a note, pause in a measure: Stop lists those measures under "Measures you miss most often" (red after repeated trouble). Coloured outlines stay on the sheet next time.
+- [ ] Hold the sustain pedal down the whole time (or have someone play that way): notes are still found and judged, the report says how many notes were heard and lists measures where the pedal never lifted.
 - [ ] A section written twice (e.g. the Minuet's opening) may show as either copy until the music differs; check it doesn't count false mistakes there.
 - [ ] **＋ Save as a pattern to practise**: the measure appears in Carter created patterns with ⚑ Needs practice (named in Carter's progression format when the measure spells chords), in Statistics → What to practise as "Needs practice", and **Practise in Sight reading ›** ticks just that pattern.
