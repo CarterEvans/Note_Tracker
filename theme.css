@@ -1,0 +1,67 @@
+/* Calm dark theme. Loaded after the page's own styles, so it only changes the look, not the layout logic. */
+:root{--bg:#0d0f14;--panel:#151922;--panel2:#1b202b;--line:#272d3a;--line2:#333b4b;--text:#e4e7ee;--muted:#8f98aa;--accent:#7393ff;--accent2:#5b7cf0;--accentSoft:#7393ff22;--warn:#e8c27a;color-scheme:dark}
+[hidden]{display:none!important}
+html,body{background:var(--bg)!important;color:var(--text)}
+body{font-family:Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:.005em}
+h2{font-weight:600;font-size:22px;margin:6px 0 12px;letter-spacing:.01em}h3{font-weight:600}
+#play,.stage,#topBar{background:var(--bg)!important}
+#topBar{border-bottom:1px solid var(--line)!important;backdrop-filter:blur(6px)}
+#where{color:var(--muted)!important}
+
+/* buttons */
+button{background:var(--panel2);border:1px solid var(--line2);color:var(--text);padding:8px 13px;transition:background .15s,border-color .15s,box-shadow .15s,transform .08s;cursor:pointer}
+button:hover:not(:disabled){background:#232938;border-color:#414a5e}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.big,#iv-start,#homeConnect{background:linear-gradient(180deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;font-weight:600;box-shadow:0 4px 16px #5b7cf033}
+button.big:hover:not(:disabled),#iv-start:hover,#homeConnect:hover{background:linear-gradient(180deg,#83a0ff,#6787f5);box-shadow:0 6px 20px #5b7cf04d}
+button.big{padding:10px 30px!important}
+.tabs button.sel,nav button.sel,#menu>button.sel{background:var(--accentSoft)!important;border-color:var(--accent)!important;color:#dfe6ff}
+#rec{border-color:#5a2a30}#rec:hover{border-color:#e5484d}
+
+/* form controls: dark, one height */
+input[type=number],input[type=text],input[type=date],input:not([type]),select{background:var(--panel2)!important;color:var(--text)!important;border:1px solid var(--line2)!important;border-radius:7px!important;padding:5px 8px!important;font-size:15px!important;height:32px;box-sizing:border-box;line-height:1.2}
+input[type=number]{width:70px!important}
+select{max-width:100%}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--accent)}
+input[type=checkbox],input[type=radio]{width:15px;height:15px;vertical-align:-2px;margin:0 5px 0 0}
+input[type=file]{color:var(--muted);font-size:13px}
+input[type=file]::file-selector-button{font:inherit;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:6px 12px;margin-right:10px;cursor:pointer}
+.stepper{border-color:var(--line2)!important}#rc .stepper input{border:0!important;border-radius:0!important;height:auto}
+.arrows button{background:var(--panel2)}
+
+/* panels */
+fieldset{background:var(--panel);border:1px solid var(--line)!important;border-radius:12px;padding:8px 12px 10px!important;margin:0}
+legend{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em;padding:0 6px}
+fieldset fieldset{background:var(--panel2)}
+.cards{gap:12px!important}.cards label{line-height:1.9!important}
+.drop,.panel,#saveBox>div{background:var(--panel)!important;border:1px solid var(--line2)!important;box-shadow:0 18px 50px #0009!important}
+.row,.take,.card,#iv-sets label{padding:7px 10px!important;margin:4px 0!important;border-color:var(--line)!important;background:var(--panel)}
+.graph{background:var(--panel)!important;border:1px solid var(--line)}
+.file{border-color:var(--line2)!important;background:var(--panel);padding:10px!important}
+td,th{border-bottom-color:var(--line)!important}
+small,fieldset small,.row small{color:var(--muted)!important}
+.osmd,.tsheet,#sheet{box-shadow:0 6px 24px #0006}
+details summary{cursor:pointer;color:var(--muted)}
+.cheer{background:linear-gradient(180deg,#24855a,#1a6a47)!important}
+#iv-msg,#sr-msg,#libMsg,#backupMsg,.pmsg,#saveNote,#iv-warn,#sr-warn,#pr-note,#beat,#pr-beat{color:var(--warn)!important}
+
+/* the on-screen piano */
+#scroll{border-top:4px solid #7d1a2a!important;box-shadow:inset 0 3px 4px -1px #000a,0 -10px 30px #0005!important;background:#0a0a0c}
+#piano rect[data-n]{transition:transform .09s ease-out,filter .18s ease-out;transform-box:fill-box;transform-origin:50% 0}
+#piano rect.on{transform:scaleY(.986);filter:drop-shadow(0 0 5px #8fb0ff99)}
+#piano rect.on.bk{transform:scaleY(.97)}
+#piano text{fill:#9a978f;font-family:Inter,system-ui,sans-serif;font-weight:600}
+@media(prefers-reduced-motion:reduce){#piano rect[data-n]{transition:none}}
+
+/* long setup screens: the main button stays in view at the bottom */
+#sr-open{position:sticky;bottom:14px;z-index:2}
+
+/* with settings open, the menu widens into two columns so nothing needs scrolling */
+@media(min-width:720px){
+#menu:not([hidden]):has(#settings:not([hidden])){width:min(680px,calc(100% - 20px));display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-items:start;grid-auto-rows:min-content}
+#menu:not([hidden]):has(#settings:not([hidden]))>:not(#settings){grid-column:1}
+#menu #settings:not([hidden]){grid-column:2;grid-row:1/span 30;border-top:0;margin-top:0;padding:0 0 0 16px;border-left:1px solid var(--line)}
+#settings button{margin:6px 0!important}
+}
