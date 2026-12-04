@@ -152,7 +152,42 @@ const patternLib=(()=>{
     {id:"q. e q",level:2,genres:["classical"],path:["Three-four","Dotted waltz"],code:"q. e q",sig:[3],from:"Viennese waltzes"},
     {id:"q e e e e",level:2,genres:["classical"],path:["Three-four","Minuet"],code:"q e e e e",sig:[3],from:"Minuet in G (Petzold)"}
   ];
-  const BASE={w:8,h:4,q:2,e:1,s:0.5};   /* lengths in eighths */
+  const BASE={w:8,h:4,q:2,e:1,s:0.5};
+  /* ---- Carter created patterns: figures recorded from the piano (mypatterns.js) and named by hand ----
+     Kept in this browser under localStorage "myPatterns" as {notes:[...],rhythms:[...]}, each entry shaped like the ones
+     above plus mine:true and a "made" date. Their ids start "mine:" and never change, like the library's. */
+  const MINE_KEY="myPatterns",MINE_FAM="Carter created patterns",MINE_RFAM="Carter created rhythms";
+  const mineStore=()=>{try{const m=JSON.parse(localStorage.getItem(MINE_KEY));return{notes:Array.isArray(m&&m.notes)?m.notes:[],rhythms:Array.isArray(m&&m.rhythms)?m.rhythms:[]}}catch(e){return{notes:[],rhythms:[]}}};
+  function loadMine(){
+    for(const L of[NOTES,RHYTHMS])for(let i=L.length-1;i>=0;i--)if(L[i].mine)L.splice(i,1);
+    const m=mineStore();
+    for(const p of m.notes)try{parseNotes(p.code);NOTES.push({...p,mine:true})}catch(e){}
+    for(const r of m.rhythms)try{parseRhythm(r.code);RHYTHMS.push({...r,mine:true})}catch(e){}
+    compiled=null;
+  }
+  function saveMine(m){
+    try{localStorage.setItem(MINE_KEY,JSON.stringify(m))}catch(e){return false}
+    loadMine();try{dispatchEvent(new Event("patternlib-change"))}catch(e){}return true;
+  }
+  const newId=()=>"mine:"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const mine={
+    FAMILY:MINE_FAM,RFAMILY:MINE_RFAM,list:mineStore,
+    /* adds a note pattern: {name, group?, code, hand, rhythm?} — returns the saved entry */
+    add({name,group,code,hand="any",rhythm,genres}){
+      parseNotes(code);const m=mineStore(),p={id:newId(),path:[MINE_FAM,...(group?[group]:[]),name],code,hand,made:Date.now()};
+      if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
+    addRhythm({name,code,level=2}){
+      parseRhythm(code);const m=mineStore(),r={id:newId(),path:[MINE_RFAM,name],code,level,made:Date.now()};m.rhythms.push(r);return saveMine(m)?r:null},
+    /* changes the name, group, code or hand of one of them; its id (and so its statistics) stays */
+    edit(id,{name,group,code,hand}){
+      const m=mineStore(),p=m.notes.find(x=>x.id===id)||m.rhythms.find(x=>x.id===id);if(!p)return false;
+      const isR=m.rhythms.includes(p);if(code!==undefined){(isR?parseRhythm:parseNotes)(code);p.code=code}
+      if(name!==undefined||group!==undefined){const old=p.path.slice(1),nm=name??old[old.length-1],gr=group!==undefined?group:(old.length>1?old[0]:"");p.path=[isR?MINE_RFAM:MINE_FAM,...(gr&&!isR?[gr]:[]),nm]}
+      if(hand&&!isR)p.hand=hand;return saveMine(m)},
+    remove(id){const m=mineStore();m.notes=m.notes.filter(x=>x.id!==id);m.rhythms=m.rhythms.filter(x=>x.id!==id);return saveMine(m)},
+    reload:loadMine
+  };
+   /* lengths in eighths */
   function parseNotes(code){
     const steps=[],re=/\[([^\]]*)\]|(\S+)/g;let m;
     const one=t=>{const x=t.match(/^([b#]?)(\d+)(['’,]*)$/);if(!x)throw Error("Can't read note "+t+" in "+code);
@@ -373,7 +408,10 @@ const patternLib=(()=>{
     for(const k of toks){if(!k.tri){run=[];sum=0;continue}run.push(k);sum+=k.len;if(Math.abs(sum/2-Math.round(sum/2))<1e-6){bracket(run);run=[];sum=0}}
     return`<svg class="rhy" viewBox="0 0 ${W} 28" height="${h}" width="${(W*h/28).toFixed(1)}" fill="currentColor" role="img" aria-label="rhythm ${esc(code)}" style="vertical-align:middle"><title>${esc(code)}</title><line x1="0" x2="${W}" y1="${LY}" y2="${LY}" stroke="currentColor" stroke-opacity=".45" stroke-width=".8"/>${s}</svg>`;
   }
-  return{rhythmSVG,GENRES,inStyle:(p,style)=>!style||!p.genres||p.genres.includes(style),NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
+  /* a pattern's notes as MIDI numbers from root R in a key (fifths), one list per step: used to play a pattern back */
+  const midisOf=(code,R,fifths=0)=>{const sc=scaleOf(fifths);return parseNotes(code).map(g=>g.map(t=>R+semis(R,t,sc)))};
+  loadMine();
+  return{mine,midisOf,rhythmSVG,GENRES,inStyle:(p,style)=>!style||!p.genres||p.genres.includes(style),NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
     noteName:c=>{const p=byCode(NOTES,c);return p?name(p):c},rhythmName:c=>{const p=byCode(RHYTHMS,c);return p?name(p):c}};
 })();
 window.patternLib=patternLib;
