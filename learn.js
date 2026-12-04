@@ -100,11 +100,13 @@ const learn=(()=>{
       o.connect(g).connect(ac.destination);for(const x of[o,o2]){x.start(at);x.stop(end+.3)}live.push(o,o2)},
     stop(){for(const o of live)try{o.stop()}catch(e){}}}}
   /* tl from buildTimeline. sound: "piano", "computer" or "auto" (piano when connected). loop: () => true to go round again. */
-  function listen(tl,{msq,view,sound="auto",volume=70,loop=()=>false,onPass,onEnd}={}){
+  function listen(tl,{msq,view,sound="auto",volume=70,loop=()=>false,onPass,onEnd,noPedal=false}={}){
     const AHEAD=120,L=tl.length,out=sound==="computer"?null:midiOut();
     if(sound==="piano"&&!out){onEnd&&onEnd("no-piano");return null}
     let ac=null,syn=null;if(!out){try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();syn=synth(ac)}catch(e){onEnd&&onEnd("no-sound");return null}}
     /* positions are kept in beats, so the speed can change mid-way and carry on from the same spot */
+    /* noPedal: lift the sustain (and sostenuto) pedal on the piano so every note stops when it should */
+    const lift=()=>{if(out&&noPedal)try{out.send([176,64,0]);out.send([176,66,0])}catch(e){}};lift();
     let t0=performance.now()+150;const notes=tl.notes.filter(n=>!n.tieStop);
     /* scheduling runs a little ahead of what is shown, so each keeps its own pass number */
     let sp=0,si=0,vp=0,vi=0,measure=-1,over=false,stopAfter=Infinity;const lit=[],sent=new Set();
@@ -124,7 +126,7 @@ const learn=(()=>{
           for(let j=lit.length-1;j>=0;j--)if(lit[j].at+lit[j].dur<=n.at+.001){colorNote(view,lit[j],null);lit.splice(j,1)}colorNote(view,n,"#2f7de1");lit.push(n)}}
       if(b>(stopAfter+1)*L+300/msq)finish()},25);
     function finish(){if(over)return;over=true;clearInterval(timer);unlight();
-      if(out)try{const later=performance.now()+AHEAD+20;for(const m of sent){out.send([128,m,0]);out.send([128,m,0],later)}}catch(e){}
+      if(out)try{const later=performance.now()+AHEAD+20;for(const m of sent){out.send([128,m,0]);out.send([128,m,0],later)}}catch(e){}lift();
       if(syn)syn.stop();if(ac)setTimeout(()=>ac.close(),400);if(listening&&listening.stop===finish)listening=null;onEnd&&onEnd()}
     const h={stop:finish,setSpeed(m){const now=performance.now(),b=Math.max(0,(now-t0)/msq);msq=m;t0=now-b*msq},get pass(){return vp},usesPiano:!!out};stopListen();listening=h;return h;
   }
