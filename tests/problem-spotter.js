@@ -57,6 +57,17 @@ const T2=sp.tally();out.jumpedTo=sp.at()&&sp.at().m+1;
       for(const n of st[k].notes){c+=250;s5.note(n.midi)}}
     const at=s5.at(),T5=s5.tally(),wr=Object.values(T5).reduce((a,x)=>a+x.wrong,0);out["stutter_"+kind]={finds:ev5.filter(e=>e==="found").length,at:at&&s5.steps.indexOf(at),want:a0+20,wrong:wr,played:wrongs};
     if(ev5.filter(e=>e==="found"||e==="lost").length>1)bad("stutter "+kind+": moved to another place");if(!at||s5.steps.indexOf(at)!==a0+20)bad("stutter "+kind+": lost its place");}
+  /* an extra octave in the bass (Carter, 2026-12-04): every left-hand note doubled an octave lower, struck just before or
+     after it, counts nothing against you, in the spotter (both hands, and right hand only) and in Learn mode's follower */
+  {const both=buildTimeline(score,{hand:"both"});
+   for(const hand of["both","right"]){const T=hand==="both"?both:tl;let c=0;const ev6=[];const s6=learn.spotter(T.notes,{other:T.other,now:()=>c,on:(k,x)=>ev6.push(k)});
+     const bs=learn.spotter(both.notes).steps,a0=bs.findIndex(x=>x.m===20);
+     for(let k=a0;k<a0+25;k++){bs[k].notes.forEach((n,i)=>{c+=15;if(n.staff>1&&k%2)s6.note(n.midi-12);s6.note(n.midi);if(n.staff>1&&!(k%2))s6.note(n.midi-12)});c+=300}
+     const wr=Object.values(s6.tally()).reduce((a,x)=>a+x.wrong+x.missed,0);out["octave_"+hand]={wrongOrMissed:wr,finds:ev6.filter(e=>e==="found").length};
+     if(wr)bad("bass octave counted against you ("+hand+")");if(ev6.filter(e=>e==="found"||e==="lost").length>1)bad("bass octave moved the place ("+hand+")")}
+   let c=0;const fl=learn.follower(both.notes.filter(n=>n.m>=20&&n.m<=23),{now:()=>c,wait:()=>true,done:r=>{fr=r}});let fr=null;
+   for(const s of fl.steps)s.notes.forEach(n=>{c+=15;fl.note(n.midi);if(n.staff>1)fl.note(n.midi-12)});
+   const fw=fr?fr.log.reduce((a,l)=>a+l.wrong.length,0):-1;out.octave_learn=fw;if(fw!==0)bad("bass octave counted wrong in Learn mode: "+fw)}
   /* saving problem measures as patterns that need practice */
   localStorage.removeItem("myPatterns");patternLib.mine.reload();
   for(const m of[0,4,8]){const s=myPatterns.fromMeasure(score,m,{hand:"both",piece:{id:"minuet",name:piece.name}});
