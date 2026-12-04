@@ -41,6 +41,13 @@ const r=await p.evaluate(async()=>{
    sp3.pedal(true);const s0=bst.findIndex(s=>s.m===20);for(let k=s0;k<s0+14;k++)for(const n of bst[k].notes){clock+=150;sp3.note(n.midi)}
    const T3=sp3.tally(),f3=ev3.find(e=>e[0]==="found");out.pedal={found:f3&&f3[1]+1,heldPed:Object.entries(T3).filter(([m,x])=>x.heldPed).map(([m])=>+m+1),wrong:Object.values(T3).reduce((a,x)=>a+x.wrong,0)};
    if(!f3||f3[1]<20)bad("not found with both hands playing and the pedal down");if(!out.pedal.heldPed.length)bad("pedal held through a measure not counted");if(out.pedal.wrong)bad("other hand's notes counted as wrong")}
+  /* a piece opening with the same chord twice (Carter, 2026-12-04): starting from the top is found on the first chord,
+     and the second chord is the next step, even with the chord's keys in another order */
+  {const N=(at,ms,m)=>ms.map(x=>({at,midi:x,staff:1,m,rel:at%4,dur:1})),two=[...N(0,[60,64,67],0),...N(1,[60,64,67],0),...N(2,[62],0),...N(3,[64],0),...N(4,[65,69,72],1),...N(5,[67],1)];
+   for(const order of[[60,64,67,60,64,67,62],[67,64,60,64,60,67,62]]){let c=0;const ev=[];const s4=learn.spotter(two,{now:()=>c,on:(k,x)=>ev.push([k,x&&x.at])});
+     order.forEach((m,i)=>{c+=i%3?20:400;s4.note(m)});const f=ev.find(e=>e[0]==="found");
+     if(!f||f[1]!==0)bad("two opening chords: found at step "+(f&&f[1]));if(!s4.at()||s4.at().at!==3)bad("two opening chords: not following, at "+(s4.at()&&s4.at().at));
+     if(Object.values(s4.tally()).some(x=>x.wrong||x.missed))bad("two opening chords: false mistakes")}}
   /* saving problem measures as patterns that need practice */
   localStorage.removeItem("myPatterns");patternLib.mine.reload();
   for(const m of[0,4,8]){const s=myPatterns.fromMeasure(score,m,{hand:"both",piece:{id:"minuet",name:piece.name}});
