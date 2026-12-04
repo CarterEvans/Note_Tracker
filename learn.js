@@ -1,5 +1,5 @@
 /* Learn mode: no metronome. Follows you through the chosen measures at your own pace,
-   shows which measures are solid or rough, and advises what to practise next. */
+   shows which measures are solid or rough, and advises what to practice next. */
 const learn=(()=>{
   const KEY="pianoLearn",NEED=3,HOLD=30000;
   const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]},avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
@@ -55,7 +55,7 @@ const learn=(()=>{
      per measure. Jump somewhere else and it loses you for a few notes, then finds you again; the wrong notes it heard
      while you moved don't count against the measure you left. ---- */
   const LOCK=4,LOOK=6,LOSE=3;
-  /* notes: the practised hand's notes of the whole piece (buildTimeline); other: the other hand's, which are ignored */
+  /* notes: the practiced hand's notes of the whole piece (buildTimeline); other: the other hand's, which are ignored */
   function spotter(notes,{other=[],now=()=>noteTime(),on=()=>{}}={}){
     const st=steps(notes),where=new Map();st.forEach((s,k)=>s.notes.forEach(n=>{if(!where.has(n.midi))where.set(n.midi,[]);const w=where.get(n.midi);if(w[w.length-1]!==k)w.push(k)}));
     const otherIn=new Map();for(const n of other){if(!otherIn.has(n.m))otherIn.set(n.m,new Set());otherIn.get(n.m).add(n.midi)}
@@ -115,7 +115,7 @@ const learn=(()=>{
       note(m){const t=now();heard++;if(pos>=0)tally(st[pos].m).notes++;
         if(pos>=0&&!has(pos,m)&&isOther(st[pos].m,m))return;
         if(pos>=0&&!has(pos,m)&&(octaveOf(m,[...st[pos].notes,...(st[pos-1]?st[pos-1].notes:[])])||octaveOf(m,otherNear(st[pos]))))return;
-        /* while looking for you, a key the practised hand never plays (the other hand joining in) is left out of the search */
+        /* while looking for you, a key the practiced hand never plays (the other hand joining in) is left out of the search */
         if(pos<0&&!where.has(m))return;
         recent.push({m,t});if(recent.length>12)recent.shift();
         if(pos<0){locate();return}
@@ -198,7 +198,7 @@ const learn=(()=>{
     const out=[],add=(why,hand,from,to,hear)=>out.push({why,hand,from,to,hear}),run_=run.measures,n=streak(list,s);
     if(n>=NEED){add("Learned: "+n+" clean run-throughs in a row. You're ready to refine it with the metronome.",s.hand,s.from,s.to);
       const next=learned(list,s.piece).find(x=>x.hand===s.hand&&(x.to===s.from-1||x.from===s.to+1));
-      if(next)add("Measures "+next.from+"–"+next.to+" are learned too. Practise them together.",s.hand,Math.min(next.from,s.from),Math.max(next.to,s.to));return out}
+      if(next)add("Measures "+next.from+"–"+next.to+" are learned too. Practice them together.",s.hand,Math.min(next.from,s.from),Math.max(next.to,s.to));return out}
     const weight=x=>3*x.wrong+3*x.back+2*x.hes+2*x.join+(x.uneven?1:0)+(x.apart?1:0),worst=[...run_].filter(x=>weight(x)>0).sort((a,b)=>weight(b)-weight(a));
     for(const x of worst.slice(0,3)){const no=x.m+1;
       if(x.wrong||x.back){const common=x.played.sort((a,b)=>x.played.filter(v=>v===b).length-x.played.filter(v=>v===a).length)[0],{R,L}=x.hands,one=s.hand==="both"&&(R>=2*L+1||L>=2*R+1)?(R>L?"right":"left"):null;
@@ -358,10 +358,10 @@ const learn=(()=>{
     const why=x=>[x.wrong&&x.wrong+" wrong note"+pl(x.wrong),x.missed&&x.missed+" skipped",x.pause&&x.pause+" pause"+pl(x.pause),x.uneven&&x.uneven+"× uneven"].filter(Boolean).join(", ");
     const saved=m=>window.patternLib&&patternLib.mine.list().notes.some(p=>p.src&&p.src.piece===s.piece&&p.src.m===m);
     const box=ctx.panel("<h3>Problem spots: "+esc(s.name||"")+", "+(s.hand==="both"?"both hands":s.hand+" hand")+"</h3>"+
-      (T===null?"":played?"<p>This time: "+heard+" notes heard, "+Object.values(T).filter(x=>x.plays).length+" measures played, "+sum("wrong")+" wrong note"+pl(sum("wrong"))+", "+sum("missed")+" skipped, "+sum("pause")+" pauses.</p>":"<p>"+(heard?heard+" notes heard, but they didn't match anywhere in the piece for this hand"+(spot.hand==="both"?"":" (check “I'm practising” is set to the hand being played)")+".":"No playing was detected this time.")+"</p>")+
+      (T===null?"":played?"<p>This time: "+heard+" notes heard, "+Object.values(T).filter(x=>x.plays).length+" measures played, "+sum("wrong")+" wrong note"+pl(sum("wrong"))+", "+sum("missed")+" skipped, "+sum("pause")+" pauses.</p>":"<p>"+(heard?heard+" notes heard, but they didn't match anywhere in the piece for this hand"+(spot.hand==="both"?"":" (check “I'm practicing” is set to the hand being played)")+".":"No playing was detected this time.")+"</p>")+
       (()=>{if(!T)return"";const pm=Object.entries(T||{}).filter(([m,x])=>x.heldPed).map(([m])=>+m+1);return pm.length?"<p>🦶 The sustain pedal stayed down through all of measure"+(pm.length>1?"s ":" ")+pm.join(", ")+". Notes still count when the pedal is down, but holding it across chord changes blurs them: lift and press again as each chord changes.</p>":""})()+
       (list.length?"<p>Measures that give you trouble now (your latest times through count most, early attempts fade out; a measure leaves the list after two clean times through):</p>"+list.map((x,i)=>"<div class='card'><span style='display:inline-block;width:12px;height:12px;border-radius:3px;background:"+COL[x.colour]+"'></span> <b>Measure "+(x.m+1)+"</b>: "+why(x)+" in the last "+x.plays+" time"+pl(x.plays)+" through<br>"+
-        "<button data-loop='"+i+"'>Loop it in Learn mode ›</button><button data-hear='"+i+"'>🔊 Hear it</button>"+(saved(x.m)?" <small>✓ saved as a pattern</small>":"<button data-pat='"+i+"'>＋ Save as a pattern to practise</button>")+"<div class='spmsg'></div></div>").join("")
+        "<button data-loop='"+i+"'>Loop it in Learn mode ›</button><button data-hear='"+i+"'>🔊 Hear it</button>"+(saved(x.m)?" <small>✓ saved as a pattern</small>":"<button data-pat='"+i+"'>＋ Save as a pattern to practice</button>")+"<div class='spmsg'></div></div>").join("")
         :"<p>No problem spots yet. Measures you get wrong more than once show up here.</p>")+
       (d?"<p><button data-forget='1'>🗑 Clear problem spot history for this piece</button></p>":""));
     box.querySelectorAll("[data-loop]").forEach(b=>b.onclick=()=>{const x=list[+b.dataset.loop];ctx.setSection(s.hand,x.m+1,x.m+1)});
@@ -370,11 +370,11 @@ const learn=(()=>{
       if(!window.myPatterns||!myPatterns.fromMeasure){out.textContent="The pattern page isn't loaded.";return}
       const r=myPatterns.fromMeasure(ctx.score,x.m,{hand:s.hand,piece:{id:s.piece,name:s.name}});
       if(r.error){out.textContent=r.error;return}b.remove();
-      out.innerHTML="Saved "+r.saved.map(p=>"“"+esc(p.path[p.path.length-1])+"” ("+p.hand+" hand, <code>"+esc(p.code)+"</code>)").join(" and ")+" as needing practice. Find "+(r.saved.length>1?"them":"it")+" in Carter created patterns, What to practise and Sight reading."});
+      out.innerHTML="Saved "+r.saved.map(p=>"“"+esc(p.path[p.path.length-1])+"” ("+p.hand+" hand, <code>"+esc(p.code)+"</code>)").join(" and ")+" as needing practice. Find "+(r.saved.length>1?"them":"it")+" in Carter created patterns, What to practice and Sight reading."});
     const fg=box.querySelector("[data-forget]");if(fg)fg.onclick=()=>{if(!confirm("Clear the problem spot history for this piece and hand?"))return;const all=spotAll();delete all[spotKey(s.piece,s.hand)];try{localStorage.setItem(SPOT_KEY,JSON.stringify(all))}catch(e){}paintMeasures(ctx.view,[]);ctx.panel("<p>Cleared.</p>")};
   }
   const esc=t=>String(t).replace(/[<&>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-  /* ---- problem spots in the background: a spotter over the whole piece listens to whatever you practise (metronome on or
+  /* ---- problem spots in the background: a spotter over the whole piece listens to whatever you practice (metronome on or
      off) and its log is saved when you stop. Shown with spots(). ---- */
   let bg=null;
   function bgStart(o){if(!o)return;if(bg&&bg.piece===o.piece.id&&bg.hand===o.hand)return;bgStop();

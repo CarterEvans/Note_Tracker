@@ -95,7 +95,7 @@ const stats=(()=>{
   const view={tab:"songs",song:null,cat:null,plevel:2,phand:"both",psrc:"all",pkey:0};
   function show(){
     const body=$("statsBody"),tabs=(list,on,kind)=>"<div class='tabs'>"+list.map(([k,t])=>`<button data-${kind}="${k}"${k===on?" class='sel'":""}>${t}</button>`).join("")+"</div>";
-    let html=tabs([["weak","🎯 What to practise"],["songs","Songs"],["sight","Sight reading"],["patterns","🧩 Patterns"],["intervals","Intervals"],["improv","Jazz improv"],["filter","🔍 Filter"]],view.tab,"tab");
+    let html=tabs([["weak","🎯 What to practice"],["songs","Songs"],["sight","Sight reading"],["patterns","🧩 Patterns"],["intervals","Intervals"],["improv","Jazz improv"],["filter","🔍 Filter"]],view.tab,"tab");
     if(view.tab==="weak")html+="<div id='weakBox'></div>";
     else if(view.tab==="songs"){const ids=[...new Set(data.songs.map(a=>a.piece))];
       if(view.song&&ids.includes(view.song))html+="<button data-all='1'>‹ All songs</button>"+songHTML(view.song);

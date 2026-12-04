@@ -1,6 +1,6 @@
 /* Checks Learn mode's problem spotter: it finds where you are from a few notes played anywhere in the Minuet, follows
    you, logs a wrong note and a skipped note in the right measures, forgets the wrong notes heard while you jump
-   elsewhere, then saves a problem measure as a named "needs practice" pattern that shows in What to practise and can be
+   elsewhere, then saves a problem measure as a named "needs practice" pattern that shows in What to practice and can be
    set up in sight reading. Run with: node tests/problem-spotter.js (needs Playwright with Chromium). */
 const {chromium}=require('playwright');const path=require('path');const ROOT=path.join(__dirname,'..');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
@@ -90,7 +90,7 @@ const T2=sp.tally();out.jumpedTo=sp.at()&&sp.at().m+1;
     for(const x of s.saved){if(!x.needs||!x.src||x.src.m!==m)bad("not marked needs practice");try{patternLib.parseNotes(x.code)}catch(e){bad("bad code "+x.code)}}
     (out.saved=out.saved||[]).push(...s.saved.map(x=>[x.hand,x.path.slice(1).join(" › "),x.code,x.rhythm||"",x.desc||""]))}
   const sugg=weak.find?null:null;
-  /* What to practise and the sight reading drill */
+  /* What to practice and the sight reading drill */
   const box=document.createElement("div");document.body.appendChild(box);await weak.mount(box,{songs:[],sight:[],intervals:[]});
   out.weakCards=[...box.querySelectorAll(".card small")].map(e=>e.textContent).filter(t=>t==="Needs practice").length;
   if(!out.weakCards)bad("no Needs practice suggestion");

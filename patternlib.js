@@ -395,7 +395,7 @@ const patternLib=(()=>{
     const btn=(k,v,t,on)=>`<button data-${k}="${v}"${on?" class='sel'":""}>${t}</button>`;
     let h="<div class='tabs'>"+[["all","Everything"],["sight","Sight reading"],["songs","Songs"],["free","Free play"],["improv","Jazz improv"]].map(([v,t])=>btn("psrc",v,t,v===src)).join("")+"</div><div class='tabs'>"+[[0,"Families"],[1,"Groups"],[2,"Exact patterns"]].map(([v,t])=>btn("plevel",v,t,v===level)).join("")+"</div><div class='tabs'>"+[[0,"All keys together"],[1,"Split by key"]].map(([v,t])=>btn("pkey",v,t,v===(byKey?1:0))).join("")+"</div><div class='tabs'>"+[["both","Both hands"],["right","Right hand"],["left","Left hand"]].map(([v,t])=>btn("phand",v,t,v===hand)).join("")+"</div>";
     const found=piecesHTML();
-    if(!all.length)return h+"<p>No pattern scores here yet. They come from first reads in Sight reading → Patterns, from songs you practise, and from patterns spotted while you play in Free play or Jazz improv.</p>"+found;
+    if(!all.length)return h+"<p>No pattern scores here yet. They come from first reads in Sight reading → Patterns, from songs you practice, and from patterns spotted while you play in Free play or Jazz improv.</p>"+found;
     const order=[...RHYTHMS.map(r=>r.id),"fill"],rs=[...new Set(all.map(x=>x.r))].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
     const cell=l=>{if(!l||!l.length)return"<td></td>";const s=score(l);return`<td style="background:hsla(${Math.round(Math.max(0,Math.min(100,s.notes))*1.2)},60%,40%,${l.length<4?.25:.6})" title="${s.n} notes">${pc(s.notes)}<br><small>${pc(s.on)} on time · ${s.n}</small></td>`};
     /* split by key: one row per pattern and the key it was played in (songs, whose key isn't kept, show "key not known") */
@@ -413,7 +413,7 @@ const patternLib=(()=>{
     return"<h4>Patterns found in your pieces</h4><div class='tw'><table><tr><th>Piece</th><th>Most common patterns (times found)</th></tr>"+ps.map(p=>{const f=pieceTags(p).found,c=[...group(f,x=>at(x.p,2)+" @ "+rName(x.r)+" ("+x.hand[0].toUpperCase()+"H)")].sort((a,b)=>b[1].length-a[1].length).slice(0,5);
       return"<tr><td>"+String(p.name||p.id).replace(/[<&]/g,"")+"</td><td>"+(c.length?c.map(([k,l])=>k+" ×"+l.length).join("<br>"):"none found yet")+"</td></tr>"}).join("")+"</table></div>";
   }
-  /* the weakest exact pattern and rhythm pairs, for What to practise */
+  /* the weakest exact pattern and rhythm pairs, for What to practice */
   function weakest(data){
     const all=rows(data).filter(x=>x.src==="sight");if(all.length<20)return[];const base=score(all).notes;
     return[...group(all,x=>x.p+"|"+x.r+"|"+x.hand)].map(([k,l])=>({p:l[0].p,r:l[0].r,hand:l[0].hand,opts:l[l.length-1].opts,...score(l.slice(-40))}))

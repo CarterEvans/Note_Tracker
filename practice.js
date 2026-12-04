@@ -93,7 +93,7 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
     wants(m){const ms=noteTime()-t0-adjust;return expected.some((e,i)=>!taken.has(i)&&e.midi===m&&Math.abs(ms-e.ms)<=HIT)||tl.other.some(o=>o.midi===m&&Math.abs(ms-o.at*msq)<=HIT)},
     note(midiNote,v){if(over)return;const ms=noteTime()-t0-adjust;if(ms<-HIT)return;
       let best=-1;expected.forEach((e,i)=>{if(!taken.has(i)&&e.midi===midiNote&&Math.abs(ms-e.ms)<=HIT&&(best<0||Math.abs(ms-e.ms)<Math.abs(ms-expected[best].ms)))best=i});
-      /* notes belonging to the hand you aren't practising are ignored */
+      /* notes belonging to the hand you aren't practicing are ignored */
       if(best<0&&tl.other.some(o=>o.midi===midiNote&&Math.abs(ms-o.at*msq)<=HIT))return;
       let bar=tl.bars[0];for(const b of tl.bars)if(ms>=b.at*msq)bar=b;const rel=Math.max(0,(ms/msq-bar.at)*(bar.written?bar.written/bar.length:1));played.push({ms,midi:midiNote,m:bar.i,v:v??null,end:null});
       if(best>=0){taken.add(best);onJudge&&onJudge("ok",expected[best],ms-expected[best].ms)}else onJudge&&onJudge("wrong",{midi:midiNote,m:bar.i,at:rel})}};
@@ -111,7 +111,7 @@ const practice=(()=>{
   function build(){
     const n=score.measures.length;
     $("prSetup").innerHTML=`<div class="cards">
-    <fieldset><legend>Practice</legend><label>I'm practising <select id="pr-hand"><option value="both">both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></label><br>
+    <fieldset><legend>Practice</legend><label>I'm practicing <select id="pr-hand"><option value="both">both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></label><br>
     <label>Speed <input id="pr-speed" type="range" min="25" max="120" step="5" value="60"> <b class="pr-bpm"></b></label><br>
     <label><input type="checkbox" id="pr-metro" checked> Metronome</label><label><input type="checkbox" id="pr-live" checked> Live feedback</label><br>
     <label title="Play sections twice where the score has repeat signs"><input type="checkbox" id="pr-rep"> Follow repeat signs</label><label><input type="checkbox" id="pr-tempos" checked> Follow tempo changes</label><br>
@@ -124,13 +124,13 @@ const practice=(()=>{
     <label>Times through <select id="pr-times"><option value="0">until I stop</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label><small>On the practice screen you can also drag across the sheet music to highlight the loop.</small></fieldset>
     <fieldset><legend>Audio</legend><label>Piano plays <select id="pr-play"><option value="none">nothing</option><option value="both">the whole piece</option><option value="left">left hand only</option><option value="right">right hand only</option></select></label><br>
     <label>Volume <input id="pr-vol" type="range" min="20" max="110" step="5" value="64"></label><small>Sound comes from the P-225, so it needs to be connected. Choose “the whole piece” to play along with everything.</small></fieldset></div>
-    <fieldset><legend>Own pace (metronome off)</legend><label><input type="checkbox" id="pr-wait4" checked> Wait for the right note</label><br><small>With the metronome off the app follows your own pace through the chosen measures and counts clean run-throughs. With the whole piece chosen and problem spots on, you can play anywhere and jump around: it works out where you are.</small><div id="pr-learned"></div></fieldset><button id="pr-open" class="big">Practise ›</button><div id="pr-note"></div>`;
+    <fieldset><legend>Own pace (metronome off)</legend><label><input type="checkbox" id="pr-wait4" checked> Wait for the right note</label><br><small>With the metronome off the app follows your own pace through the chosen measures and counts clean run-throughs. With the whole piece chosen and problem spots on, you can play anywhere and jump around: it works out where you are.</small><div id="pr-learned"></div></fieldset><button id="pr-open" class="big">Practice ›</button><div id="pr-note"></div>`;
     /* the control panel above the piano: transport and display, section, switches, sound, view */
     const led=(id,label,title,on)=>`<label class="led" title="${title}"><input type="checkbox" id="pr-${id}"${on?" checked":""}> ${label}</label>`;
     /* one thin row (Carter, 2026-12-04): measures are chosen by clicking the sheet, sheet size and listen sound live in ⚙ Settings */
     $("prRun").innerHTML=`<button id="pr-go" class="big">▶ Start</button><div class="kbLcd"><div id="pr-beat"></div><div id="pr-live-msg"></div></div>
     <div class="kbGroup" id="pr-led" title="Click a measure on the sheet to focus on it; click another (or drag, or shift-click) to loop a range. ✕ goes back to the whole piece."><span id="pr-sect"></span><button type="button" id="pr-whole2" title="Back to the whole piece">✕</button><select id="pr-hand2" title="Hand"><option value="both">both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></div>
-    <div class="kbGroup" id="pr-tog">${led("metro2","Metronome","On: count-in, set speed, timing graded. Off: no metronome, the app follows your own pace.")}<span id="pr-mspeed" title="Metronome speed"><input id="pr-speed2" type="range" min="25" max="120" step="5"> <b class="pr-bpm"></b></span>${led("live2","Feedback","Colours for right and wrong notes as you play. Off: no colours at all.")}${led("spot2","Spots","Log mistakes per measure in the background, whatever you practise",true)}<button type="button" id="pr-spots" title="List the problem spots">⚑</button><button id="pr-res" hidden>Results</button></div>
+    <div class="kbGroup" id="pr-tog">${led("metro2","Metronome","On: count-in, set speed, timing graded. Off: no metronome, the app follows your own pace.")}<span id="pr-mspeed" title="Metronome speed"><input id="pr-speed2" type="range" min="25" max="120" step="5"> <b class="pr-bpm"></b></span>${led("live2","Feedback","Colours for right and wrong notes as you play. Off: no colours at all.")}${led("spot2","Spots","Log mistakes per measure in the background, whatever you practice",true)}<button type="button" id="pr-spots" title="List the problem spots">⚑</button><button id="pr-res" hidden>Results</button></div>
     <div class="kbGroup"><select id="pr-play2" title="Piano plays along: the piano (or the computer) plays these notes with you. With the metronome off it plays the other hand's notes as you reach each one."><option value="none">Piano: off</option><option value="right">Piano: right</option><option value="left">Piano: left</option><option value="both">Piano: both</option></select><span id="pr-lbox" class="listenBox" title="Hear the section played so you can follow along. Nothing is scored."><button id="pr-listen">🔊 Listen</button>${led("lloop","Repeat","Listen again and again")}</span></div>`;
     $("prTools").innerHTML="";$("prTools").hidden=true;
     $("prReview").innerHTML="";
@@ -179,7 +179,7 @@ const practice=(()=>{
   }
   /* ---- one practice screen (Carter, 2026-12-04): the metronome switch picks timed practice (count-in, speed, timing
      graded) or your own pace (Learn mode: follows you through the chosen measures). With problem spots on, a spotter runs
-     in the background whatever you practise and logs mistakes per measure over the whole piece; with the whole piece
+     in the background whatever you practice and logs mistakes per measure over the whole piece; with the whole piece
      chosen at your own pace, it is the spotter itself that follows you, so you can jump around. ---- */
   const busy=()=>!!(run||loopTimer||learn.active());
   const spotOpts=()=>q("spot2").checked?{piece,score,hand:q("hand").value}:null;
@@ -188,7 +188,7 @@ const practice=(()=>{
     if(who==="none"||!other||(who!=="both"&&who!==other))return[];return buildTimeline(score,from?{from:from-1,to:to-1,hand:other}:{hand:other}).notes}
   function startOwn(){const s=settings();spotting=q("spot2").checked&&s.whole;learning=true;
     if(spotting){learn.bgStop();startSpot()}else{learn.bgStart(spotOpts());learn.bgSeek(s.from-1);startLearn()}}
-  /* the metronome switched while playing: stop what's running without its report and start the other way of practising */
+  /* the metronome switched while playing: stop what's running without its report and start the other way of practicing */
   function switchMode(){learning=!q("metro").checked;mode_();if(!busy())return;
     if(learn.active())learn.clear();else{clearTimeout(loopTimer);loopTimer=null;if(next){next.cancel();next=null}if(run){run.cancel();run=null}}
     if(q("metro").checked){spotting=false;learn.bgStart(spotOpts());begin()}else startOwn()}
@@ -236,7 +236,7 @@ const practice=(()=>{
   box.addEventListener("pointermove",e=>{if(!drag)return;const m=measureAt(view,e);if(m!==null&&m!==drag.to){drag.to=m;dragged=true;anchor=null;select(drag.from,m)}});
   addEventListener("pointerup",()=>{if(!drag)return;const d=drag;drag=null;if(dragged){picked();return}
     if(anchor===null){anchor=d.from;select(d.from,d.from);picked();q("live-msg").textContent+=" Click another measure to loop a range, ✕ for the whole piece."}else{select(anchor,d.from);anchor=null;picked()}});
-  /* measures picked on the sheet: while practising, carry on with them straight away */
+  /* measures picked on the sheet: while practicing, carry on with them straight away */
   function picked(){if(busy())editLoop();else{save();syncLoop()}}
   function settings(){const n=score.measures.length,clamp=v=>Math.min(n,Math.max(1,Math.round(+v)||1));let a=clamp(q("from").value),b=clamp(q("to").value);if(a>b)[a,b]=[b,a];q("from").value=a;q("to").value=b;
     return{mode:"tempo",hand:q("hand").value,from:a,to:b,speed:+q("speed").value,repeats:q("rep").checked,metronome:q("metro").checked,whole:a===1&&b===n}}
