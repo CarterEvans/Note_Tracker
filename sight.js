@@ -386,9 +386,11 @@ const sight=(()=>{
   function liking(){
     const all=ratings().slice(-300),score={},recent=all.slice(-20),count=t=>recent.filter(x=>(x.tags||[]).includes(t)).length;
     for(const x of all)for(const id of x.ids||[])score[id]=(score[id]||0)+(x.up?1:-1)+((x.tags||[]).includes("nice")?.5:0);
+    /* votes from everyone else who uses the app (shared-ratings.js), when the shared database is set up */
+    const pooled=id=>typeof sharedRatings!=="undefined"?sharedRatings.score(id):0;
     const side=b=>all.filter(x=>!!(x.motifs||[]).length===b).reduce((t,x)=>t+(x.up?1:-1),0);
     const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-    return{weight:id=>clamp(1+.5*(score[id]||0),.15,4),leap:clamp(.25*Math.pow(.75,count("jumpy"))*Math.pow(1.3,count("boring")),.03,.7),
+    return{weight:id=>clamp(1+.5*((score[id]||0)+pooled(id)),.15,4),leap:clamp(.25*Math.pow(.75,count("jumpy"))*Math.pow(1.3,count("boring")),.03,.7),
       borrow:clamp(.6+.05*side(true)-.05*side(false),.2,.9)};
   }
   const wany=(a,id=x=>x.id||x)=>{const L=liking(),w=a.map(x=>L.weight(id(x))),sum=w.reduce((s,v)=>s+v,0);let t=Math.random()*sum;for(let i=0;i<a.length;i++){t-=w[i];if(t<=0)return a[i]}return a[a.length-1]};
@@ -525,7 +527,8 @@ const sight=(()=>{
     const rec={t:rated?rated.t:Date.now(),up,tags,style:o.style||"",diff:o.diff,prog:o.prog,motifs:o.motifs||[],
       ids:[...(o.melody?[]:o.rpat||[]),...(o.lpat||[]),...(o.rhythms||[]),...(o.lrhythms||[]),"prog:"+o.prog,...(o.motifs||[]).flatMap(id=>["motif:"+id,"tune:"+id.split(":").slice(0,-1).join(":")])]};
     const all=ratings().filter(x=>!rated||x.t!==rated.t);all.push(rec);try{localStorage.setItem(RATE_KEY,JSON.stringify(all.slice(-500)))}catch(e){}
-    rated=rec;q("up").classList.toggle("sel",up);q("down").classList.toggle("sel",!up);q("rated").textContent="Saved. Next exercises lean toward what you like."}
+    if(typeof sharedRatings!=="undefined")sharedRatings.send(rec);
+    rated=rec;q("up").classList.toggle("sel",up);q("down").classList.toggle("sel",!up);q("rated").textContent="Saved. Next exercises lean toward what you like."+(typeof sharedRatings!=="undefined"&&sharedRatings.on?" Shared anonymously so the app learns from everyone.":"")}
   q("up").onclick=()=>rate(true);q("down").onclick=()=>rate(false);document.querySelectorAll("input[name=sr-tag]").forEach(e=>e.onchange=()=>rate());
   const listenBpm=()=>Math.min(160,Math.max(30,+q("bpm").value||60));
   function stopListening(){if(learn.listening())learn.stopListen();q("listen").textContent="🔊 Listen"}
