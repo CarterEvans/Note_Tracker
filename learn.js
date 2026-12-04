@@ -7,7 +7,9 @@ const learn=(()=>{
   const keep=l=>{try{localStorage.setItem(KEY,JSON.stringify(l.slice(-600)))}catch(e){}};
   const sameSection=(a,b)=>a.piece===b.piece&&a.hand===b.hand&&a.from===b.from&&a.to===b.to;
   /* clean runs in a row, newest first */
-  function streak(list,s){let n=0;for(const a of list.filter(x=>sameSection(x,s)).reverse()){if(!a.clean)break;n++}return n}
+  function streak(list,s){let n=0;for(const a of list.filter(x=>sameSection(x,s)).reverse()){
+    /* a run you started over without a mistake neither counts nor breaks the streak */
+    if(!a.clean&&a.partial&&(a.measures||[]).every(x=>!x.wrong&&!x.back&&!x.hes&&!x.join))continue;if(!a.clean)break;n++}return n}
   function learned(list,piece){const out=new Map();for(const a of list)if(a.piece===piece&&streak(list,a)>=NEED)out.set(a.hand+"|"+a.from+"|"+a.to,{hand:a.hand,from:a.from,to:a.to});return[...out.values()].sort((a,b)=>a.from-b.from)}
 
   /* ---- following ---- */
@@ -16,7 +18,7 @@ const learn=(()=>{
      step or the one before is a doubling, not a mistake, and is left out. other: the other hand's notes of the measure */
   const octaveOf=(m,near)=>m<60&&near.some(n=>n.staff>1&&n.midi!==m&&(n.midi-m)%12===0&&Math.abs(n.midi-m)<=24);
   function follower(notes,{wait=()=>true,now=()=>noteTime(),on=()=>{},done=()=>{}}={}){
-    const st=steps(notes);let i,got,log,back,jump;
+    const st=steps(notes);let i,got,log,back,jump,rs=null;
     function reset(){i=0;got=new Map();jump=null;back={};log=st.map(()=>({time:null,first:null,wrong:[],missed:false,hands:{}}))}
     reset();
     const has=(k,m)=>st[k]&&st[k].notes.some(n=>n.midi===m);
@@ -25,19 +27,25 @@ const learn=(()=>{
     const finish=complete=>{const r={steps:st,log,back,reached:i,complete};reset();done(r)};
     return{steps:st,reset,
       current:()=>st[i],
-      note(m){const t=now(),s=st[i];if(!s)return;
+      note(m){const t=now();let s=st[i];if(!s)return;
+        /* starting over (Carter, 2026-12-04): the last note was the section's first note. If this one carries on from the
+           start, you began again: the run so far is kept as far as you got and a new one starts, nothing counted wrong */
+        if(rs){const R=rs;rs=null;
+          if((st[0].notes.some(n=>n.midi===m&&n.midi!==R.m)||has(1,m))){finish(false);accept(R.m,R.t);s=st[i];if(!s)return}
+          else{log[i].wrong.push(R.m);on("wrong",{midi:R.m,m:s.m,at:s.notes[0].rel})}}
         /* second note of an earlier spot: you went back to try again */
         if(jump&&(has(jump.to,m)&&!jump.whole||jump.whole&&has(jump.to+1,m))){const k=jump.whole?jump.to+1:jump.to,left=st[i].m;back[left]=(back[left]||0)+1;
           for(const e of jump.marks)e.splice(e.indexOf(jump.note),1);i=k;got=new Map();if(jump.whole)log[jump.to].time=jump.t;else got.set(st[k].notes.find(n=>n.midi===jump.note),jump.t);jump=null;accept(m,t);if(i>=st.length)finish(true);return}
         if(s.notes.some(n=>n.midi===m&&!got.has(n))){jump=null;accept(m,t);if(i>=st.length)finish(true);return}
         if(s.notes.some(n=>n.midi===m))return;
         if(octaveOf(m,[...s.notes,...(st[i-1]?st[i-1].notes:[])]))return;
+        if(i>1&&has(0,m)){rs={m,t};return}
         const l=log[i];l.wrong.push(m);on("wrong",{midi:m,m:s.m,at:s.notes[0].rel});
         jump=null;for(let k=i;k>=0;k--)if((k===0||st[k-1].m!==st[k].m)&&k<i&&has(k,m)){jump={to:k,note:m,t,whole:st[k].notes.length===1,marks:[l.wrong]};break}
         if(!wait()){let k=-1;for(let j=i+1;j<=i+3;j++)if(has(j,m)){k=j;break}
           if(k>0){l.wrong.pop();for(let j=i;j<k;j++)log[j].missed=true;i=k;got=new Map();accept(m,t)}else{l.missed=true;i++;got=new Map();on("step",st[i])}
           if(i>=st.length)finish(true)}},
-      stop(){if(i>0||log.some(l=>l.wrong.length||l.first!==null))finish(false);else{reset();done(null)}}
+      stop(){rs=null;if(i>0||log.some(l=>l.wrong.length||l.first!==null))finish(false);else{reset();done(null)}}
     };
   }
 
@@ -61,7 +69,7 @@ const learn=(()=>{
     /* the sustain pedal only changes how notes sound: they are still judged by when each key goes down. A measure played
        with the pedal down from start to finish (never lifted) is counted, as that blurs the harmony (Carter, 2026-12-04) */
     let ped=false,pedAll=false;
-    let pos=-1,got=new Set(),recent=[],bad=[],lastM=-1,prev=null,ratios=[],uneven=false,lost=null,lastPos=-1,pend=null,heard=0;
+    let pos=-1,got=new Set(),recent=[],bad=[],lastM=-1,prev=null,ratios=[],uneven=false,lost=null,lastPos=-1,pend=null,rest=null,heard=0;
     /* the last eight notes while following: the measure of each wrong one, null for a right one. a run of wrong ones may mean you jumped */
     const hist=x=>{bad.push(x);if(bad.length>8)bad.shift()};
     /* how many of the latest notes line up with the score when the newest is in step k, read backwards (a skipped note or two is allowed) */
@@ -118,9 +126,16 @@ const learn=(()=>{
             pos=P.j;got=new Set();prev=null;hist(null);enter(P.j);started(P.j,P.t);const n=st[P.j].notes.find(n=>n.midi===P.m);got.add(n);on("step",st[P.j]);on("ok",n);if(st[P.j].notes.every(n=>got.has(n)))advance()}
           else{bump(s0.m,"wrong",1);hist(s0.m);on("wrong",{midi:P.m,m:s0.m,at:s0.notes[0].rel})}}
         if(pos<0){locate();return}
+        /* starting over from the top (Carter, 2026-12-04): the last note was the piece's first; if this one carries on from
+           there, you're back at the beginning, and neither note counts as wrong */
+        if(rest){const R=rest;rest=null;
+          if((st[0].notes.some(n=>n.midi===m&&n.midi!==R.m)||has(1,m))){
+            pos=0;got=new Set();bad=[];lastM=-1;enter(0);const n=st[0].notes.find(n=>n.midi===R.m);got.add(n);prev={k:0,t:R.t};on("found",st[0]);on("ok",n);if(st[0].notes.every(n=>got.has(n)))advance();if(pos<0)return}
+          else{bump(st[pos].m,"wrong",1);hist(st[pos].m);on("wrong",{midi:R.m,m:st[pos].m,at:st[pos].notes[0].rel})}}
         const s=st[pos],free=s.notes.find(n=>n.midi===m&&!got.has(n));
         if(free){if(!got.size)started(pos,t);got.add(free);hist(null);on("ok",free);if(s.notes.every(n=>got.has(n)))advance();return}
         if(has(pos,m))return;
+        if(pos>2&&has(0,m)){rest={m,t};return}
         /* a note written a step or two ahead: wait for the next note to tell a skip from a wrong note */
         for(let j=pos+1;j<=pos+2&&j<st.length;j++)if(has(j,m)){pend={j,m,t};return}
         /* the same notes are written somewhere else too (a repeated section) and this note carries on from there (the last six notes all line up there, none skipped): move over */
@@ -288,7 +303,8 @@ const learn=(()=>{
       on:(kind,x)=>{if(kind==="ok"){colorNote(ctx.view,x,"#1a9c58");painted.push(x)}else if(kind==="wrong"){ghost(ctx.view,x,s.hand);ctx.msg("✗ "+noteName(x.midi))}else{ctx.msg("");point(x)}},
       done:r=>{if(!r)return;const run=judge(r),list=load();list.push({date:Date.now(),...s,...run});keep(list);runs++;last={run,s,base:tl.base};paintMeasures(ctx.view,run.measures);
         if(r.complete){const n=streak(list,s);ctx.msg(run.clean?"✓ Clean run: "+Math.min(n,NEED)+" of "+NEED:"Run finished. Press Stop for advice, or go again.");
-          if(n===NEED){if(window.stats)stats.cheer("Measures "+s.from+"–"+s.to+" learned: "+NEED+" clean runs in a row.");ctx.end();return}
+          /* learned: cheer, but keep looping the section until you press Stop (Carter, 2026-12-04: the loop used to end here) */
+          if(n===NEED){if(window.stats)stats.cheer("Measures "+s.from+"–"+s.to+" learned: "+NEED+" clean runs in a row.");ctx.msg("✓ Learned: "+NEED+" clean runs in a row. Keep looping, or press Stop for what to do next.")}
           clearNotes();point(f.current())}}});
     paintMeasures(c.view,[]);clearNotes();c.msg("Play at your own pace. Colours appear after each run-through.");point(f.current());return true;
   }
