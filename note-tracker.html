@@ -370,8 +370,11 @@ $("connect").onclick=async()=>{
   if(!navigator.requestMIDIAccess){setStatus("No MIDI support in this browser. Use Chrome or Edge.");return}
   /* say something straight away: the browser may be waiting for you to allow MIDI (Carter, 2026-12-04: nothing showed) */
   setStatus("Connecting… if the browser asks to use MIDI devices, choose Allow.");
-  const slow=setTimeout(()=>{if(!midi)setStatus("Still waiting for the browser. Look for a MIDI permission prompt near the address bar (or the site settings icon left of the address) and allow it, then press Connect again.")},6000);
-  try{const m=await navigator.requestMIDIAccess();clearTimeout(slow);midi=m;const hook=()=>{const l=[];for(const i of m.inputs.values()){if(i.state!=="connected")continue;l.push(i.name);
+  /* if MIDI is already allowed and the browser still hangs, its MIDI service is stuck on the device (Carter, 2026-12-04, Windows) */
+  const stuck="The browser allows MIDI but its MIDI service is stuck. Try: 1) unplug the piano's USB cable, turn the piano off and on, plug it back in; 2) close every other app or tab using the piano; 3) fully quit Chrome (also from the tray icon near the clock) and reopen it; 4) try Microsoft Edge. Then press Connect.";
+  const slow=setTimeout(async()=>{if(midi)return;let st="";try{st=(await navigator.permissions.query({name:"midi"})).state}catch(e){}
+    setStatus(st==="granted"?stuck:"Still waiting for the browser. Look for a MIDI permission prompt near the address bar (or the site settings icon left of the address) and allow it, then press Connect again.")},6000);
+  try{const m=await (navigator.__midiReq||(navigator.__midiReq=navigator.requestMIDIAccess({sysex:false}).finally(()=>{navigator.__midiReq=null})));clearTimeout(slow);midi=m;const hook=()=>{const l=[];for(const i of m.inputs.values()){if(i.state!=="connected")continue;l.push(i.name);
     i.onmidimessage=e=>{midiAt=e.timeStamp;try{const[s,a,b]=e.data,c=s&240;if(c===144&&b>0){if(!midiCheck(a,i.name))on(a,b)}else if(c===128||c===144)off(a);else if(c===176&&a===64)sustain(b>=64)}finally{midiAt=0}}}
     setStatus(l.length?"Connected: "+l.join(", "):"No piano found: the browser sees no MIDI input. Check the USB cable (USB TO HOST), turn the piano on, close other apps using it, then press Connect again.")};m.onstatechange=hook;hook()}
   catch(e){clearTimeout(slow);setStatus("MIDI access blocked ("+(e&&e.name||"error")+"). Allow MIDI devices for this site (icon left of the address bar), reload, and press Connect again.")}
