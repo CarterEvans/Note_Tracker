@@ -173,9 +173,9 @@ const patternLib=(()=>{
   const mine={
     FAMILY:MINE_FAM,RFAMILY:MINE_RFAM,list:mineStore,
     /* adds a note pattern: {name, group?, code, hand, rhythm?} — returns the saved entry */
-    add({name,group,code,hand="any",rhythm,genres}){
+    add({name,group,code,hand="any",rhythm,genres,exact}){
       parseNotes(code);const m=mineStore(),p={id:newId(),path:[MINE_FAM,...(group?[group]:[]),name],code,hand,made:Date.now()};
-      if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
+      if(exact)p.exact=true;if(rhythm)p.rhythm=rhythm;if(genres&&genres.length)p.genres=genres;m.notes.push(p);return saveMine(m)?p:null},
     addRhythm({name,code,level=2}){
       parseRhythm(code);const m=mineStore(),r={id:newId(),path:[MINE_RFAM,name],code,level,made:Date.now()};m.rhythms.push(r);return saveMine(m)?r:null},
     /* changes the name, group, code or hand of one of them; its id (and so its statistics) stays */
@@ -202,6 +202,9 @@ const patternLib=(()=>{
       return{len:BASE[x[2]]*(x[3]?1.5:1)*(x[4]?2/3:1),rest:!!x[1]}});
   }
   const name=p=>[...p.path,p.code].join(" › ");
+  /* a pattern's parsed steps. An "exact" pattern (recorded ones by default) keeps the very intervals it was played with
+     in every key and on every chord: each plain number counts from the chord root's own major scale, as b and # do */
+  const stepsOf=p=>{const st=parseNotes(p.code);if(p.exact)st.forEach(g=>g.forEach(t=>t.fixed=true));return st};
   /* whether a rhythm belongs in a bar of this many quarter beats */
   const fitsTime=(r,beats)=>(!r.sig||r.sig.includes(beats))&&Math.round(6*parseRhythm(r.code).reduce((t,x)=>t+x.len,0))<=beats*12;
   /* finds a pattern by its id, or by its current code for anything saved before ids existed */
@@ -216,11 +219,11 @@ const patternLib=(()=>{
   /* semitones from root R up to a pattern note: plain numbers follow the key; b and # follow the root's own major scale */
   function semis(R,t,scale){
     const k=((t.step%7)+7)%7,o=Math.floor(t.step/7),i=scale.findIndex(x=>x%12===R%12);
-    if(i<0||t.alter)return MAJ[k]+12*o+t.alter;
+    if(i<0||t.alter||t.fixed)return MAJ[k]+12*o+t.alter;
     const j=i+t.step,jj=((j%7)+7)%7;return scale[jj]+12*Math.floor(j/7)-scale[i];
   }
   let compiled=null;
-  const lib=()=>compiled||(compiled=NOTES.map(p=>{const steps=parseNotes(p.code).map(g=>[...g].sort((a,b)=>a.step-b.step));return{code:p.id,steps,size:steps.reduce((t,g)=>t+g.length,0)}}).sort((a,b)=>b.size-a.size||b.steps.length-a.steps.length));
+  const lib=()=>compiled||(compiled=NOTES.map(p=>{const steps=stepsOf(p).map(g=>[...g].sort((a,b)=>a.step-b.step));return{code:p.id,steps,size:steps.reduce((t,g)=>t+g.length,0)}}).sort((a,b)=>b.size-a.size||b.steps.length-a.steps.length));
   /* does pattern pat start at groups[i]? Each group is a sorted list of MIDI notes struck together. tol = wrong steps allowed */
   function matchAt(groups,i,pat,scale,tol){
     const L=pat.steps.length;if(i+L>groups.length)return null;
@@ -409,9 +412,9 @@ const patternLib=(()=>{
     return`<svg class="rhy" viewBox="0 0 ${W} 28" height="${h}" width="${(W*h/28).toFixed(1)}" fill="currentColor" role="img" aria-label="rhythm ${esc(code)}" style="vertical-align:middle"><title>${esc(code)}</title><line x1="0" x2="${W}" y1="${LY}" y2="${LY}" stroke="currentColor" stroke-opacity=".45" stroke-width=".8"/>${s}</svg>`;
   }
   /* a pattern's notes as MIDI numbers from root R in a key (fifths), one list per step: used to play a pattern back */
-  const midisOf=(code,R,fifths=0)=>{const sc=scaleOf(fifths);return parseNotes(code).map(g=>g.map(t=>R+semis(R,t,sc)))};
+  const midisOf=(code,R,fifths=0,exact=false)=>{const sc=scaleOf(fifths);return stepsOf({code,exact}).map(g=>g.map(t=>R+semis(R,t,sc)))};
   loadMine();
-  return{mine,midisOf,rhythmSVG,GENRES,inStyle:(p,style)=>!style||!p.genres||p.genres.includes(style),NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
+  return{mine,midisOf,stepsOf,rhythmSVG,GENRES,inStyle:(p,style)=>!style||!p.genres||p.genres.includes(style),NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
     noteName:c=>{const p=byCode(NOTES,c);return p?name(p):c},rhythmName:c=>{const p=byCode(RHYTHMS,c);return p?name(p):c}};
 })();
 window.patternLib=patternLib;

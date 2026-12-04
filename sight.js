@@ -136,7 +136,7 @@ const sightGen=(()=>{
   function patterned(o,r,codes,template,codesB){
     const [lo,hi]=r,P=window.patternLib,events=template.map(e=>({...e}));
     /* settings and saved notes name patterns by id; the steps come from the pattern's current code */
-    const parsed=list=>list.map(code=>({code,steps:P.parseNotes((P.note(code)||{code}).code)})),pats=parsed(codes),patsB=codesB&&codesB.length?parsed(codesB):pats;
+    const parsed=list=>list.map(code=>({code,steps:P.stepsOf(P.note(code)||{code})})),pats=parsed(codes),patsB=codesB&&codesB.length?parsed(codesB):pats;
     let cur=null,si=0,prev=lo+Math.floor((hi-lo)/2),inst=0,motif=null,recover=0,last=null;
     /* in a piece (song), e.start marks where a figure begins afresh: "motif" states the idea, "again" repeats it on the
        chord in force, "new" brings a fresh one; e.b uses the B section's patterns. Cadence notes (e.cad) are written later. */
@@ -159,7 +159,7 @@ const sightGen=(()=>{
         if(newFig){cur={...f,root,m:e.m};si=0;inst++}else cur={...cur,root,m:e.m};prev=root}
       /* a sharp or flat is counted from the chord root's own major scale, so b7 is always a minor 7th above the root */
       const x=cur.steps[si++],st=x.n,rootPc=BASE[cur.root%7]+keyAlter(o.key,cur.root);e.d=st.map(n=>cur.root+n.step);
-      e.alt=st.map((n,k)=>n.alter?((rootPc+BASE[((n.step%7)+7)%7]+n.alter-BASE[e.d[k]%7])%12+18)%12-6:null);e.p=x.src;e.v=cur.v;e.i=inst;last=e.d[0]}
+      e.alt=st.map((n,k)=>n.alter||n.fixed?((rootPc+BASE[((n.step%7)+7)%7]+n.alter-BASE[e.d[k]%7])%12+18)%12-6:null);e.p=x.src;e.v=cur.v;e.i=inst;last=e.d[0]}
     return range(0,o.measures-1).map(m=>events.filter(e=>e.m===m));
   }
   const chordAt=(o,m)=>o.chords?o.chords[m]:PROGS[o.prog][m%PROGS[o.prog].length];
