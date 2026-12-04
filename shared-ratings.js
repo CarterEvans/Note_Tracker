@@ -4,7 +4,7 @@
    Setup: setup/shared-ratings.sql and README ("Shared ratings"). The key below is Supabase's public (publishable / anon) key,
    which is meant to be in web pages; the database only lets it call the two functions in that file. */
 const sharedRatings=(()=>{
-  const URL="",KEY="";   /* Supabase project URL and publishable (or anon) key */
+  const URL="https://bwrlskkooumrzbdnxind.supabase.co",KEY="sb_publishable_hkbI1pkQjw7qzl17aIGoVg_4RDIMD8l";   /* Supabase project URL and publishable (or anon) key */
   const on=!!(URL&&KEY),CACHE="srPooled",QUEUE="srPoolQueue",AGE=30*60*1000;
   const client=(()=>{try{let c=localStorage.getItem("srClient");if(!c){c=crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,d=>(d^crypto.getRandomValues(new Uint8Array(1))[0]&15>>d/4).toString(16));localStorage.setItem("srClient",c)}return c}catch(e){return"00000000-0000-4000-8000-000000000000"}})();
   const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
