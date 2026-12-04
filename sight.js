@@ -41,7 +41,7 @@ const sightGen=(()=>{
   }
   /* what quick mode picked, by name, for the title */
   function picked(o){const P=window.patternLib,nm=id=>{const p=P.note(id);return p?p.path[p.path.length-1]+" ("+p.code+")":id},rn=id=>{if(id==="values")return"your note values";const r=P.rhythm(id);return r?r.path[r.path.length-1]+" ("+r.code+")":id};
-    const RN=["I","ii","iii","IV","V","vi","vii°"];return[o.chords?o.chords.slice(0,8).map(d=>RN[d]).join("–")+(o.chords.length>8?" …":""):o.prog,o.hand!=="left"?(o.melody?"RH melody"+(o.melodyFrom&&o.melodyFrom.length?" from "+o.melodyFrom.join(" + "):" (new)")+(o.melodyFrom&&o.melodyFrom.length===((o.chords||[]).length>8?2:1)?"":" in "+o.rhythms.map(rn).join(" + ")):"RH "+o.rpat.map(nm).join(" + ")+" in "+o.rhythms.map(rn).join(" + ")):null,o.hand!=="right"?(o.lblock&&o.melody?"LH block chords":"LH "+o.lpat.map(nm).join(" + ")+" in "+(o.lrhythms||o.rhythms).map(rn).join(" + ")):null,o.sync&&o.hand==="both"?"same rhythm in both hands":null,o.song?"form "+FORMS[Math.max(1,Math.min(4,Math.round(o.measures/4)))].map(f=>f[0].toUpperCase()+(f.endsWith("!")&&f[0]==="a"&&o.measures>4?"′":"")).join(" "):null].filter(Boolean).join(" · ")}
+    const RN=["I","ii","iii","IV","V","vi","vii°"];return[o.chords?o.chords.slice(0,8).map(d=>RN[d]).join("–")+(o.chords.length>8?" …":""):o.prog,o.hand!=="left"?(o.melody?"RH melody"+(o.melodyFrom&&o.melodyFrom.length?" from "+o.melodyFrom.join(" + "):" (new)")+(o.melodyFrom&&o.melodyFrom.length===((o.chords||[]).length>8?2:1)?"":" in "+o.rhythms.map(rn).join(" + ")):"RH "+o.rpat.map(nm).join(" + ")+" in "+o.rhythms.map(rn).join(" + ")):null,o.hand!=="right"?(o.lblock?"LH block chords":"LH "+o.lpat.map(nm).join(" + ")+" in "+(o.lrhythms||o.rhythms).map(rn).join(" + ")):null,o.sync&&o.hand==="both"?"same rhythm in both hands":null,o.song?"form "+FORMS[Math.max(1,Math.min(4,Math.round(o.measures/4)))].map(f=>f[0].toUpperCase()+(f.endsWith("!")&&f[0]==="a"&&o.measures>4?"′":"")).join(" "):null].filter(Boolean).join(" · ")}
   function chordShapes(o,r,invs,only){
     const [lo,hi]=r,out=[];
     for(let root=lo-7;root<=hi;root++){const deg=degree(o.key,root);if(only!==undefined?deg!==only:!o.quals.includes(QUAL[deg]))continue;
@@ -367,7 +367,7 @@ const sightGen=(()=>{
     const lSong=plan&&o.hand!=="right"?song(2,o.left,o.lpat,null,{a:o.lrhythms||o.rhythms,b:o.lrhythms||o.rhythms},!o.sync,o.sync&&rSong?rSong.tmpl:null):null;
     const parts=plan?{1:rSong&&rSong.bars,2:lSong&&lSong.bars}:pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat,rhy()):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat,rhy(o.lrhythms)):null}
       :{1:o.hand!=="left"?hand(o,o.right,rh):null,2:o.hand!=="right"?hand(o,o.left,lh):null};
-    /* under a melody the app wrote, a left hand left to the app plays block chords: the bar's chord, three notes
+    /* block chords in the left hand (chosen as "any block chords", or under a melody the app wrote when the left hand is left to the app): the bar's chord, three notes
        close together. Each bar starts on the voicing nearest the last chord, so the hand barely moves, and then
        moves within the chord with one of the usual inversion figures, so the block isn't simply repeated:
          hold      the same voicing (kept rare)
@@ -376,12 +376,12 @@ const sightGen=(()=>{
          neighbor  the pedal six-four: the bass stays and the upper two notes step up and back (C E G, C F A, C E G)
          split     bass then chord ("oom-pah"): the root alone, low, then the other two notes above it
        The rhythm comes from the left hand's ticked note values: halves on easy and medium (or a half and a quarter
-       in 3/4), quarters on hard. Easy starts each bar in root position. Phrase endings keep their held chord. */
-    if(plan&&o.melody&&o.lblock&&parts[2]){const[lo,hi]=o.left,figs=new Set();let prev=null;
+       in 3/4), quarters on hard; a whole-bar chord only when nothing else fits. Easy starts each bar in root position. Phrase endings keep their held chord. */
+    if(plan&&o.lblock&&parts[2]){const[lo,hi]=o.left,figs=new Set();let prev=null;
       const vals=o.sync?o.values:oL.values,ok=l=>!vals||vals.lens.some(x=>near3(x,l)),full=o.beats*2;
-      const shapes=(o.beats===3?(o.diff===3?[[2,2,2],[4,2]]:[[4,2],[6]]):(o.diff===3?[[2,2,2,2],[4,2,2]]:[[4,4],[4,2,2],[8]])).filter(sh=>sh.every(ok));
+      const sh1=(o.beats===3?(o.diff===3?[[2,2,2],[4,2]]:[[4,2],[2,4]]):(o.diff===3?[[2,2,2,2],[4,2,2]]:[[4,4],[4,2,2],[2,2,4]])).filter(sh=>sh.every(ok)),shapes=sh1.length?sh1:[[full]].filter(sh=>sh.every(ok));
       const up=v=>[v[1],v[2],v[0]+7],down=v=>[v[2]-7,v[0],v[1]],fits=v=>v[0]>=lo-2&&v[2]<=hi+2;
-      const FIG={hold:1,rock:3,climb:3,neighbor:3,split:3};
+      const FIG={hold:.5,rock:3,climb:3,neighbor:3,split:3};
       parts[2].forEach((bar,m)=>{const deg=o.chords[m],ct=d=>[0,2,4].includes(((degree(o.key,d)-deg)%7+7)%7),root=d=>((degree(o.key,d)-deg)%7+7)%7===0;
         const opts=range(lo,hi).filter(ct).map(d=>{const v=[d];for(let x=d+1;v.length<3&&x<=d+7;x++)if(ct(x))v.push(x);return v})
           .filter(v=>v[2]<=hi&&(o.diff!==1||root(v[0])));
@@ -562,7 +562,7 @@ const sight=(()=>{
       /* the right hand plays a melody unless you chose a pattern for it */
       melody:o.hand!=="left"&&!want.right.p,mel:liking(),
       /* and with it, block chords in the left hand unless you chose a left-hand pattern */
-      lblock:o.hand==="both"&&!want.right.p&&!want.left.p,
+      lblock:o.hand!=="right"&&(want.left.p==="fam:Block chords"||o.hand==="both"&&!want.right.p&&!want.left.p),
       rpat,lpat:pats("left",lf).slice(0,1),handPicks:{right:want.right.p||want.right.r?1:0,left:want.left.p||want.left.r?1:0},
       values:o.hand==="left"?want.left.v:want.right.v,lvalues:want.left.v,
       /* a hand playing alone uses the rhythms meant for it */
@@ -689,7 +689,7 @@ const sight=(()=>{
   function rate(up){if(!ex)return;const o=ex.opts,tags=[...document.querySelectorAll("input[name=sr-tag]:checked")].map(e=>e.value);
     if(up===undefined){if(!rated)return;up=rated.up}
     const rec={t:rated?rated.t:Date.now(),up,tags,ai:!!o.ai,style:o.style||"",diff:o.diff,prog:o.prog,motifs:o.motifs||[],
-      ids:[...(o.melody?[]:o.rpat||[]),...(o.lblock&&o.melody?(o.blkFigs||[]).map(f=>"blk:"+f):o.lpat||[]),...(o.rhythms||[]),...(o.lrhythms||[]),"prog:"+o.prog,...(o.motifs||[]).flatMap(id=>["motif:"+id,"tune:"+id.split(":").slice(0,-1).join(":")])]};
+      ids:[...(o.melody?[]:o.rpat||[]),...(o.lblock?(o.blkFigs||[]).map(f=>"blk:"+f):o.lpat||[]),...(o.rhythms||[]),...(o.lrhythms||[]),"prog:"+o.prog,...(o.motifs||[]).flatMap(id=>["motif:"+id,"tune:"+id.split(":").slice(0,-1).join(":")])]};
     const all=ratings().filter(x=>!rated||x.t!==rated.t);all.push(rec);try{localStorage.setItem(RATE_KEY,JSON.stringify(all.slice(-500)))}catch(e){}
     if(typeof sharedRatings!=="undefined")sharedRatings.send(rec);
     rated=rec;q("up").classList.toggle("sel",up);q("down").classList.toggle("sel",!up);q("rated").textContent="Saved. Next exercises lean toward what you like."+(typeof sharedRatings!=="undefined"&&sharedRatings.on?" Shared anonymously so the app learns from everyone.":"")}
