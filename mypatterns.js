@@ -224,8 +224,11 @@ const myPatterns=(()=>{
     /* one chord, not a progression: its group is the chord's name (Carter), e.g. "major triad" */
     const prog=ch.length>1;
     /* and its name is how it was played: the inversion and the figure ("1st arpeggio up", "Root block") */
-    if(!prog){const one=prefix+ch[0].inv+" "+ch[0].fmt;return{r:one,l:bass,a:one,g:ch[0].kind,prog}}
-    return{r,l:bass,a:r,g:group+" "+nums,prog};
+    /* the description, chord by chord with its letter name: "D minor triad, 2nd inversion; G major triad, 1st inversion (arpeggio up)" */
+    const INVW={Root:"root position","1st":"1st inversion","2nd":"2nd inversion","3rd":"3rd inversion","9th":"9th in the bass","4th":"4th in the bass"};
+    const d=(prog?"Chords: ":"Chord: ")+ch.map(c=>PC[c.root]+" "+c.kind+", "+INVW[c.inv]+(c.fmt==="block"?"":" ("+c.fmt+")")).join("; ");
+    if(!prog){const one=prefix+ch[0].inv+" "+ch[0].fmt;return{r:one,l:bass,a:one,g:ch[0].kind,prog,d}}
+    return{r,l:bass,a:r,g:group+" "+nums,prog,d};
   }
   /* the key the notes fit best, preferring fewer sharps and flats */
   function guessKey(ms){let best=0,bs=-1;for(let f=-6;f<=6;f++){const sc=PL.scaleOf(f).map(x=>x%12),s=ms.filter(m=>sc.includes(m%12)).length*10-Math.abs(f);if(s>bs){bs=s;best=f}}return best}
@@ -311,7 +314,7 @@ const myPatterns=(()=>{
              in the root's own major key, where every note can be written */
           if(c===null)c=codeFor(p,pc,rootKey(pc));f("code").value=c||""}
         if(!T.hand)f("hand").value=p.hand;
-        if(!T.desc)f("desc").value=describeChords(p);
+        if(!T.desc)f("desc").value=(k!=="l"&&auto.d)||describeChords(p);
       }else{if(!T.name)f("name").value="";if(!T.code)f("code").value="";if(!T.desc)f("desc").value=""}
       checkCode(k);
       if(!T.rcode)f("rcode").value=rhythmFor(p)||"";
@@ -393,19 +396,21 @@ const myPatterns=(()=>{
       bpmOver=+(grp.find(x=>x.bpm)||{}).bpm||80;let an={};try{an=autoName(ps)||{}}catch(e){}bpmOver=0;
       if(!an.r||!an.g)continue;
       for(const x of grp){const lh=side(x)==="left"&&ps.length>1,name=lh?an.l:an.r;if(!name)continue;
-        const old=x.path.slice(1);if(old[old.length-1]===name&&(old.length>1?old[0]:"")===an.g)continue;
-        todo.push({id:x.id,name,group:an.g,old})}}
+        /* the right hand's description is rewritten chord by chord too */
+        const old=x.path.slice(1),desc=lh?undefined:an.d;
+        if(old[old.length-1]===name&&(old.length>1?old[0]:"")===an.g&&(desc===undefined||x.desc===desc))continue;
+        todo.push({id:x.id,name,group:an.g,old,desc,oldDesc:x.desc||""})}}
     if(dry)return todo;
     /* names stay unique within a group */
     const used=new Set(all.filter(x=>!todo.some(t=>t.id===x.id)).map(x=>x.path.slice(1).join("\u0001")));
     for(const t of todo){let n=t.name,i=2;while(used.has(t.group+"\u0001"+n))n=t.name+" "+(i++);used.add(t.group+"\u0001"+n);t.name=n}
-    try{localStorage.setItem(UNDO_KEY,JSON.stringify(todo.map(t=>({id:t.id,old:t.old}))))}catch(e){}
-    for(const t of todo)M.edit(t.id,{name:t.name,group:t.group});
+    try{localStorage.setItem(UNDO_KEY,JSON.stringify(todo.map(t=>({id:t.id,old:t.old,oldDesc:t.oldDesc}))))}catch(e){}
+    for(const t of todo)M.edit(t.id,{name:t.name,group:t.group,desc:t.desc});
     return todo;
   }
   function undoRename(){
     let u=[];try{u=JSON.parse(localStorage.getItem(UNDO_KEY)||"[]")}catch(e){}
-    for(const{id,old}of u)M.edit(id,{name:old[old.length-1],group:old.length>1?old[0]:""});
+    for(const{id,old,oldDesc}of u)M.edit(id,{name:old[old.length-1],group:old.length>1?old[0]:"",desc:oldDesc??undefined});
     try{localStorage.removeItem(UNDO_KEY)}catch(e){}return u.length;
   }
   function renameView(){let u=null;try{u=localStorage.getItem(UNDO_KEY)}catch(e){}$$("renameUndo").hidden=!u}
