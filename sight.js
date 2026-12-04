@@ -404,7 +404,9 @@ const sightGen=(()=>{
           if(f==="neighbor"){const r=root(v[0])?v:near1(pool.filter(x=>root(x[0]))),nb=[r[0],r[1]+1,r[2]+1];v=r;seq=notes.map((_,i)=>i%2&&fits(nb)?nb:r);if(n>2)seq[n-1]=r}
           else if(f==="rock"){const w=fits(up(v))?up(v):down(v);seq=notes.map((_,i)=>i%2?w:v)}
           else if(f==="split"){const r=near1(pool.filter(x=>root(x[0])).concat([v])),b=root(r[0])?r[0]:v.find(root)||v[0],low=b-7>=lo-2?b-7:b,top=[...r.filter(d=>d!==b)];seq=notes.map((_,i)=>i%2?top:[low])}
-          else if(f==="climb"){let dir=fits(up(up(v)))?up:down,x=v;seq=notes.map((_,i)=>{if(i){const y=dir(x);x=fits(y)?y:x}return x})}
+          else if(f==="climb"){const dir=fits(up(up(v)))?up:down,st=[v];for(let k=0;k<2;k++){const y=dir(st[st.length-1]);if(fits(y))st.push(y)}
+            /* up the inversions and back down again (0 1 2 1 0 1 ...), so a long bar never sits on the top chord */
+            const L=st.length,per=Math.max(1,2*L-2);seq=notes.map((_,i)=>{const k=i%per;return st[k<L?k:per-k]})}
           /* a figure with no room in this hand's range would just repeat the block: bass then chord instead */
           if(f!=="hold"&&seq.every(x=>x.join()===seq[0].join())){const b=v.find(root)!==undefined?v.find(root):v[0],low=b-7>=lo-2?b-7:b;seq=notes.map((_,i)=>i%2?v.filter(d=>d!==b):[low])}}
         notes.forEach((e,i)=>{e.d=[...seq[i]];e.alt=seq[i].map(()=>null)});prev=seq[n-1]||v})};
