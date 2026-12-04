@@ -48,7 +48,7 @@ const myPatterns=(()=>{
 <h3>Your patterns</h3><details id="mp-syncBox" style="text-align:left;margin:6px 0"><summary>☁ Same patterns in every browser: <span id="mp-syncState"></span></summary>
 <p><small>Type the same sync code in each browser you play in (piano computer, laptop, phone) and your saved patterns and rhythms stay the same in all of them. Keep the code to yourself: anyone with it can see and change the library.</small></p>
 <label>Sync code <input type="text" id="mp-syncCode" spellcheck="false" autocomplete="off" style="width:22em;font-family:ui-monospace,monospace"></label>
-<button id="mp-syncUse">Use this code</button><button id="mp-syncNew">Make a new code</button><button id="mp-syncOff">Stop syncing here</button><button id="mp-syncNow">Sync now</button><div id="mp-syncMsg"></div></details><div class="tabs" id="mp-logTabs"><button data-log="notes">Note patterns</button><button data-log="rhythms">Rhythm patterns</button><button data-log="both">Notes + rhythm</button></div><label>🔊 plays them in <select id="mp-hearKey">${PC.map((p,i)=>`<option value="${i}">${p} major</option>`).join("")}</select></label><div id="mp-list"></div>`;
+<button id="mp-syncUse">Use this code</button><button id="mp-syncNew">Make a new code</button><button id="mp-syncOff">Stop syncing here</button><button id="mp-syncNow">Sync now</button><div id="mp-syncMsg"></div></details><div class="tabs" id="mp-logTabs"><button data-log="notes">Note patterns</button><button data-log="rhythms">Rhythm patterns</button><button data-log="both">Notes + rhythm</button></div><label>🔊 plays them in <select id="mp-hearKey">${PC.map((p,i)=>`<option value="${i}">${p} major</option>`).join("")}</select></label><div><button id="mp-renameAll" title="Name every recorded chord progression the way we decided: the progression as the group, each chord with its type, inversion and figure as the name">Rename all in the progression style</button> <button id="mp-renameUndo" hidden>Undo the rename</button> <small id="mp-renameMsg"></small></div><div id="mp-list"></div>`;
   document.body.insertBefore(page,document.getElementById("saveBox"));
   $$("back").onclick=()=>go("home");
 
@@ -172,7 +172,9 @@ const myPatterns=(()=>{
       if(!c||c==="Unknown chord")return null;
       const nm=c.split("/")[0],r=nm.match(/^[A-G][♯♭]?/)[0],kind=KIND[nm.slice(r.length)],root=N.indexOf(r);
       const d=(Math.min(...ms)-root+120)%12,inv=d===0?"Root":d<=2?"9th":d<=4?"1st":d===5?"4th":d<=8?"2nd":"3rd";
-      return kind&&root>=0?{t:st[0].t,inv,kind,root,fmt:format(st),ms,pcs:new Set(ms.map(m=>m%12)).size}:null};
+      /* three neighbouring notes (C D Eb) played one at a time are a scale run, not an add9 chord without its 5th */
+      const fmt=format(st);if(/no 5th/.test(kind)&&fmt!=="block")return null;
+      return kind&&root>=0?{t:st[0].t,inv,kind,root,fmt,ms,pcs:new Set(ms.map(m=>m%12)).size}:null};
     /* the chords: keys struck together that make a chord are one; notes in between are read a measure at a time
        (4 beats at the BPM, from your first note), then half a measure, then a beat, until each part spells a chord */
     const beat=60000/(bpmOver||+$$("bpm").value||80),t0=R.steps[0].t,ch=[];let run=[];
@@ -195,7 +197,7 @@ const myPatterns=(()=>{
       if(best[n]===Infinity)return[null];const out=[];for(let j=n;j>0;j=from[j])out.unshift(got[j]);return out};
     const flush=()=>{if(run.length)ch.push(...split(run));run=[]};
     for(const s of R.steps){if(new Set(s.notes.map(x=>x.midi%12)).size>=3&&name([s])){flush();ch.push(name([s]))}else run.push(s)}flush();
-    if(ch.length<2||ch.some(c=>!c))return{};
+    if(!ch.length||ch.some(c=>!c))return{};
     /* the left hand under them */
     let bass="",prefix="";
     if(Ls.length){
@@ -219,7 +221,9 @@ const myPatterns=(()=>{
        its figure after it ("major triad Root arpeggio up, …"; nothing after a block chord) */
     const chords=ch.map(c=>c.kind+" "+c.inv+(c.fmt==="block"?"":" "+c.fmt)).join(", ");
     const r=prefix+chords;
-    return{r,l:bass,a:r,g:group+" "+nums};
+    /* one chord, not a progression: its group is the chord's name (Carter), e.g. "major triad" */
+    const prog=ch.length>1;
+    return{r,l:bass,a:r,g:prog?group+" "+nums:ch[0].kind,prog};
   }
   /* the key the notes fit best, preferring fewer sharps and flats */
   function guessKey(ms){let best=0,bs=-1;for(let f=-6;f<=6;f++){const sc=PL.scaleOf(f).map(x=>x%12),s=ms.filter(m=>sc.includes(m%12)).length*10-Math.abs(f);if(s>bs){bs=s;best=f}}return best}
@@ -367,6 +371,43 @@ const myPatterns=(()=>{
     $$("list").querySelectorAll("[data-hear]").forEach(b=>b.onclick=()=>{const p=find(b.dataset.hear);if(p)hearSaved(p,b.dataset.how==="both")});
   }
 
+
+  /* ---- renaming patterns saved before the progression style (Carter, 2026-12-04: "take all existing patterns and
+     name them the way we decided on") ----
+     Each recorded pattern is read again from the keys it kept (played), both hands of a pair together, and gets the
+     progression as its group ("triad I IV V I") and its chords as its name; a left hand of a pair gets the bass name.
+     Patterns that don't spell a chord progression, and measures saved from pieces, keep their names. The old names
+     are kept so the rename can be undone. */
+  const UNDO_KEY="myPatternsRenameUndo";
+  function stepsFromPlayed(q){return steps((q.played||[]).map(([midi,at,held,v,h])=>({midi,t:at,end:at+held,v,h,on:true})))}
+  function renameAll(dry){
+    const all=M.list().notes,todo=[],seen=new Set();
+    for(const p of all){if(seen.has(p.id)||p.src||!p.played||!p.played.length)continue;
+      const grp=p.pair?all.filter(x=>x.pair===p.pair&&!x.src&&x.played&&x.played.length):[p];grp.forEach(x=>seen.add(x.id));
+      const side=x=>x.hand==="left"?"left":x.hand==="right"?"right":"all";
+      const ps=grp.map(x=>({id:side(x),steps:stepsFromPlayed(x)}));
+      /* a left hand on its own is read for its chords, as there is no right hand over it */
+      if(ps.length===1&&ps[0].id==="left")ps[0].id="all";
+      bpmOver=+(grp.find(x=>x.bpm)||{}).bpm||80;let an={};try{an=autoName(ps)||{}}catch(e){}bpmOver=0;
+      if(!an.r||!an.g)continue;
+      for(const x of grp){const lh=side(x)==="left"&&ps.length>1,name=lh?an.l:an.r;if(!name)continue;
+        const old=x.path.slice(1);if(old[old.length-1]===name&&(old.length>1?old[0]:"")===an.g)continue;
+        todo.push({id:x.id,name,group:an.g,old})}}
+    if(dry)return todo;
+    /* names stay unique within a group */
+    const used=new Set(all.filter(x=>!todo.some(t=>t.id===x.id)).map(x=>x.path.slice(1).join("\u0001")));
+    for(const t of todo){let n=t.name,i=2;while(used.has(t.group+"\u0001"+n))n=t.name+" "+(i++);used.add(t.group+"\u0001"+n);t.name=n}
+    try{localStorage.setItem(UNDO_KEY,JSON.stringify(todo.map(t=>({id:t.id,old:t.old}))))}catch(e){}
+    for(const t of todo)M.edit(t.id,{name:t.name,group:t.group});
+    return todo;
+  }
+  function undoRename(){
+    let u=[];try{u=JSON.parse(localStorage.getItem(UNDO_KEY)||"[]")}catch(e){}
+    for(const{id,old}of u)M.edit(id,{name:old[old.length-1],group:old.length>1?old[0]:""});
+    try{localStorage.removeItem(UNDO_KEY)}catch(e){}return u.length;
+  }
+  function renameView(){let u=null;try{u=localStorage.getItem(UNDO_KEY)}catch(e){}$$("renameUndo").hidden=!u}
+
   /* ---- listening back ---- */
   function playTimeline(notes,len,msq){
     if(!window.learn||!learn.listen)return;stopHear();
@@ -417,7 +458,7 @@ const myPatterns=(()=>{
       const rhythm=toks.every(Boolean)?toks.join(" "):undefined;
       /* Carter's chord-progression name when the measure spells chords; otherwise the measure and hand */
       /* the group here is the piece, so the progression ("triad I IV V I") stays in front of the chords */
-      let name=(p.id==="left"&&ps.length>1?an.l:an.r&&an.g?an.g+" > "+an.r:an.r)||"";name=name?name+" (m. "+(mi+1)+")":"Measure "+(mi+1)+" ("+p.name.toLowerCase()+")";
+      let name=(p.id==="left"&&ps.length>1?an.l:an.r&&an.prog?an.g+" > "+an.r:an.r)||"";name=name?name+" (m. "+(mi+1)+")":"Measure "+(mi+1)+" ("+p.name.toLowerCase()+")";
       if(taken(name)){let i=2;while(taken(name+" "+i))i++;name=name+" "+i}
       const notes=p.steps.flatMap(s=>s.notes),t0=notes[0].t;
       const desc=[describeChords(p),"from "+group+", measure "+(mi+1)].filter(Boolean).join(" · ");
@@ -479,6 +520,12 @@ const myPatterns=(()=>{
     $$("syncNew").onclick=()=>{if(S.code()&&!confirm("Switch this browser to a new, empty shared library? Your patterns here are kept and copied into it."))return;S.use(S.newCode());syncView()};
     $$("syncOff").onclick=()=>{S.use("");syncView()};$$("syncNow").onclick=()=>S.sync();
     addEventListener("patternsync-status",syncView)}
+  $$("renameAll").onclick=()=>{const t=renameAll(true);
+    if(!t.length){$$("renameMsg").textContent="Nothing to rename: every recorded chord progression already has its progression name.";return}
+    if(!confirm("Rename "+t.length+" pattern"+(t.length>1?"s":"")+"?\n\n"+t.slice(0,8).map(x=>"“"+x.old.join(" › ")+"” → "+x.group+" › "+x.name).join("\n")+(t.length>8?"\n…":"")+"\n\nYou can undo it."))return;
+    const done=renameAll();$$("renameMsg").textContent="Renamed "+done.length+" pattern"+(done.length>1?"s":"")+".";renameView()};
+  $$("renameUndo").onclick=()=>{const n=undoRename();$$("renameMsg").textContent="Put back the old names of "+n+" pattern"+(n===1?"":"s")+".";renameView()};
+  renameView();
   $$("logTabs").onclick=e=>{const b=e.target.closest("button");if(b){log=b.dataset.log;list()}};
 
   function enter(){syncView();const b=document.getElementById("bpm");if(b&&+b.value)$$("bpm").value=b.value;list();draw()}
