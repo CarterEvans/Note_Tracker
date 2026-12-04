@@ -1,11 +1,11 @@
 /* Sight reading: you choose exactly what is on the page; checked with the Tempo mode engine */
 const sightGen=(()=>{
   const FIFTHS={C:0,G:1,D:2,A:3,E:4,F:-1,"B♭":-2,"E♭":-3,"A♭":-4},L="CDEFGAB",BASE=[0,2,4,5,7,9,11];
-  const CATS={single:"Single notes",intervals:"Intervals",chords:"Chords",inversions:"Inversions",progressions:"Chord progressions",mixed:"Mixed"};
+  const CATS={single:"Single notes",intervals:"Intervals",chords:"Chords",inversions:"Inversions",progressions:"Chord progressions",mixed:"Mixed",patterns:"Patterns"};
   const PROGS={"I–IV–V–I":[0,3,4,0],"I–V–vi–IV":[0,4,5,3],"ii–V–I":[1,4,0,0],"I–vi–IV–V":[0,5,3,4]};
   const IVS={1:"2nds",2:"3rds",3:"4ths",4:"5ths",5:"6ths",6:"7ths",7:"octaves"};
   const QUAL=["major","minor","minor","major","major","minor","diminished"];
-  const TYPE={1:"eighth",2:"quarter",4:"half",6:"half",8:"whole"},LEN={8:"whole",4:"half",2:"quarter",1:"eighth"};
+  const TYPE={1:"eighth",2:"quarter",3:"quarter",4:"half",6:"half",8:"whole"},LEN={8:"whole",4:"half",2:"quarter",1:"eighth"};
   const pick=a=>a[Math.random()*a.length|0],range=(a,b)=>[...Array(Math.max(0,b-a+1))].map((_,i)=>a+i);
   const dName=d=>L[d%7]+Math.floor(d/7);                      /* d counts white keys: C4 = 28 */
   const tonicStep=key=>L.indexOf(key[0]);
@@ -14,7 +14,9 @@ const sightGen=(()=>{
   const lengths=l=>l.map(x=>LEN[x]).join(", ");
   function describe(o){
     const hands=[o.hand!=="left"?"RH "+dName(o.right[0])+"–"+dName(o.right[1]):null,o.hand!=="right"?"LH "+dName(o.left[0])+"–"+dName(o.left[1]):null].filter(Boolean);
-    const parts=[hands.join(", "),o.key+" major",o.beats+"/4",lengths(o.lengths)+" notes"];
+    const parts=[hands.join(", "),o.key+" major",o.beats+"/4"];
+    if(o.cat==="patterns"){parts.push(o.prog);if(o.hand!=="right")parts.push("LH "+(o.lpat||[]).join(" / "));if(o.hand!=="left")parts.push("RH "+(o.rpat||[]).join(" / "));parts.push("rhythm "+(o.rhythms||[]).join(" / "));return parts.join(" · ")}
+    parts.push(lengths(o.lengths)+" notes");
     if(o.cat==="single")parts.push("jumps up to "+IVS[o.jump].replace(/s$/,""));
     if(o.cat==="intervals")parts.push(o.ivs.map(i=>IVS[i]).join(" ")+(o.together?" together":" one after another"));
     if(o.cat==="chords"||o.cat==="inversions"||o.cat==="mixed")parts.push([...o.quals,o.sevenths?"7ths":"triads"].join(" "));
@@ -51,6 +53,28 @@ const sightGen=(()=>{
       return bar.map(len=>({len,d:fixed||(kind==="single"?single():kind==="intervals"?interval(o.cat==="mixed"||o.together):kind==="inversions"?chord(o.invs):chord([0]))}));
     });
   }
+  /* Patterns category: rhythm cells fill each measure, and note patterns flow through them, across bar lines.
+     Each note pattern is placed on the root of the chord in force when it starts. */
+  function patterned(o,r,codes){
+    const [lo,hi]=r,full=o.beats*2,P=window.patternLib;
+    const pats=codes.map(code=>{const steps=P.parseNotes(code);return{code,steps,reach:P.reach(steps)}});
+    const cells=o.rhythms.map(code=>{const c=P.parseRhythm(code);return{code,c,len:c.reduce((t,x)=>t+x.len,0)}});
+    const events=[];
+    for(let m=0;m<o.measures;m++){let at=0;
+      while(at<full){const fits=cells.filter(x=>x.len<=full-at);
+        if(fits.length){const x=pick(fits);for(const c of x.c){events.push({m,at,len:c.len,rest:c.rest,r:x.code});at+=c.len}}
+        else{const l=full-at>=2?2:1;events.push({m,at,len:l,rest:false,r:"fill"});at+=l}}}
+    let cur=null,si=0,prev=lo+Math.floor((hi-lo)/2),inst=0;
+    for(const e of events){if(e.rest)continue;
+      if(!cur||si>=cur.steps.length){const p=pick(pats),deg=PROGS[o.prog][e.m%4];
+        /* prefer a root where the whole pattern fits the range; otherwise the one that goes outside it least */
+        const over=d=>Math.max(0,lo-(d+p.reach[0]))+Math.max(0,d+p.reach[1]-hi);
+        const roots=range(lo-p.reach[1]-7,hi-p.reach[0]+7).filter(d=>degree(o.key,d)===deg&&d+p.reach[0]>=5&&d+p.reach[1]<=56);
+        if(!roots.length)throw Error("The pattern "+p.code+" doesn't fit on the keyboard.");
+        const root=roots.sort((a,b)=>over(a)-over(b)||Math.abs(a-prev)-Math.abs(b-prev))[0];cur={...p,root};si=0;inst++;prev=root}
+      const st=cur.steps[si++];e.d=st.map(n=>cur.root+n.step);e.alt=st.map(n=>n.alter);e.p=cur.code;e.i=inst}
+    return range(0,o.measures-1).map(m=>events.filter(e=>e.m===m));
+  }
   function bars(o){
     const full=o.beats*2,allowed=o.lengths.map(l=>l===8&&full===6?6:l);
     return range(1,o.measures).map(()=>{const out=[];let left=full;
@@ -60,23 +84,34 @@ const sightGen=(()=>{
       return out});
   }
   function generate(o){
-    if(!o.lengths.length)throw Error("Choose at least one note length.");
+    const pat=o.cat==="patterns";
+    if(pat){if(!(o.rhythms||[]).length)throw Error("Choose at least one rhythm.");
+      if(o.hand!=="right"&&!(o.lpat||[]).length)throw Error("Choose at least one left-hand pattern.");
+      if(o.hand!=="left"&&!(o.rpat||[]).length)throw Error("Choose at least one right-hand pattern.")}
+    else if(!o.lengths.length)throw Error("Choose at least one note length.");
     if(o.cat==="intervals"&&!o.ivs.length)throw Error("Choose at least one interval.");
     if(["chords","inversions","mixed"].includes(o.cat)&&!o.quals.length)throw Error("Choose at least one chord type.");
     if(o.cat==="inversions"&&!o.invs.filter(i=>i<(o.sevenths?4:3)).length)throw Error("Choose at least one inversion.");
-    const full=o.beats*2,rh=bars(o),lh=o.cat==="progressions"||o.cat==="chords"||o.cat==="inversions"?rh:bars(o);
-    const parts={1:o.hand!=="left"?hand(o,o.right,rh):null,2:o.hand!=="right"?hand(o,o.left,lh):null};
+    const full=o.beats*2,rh=pat?null:bars(o),lh=pat?null:o.cat==="progressions"||o.cat==="chords"||o.cat==="inversions"?rh:bars(o);
+    const parts=pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat):null}
+      :{1:o.hand!=="left"?hand(o,o.right,rh):null,2:o.hand!=="right"?hand(o,o.left,lh):null};
     const clef=s=>{const r=s===1?o.right:o.left;return(r[0]+r[1])/2>=27?["G",2]:["F",4]};
     const extra=o.extra&&["single","intervals","mixed"].includes(o.cat);
-    const noteXML=(d,len,staff,chord)=>{let alter=keyAlter(o.key,d),shown="";
-      if(extra&&!chord&&Math.random()<.15){const a=alter===0?pick([1,-1]):0;alter=a;shown=`<accidental>${a===1?"sharp":a===-1?"flat":"natural"}</accidental>`}
-      return`<note>${chord?"<chord/>":""}<pitch><step>${L[d%7]}</step>${alter?`<alter>${alter}</alter>`:""}<octave>${Math.floor(d/7)}</octave></pitch><duration>${len}</duration><voice>${staff===1?1:5}</voice><type>${TYPE[len]}</type>${len===6?"<dot/>":""}${shown}<staff>${staff}</staff></note>`};
-    const staffXML=(s,m)=>parts[s]?parts[s][m].map(n=>n.d.map((d,i)=>noteXML(d,n.len,s,i>0)).join("")).join(""):`<note><rest measure="yes"/><duration>${full}</duration><voice>${s===1?1:5}</voice><staff>${s}</staff></note>`;
+    const acc=a=>`<accidental>${a===1?"sharp":a===-1?"flat":"natural"}</accidental>`;
+    /* tags: "measure|beat|midi|left" -> [note pattern, rhythm, pattern number], for scoring each pattern */
+    const tags={},PC=[0,2,4,5,7,9,11],midiOf=(d,alter)=>(Math.floor(d/7)+1)*12+PC[d%7]+alter;
+    const noteXML=(d,len,staff,chord,shift=0,tag=null)=>{let alter=keyAlter(o.key,d),shown="";
+      if(shift){alter+=shift;shown=acc(alter)}
+      else if(extra&&!chord&&Math.random()<.15){const a=alter===0?pick([1,-1]):0;alter=a;shown=acc(a)}
+      if(tag)tags[tag.m+"|"+Math.round(tag.at/2*100)/100+"|"+midiOf(d,alter)+"|"+(staff>1?1:0)]=[tag.p,tag.r,tag.i];
+      return`<note>${chord?"<chord/>":""}<pitch><step>${L[d%7]}</step>${alter?`<alter>${alter}</alter>`:""}<octave>${Math.floor(d/7)}</octave></pitch><duration>${len}</duration><voice>${staff===1?1:5}</voice><type>${TYPE[len]}</type>${len===6||len===3?"<dot/>":""}${shown}<staff>${staff}</staff></note>`};
+    const restXML=(len,s)=>`<note><rest/><duration>${len}</duration><voice>${s===1?1:5}</voice><type>${TYPE[len]}</type>${len===6||len===3?"<dot/>":""}<staff>${s}</staff></note>`;
+    const staffXML=(s,m)=>parts[s]?parts[s][m].map(n=>n.rest?restXML(n.len,s):n.d.map((d,i)=>noteXML(d,n.len,s,i>0,n.alt?n.alt[i]:0,n.p?n:null)).join("")).join(""):`<note><rest measure="yes"/><duration>${full}</duration><voice>${s===1?1:5}</voice><staff>${s}</staff></note>`;
     let out="";for(let m=0;m<o.measures;m++){
       const attrs=m===0?`<attributes><divisions>2</divisions><key><fifths>${FIFTHS[o.key]}</fifths></key><time><beats>${o.beats}</beats><beat-type>4</beat-type></time><staves>2</staves>${[1,2].map(s=>`<clef number="${s}"><sign>${clef(s)[0]}</sign><line>${clef(s)[1]}</line></clef>`).join("")}</attributes>`:"";
       out+=`<measure number="${m+1}">${attrs}${staffXML(1,m)}<backup><duration>${full}</duration></backup>${staffXML(2,m)}</measure>`}
     const xml=`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${out}</part></score-partwise>`;
-    return{xml,opts:o,label:describe(o),beats:o.beats,score:parseScore(xml)};
+    return{xml,opts:o,label:describe(o),beats:o.beats,score:parseScore(xml),tags:pat?tags:null};
   }
   return{generate,describe,CATS,PROGS,IVS,FIFTHS,dName};
 })();
@@ -89,11 +124,12 @@ const sight=(()=>{
   const WHITE=[];for(let d=5;d<=56;d++)WHITE.push(d);   /* A0 to C8 */
   const noteOptions=sel=>WHITE.map(d=>`<option value="${d}"${d===sel?" selected":""}>${G.dName(d)}${d===28?" (middle C)":""}</option>`).join("");
   const checks=(name,list,on)=>list.map(([v,t])=>`<label><input type="checkbox" name="sr-${name}" value="${v}"${on.includes(v)?" checked":""}> ${t}</label>`).join("");
+  const PL=window.patternLib,patChecks=(name,side,on)=>checks(name,PL.NOTES.filter(p=>p.hand===side||p.hand==="any").map(p=>[p.code,PL.name(p)]),on).replace(/<\/label><label>/g,"</label><br><label>");
   const handBox=(h,title,lo,hi)=>`<fieldset id="sr-${h}Box"><legend>${title}</legend><label>One octave <select id="sr-${h}Oct"><option value="">custom</option>${[1,2,3,4,5,6,7].map(o=>`<option value="${o}">C${o} to C${o+1}${o===4?" (from middle C)":""}</option>`).join("")}</select></label><br><label>Lowest <select id="sr-${h}Lo">${noteOptions(lo)}</select></label><label>Highest <select id="sr-${h}Hi">${noteOptions(hi)}</select></label></fieldset>`;
   $("srSetupBody").innerHTML=`<div class="cards"><fieldset><legend>What to read</legend><label>Category <select id="sr-cat">${Object.entries(G.CATS).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label><br>
   <label>Hands <select id="sr-hand"><option value="right">right hand</option><option value="left">left hand</option><option value="both">both hands</option></select></label><br>
   <label>Key <select id="sr-key">${Object.keys(G.FIFTHS).map(k=>`<option value="${k}">${k} major</option>`).join("")}</select></label><label>Time <select id="sr-sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><br>
-  <label>Measures <select id="sr-count"><option>4</option><option selected>8</option><option>16</option></select></label><br><b>Note lengths</b><br>${checks("len",[["8","whole"],["4","half"],["2","quarter"],["1","eighth"]],["4","2"])}</fieldset>
+  <label>Measures <select id="sr-count"><option>4</option><option selected>8</option><option>16</option></select></label><br><div data-for="single intervals chords inversions progressions mixed"><b>Note lengths</b><br>${checks("len",[["8","whole"],["4","half"],["2","quarter"],["1","eighth"]],["4","2"])}</div></fieldset>
   ${handBox("right","Right hand range",28,35)}${handBox("left","Left hand range",21,28)}
   <fieldset id="sr-opts"><legend>Category settings</legend>
   <div data-for="single mixed"><label>Largest jump <select id="sr-jump">${Object.entries(G.IVS).map(([v,t])=>`<option value="${v}">${t.replace(/s$/,"")}</option>`).join("")}</select></label></div>
@@ -102,22 +138,23 @@ const sight=(()=>{
   <div data-for="chords inversions mixed"><b>Chord types</b><br>${checks("qual",[["major","major"],["minor","minor"],["diminished","diminished"]],["major","minor"])}</div>
   <div data-for="chords inversions progressions mixed"><label><input type="checkbox" id="sr-sevenths"> Seventh chords (instead of triads)</label></div>
   <div data-for="inversions"><b>Inversions</b><br>${checks("inv",[["0","root"],["1","1st"],["2","2nd"],["3","3rd (7ths)"]],["0","1","2"])}</div>
-  <div data-for="progressions"><label>Progression <select id="sr-prog">${Object.keys(G.PROGS).map(p=>`<option>${p}</option>`).join("")}</select></label><br><label><input type="checkbox" id="sr-closest" checked> Use the closest inversions</label></div></fieldset>
+  <div data-for="progressions patterns"><label>Progression <select id="sr-prog">${Object.keys(G.PROGS).map(p=>`<option>${p}</option>`).join("")}</select></label><br><span data-for="progressions"><label><input type="checkbox" id="sr-closest" checked> Use the closest inversions</label></span></div>
+  <div data-for="patterns" class="pats"><div id="sr-lpatBox"><b>Left-hand patterns</b><br>${patChecks("lpat","left",["[1 8] 3' 5' 8'"])}</div><div id="sr-rpatBox"><b>Right-hand patterns</b><br>${patChecks("rpat","right",["1 2 3 4 5"])}</div><b>Rhythms</b><br>${checks("rhy",PL.RHYTHMS.map(r=>[r.code,PL.name(r)]),["q","q e e"]).replace(/<\/label><label>/g,"</label><br><label>")}<small>Patterns follow the chord progression and may run across bar lines. Any pattern can be played to any rhythm. A pattern goes a little outside your note range when it doesn't fit inside it.</small></div></fieldset>
   <fieldset><legend>Practice</legend><label>BPM <input id="sr-bpm" type="number" min="30" max="160" value="60"></label><label><input type="checkbox" id="sr-metro" checked> Metronome</label><label><input type="checkbox" id="sr-inf"> ∞ Infinite mode (new music until you stop)</label><br><label>Look first <select id="sr-look"><option value="0">no</option><option value="10" selected>10 s</option><option value="30">30 s</option></select></label><br><label><input type="checkbox" id="sr-live" checked> Live feedback</label><label><input type="checkbox" id="sr-names"> Note names afterward</label><br><label>Timing adjust (ms) <input id="sr-adj" type="number" step="10" value="0"></label></fieldset></div>
   <div id="sr-summary"></div><button id="sr-open" class="big">Practice ›</button><div id="sr-warn"></div>`;
-  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","bpm","look","adj"],TICKS=["inf","extra","sevenths","closest","metro","live","names"],GROUPS=["len","iv","qual","inv"];
+  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","bpm","look","adj"],TICKS=["inf","extra","sevenths","closest","metro","live","names"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy"];
   const ticked=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)].filter(e=>e.checked).map(e=>e.value);
   q("jump").value="2";q("hand").value="right";q("rightOct").value="4";q("leftOct").value="3";
   try{const p=JSON.parse(localStorage.getItem("srPrefs"));if(p){for(const f of FIELDS)if(p[f]!==undefined)q(f).value=p[f];for(const f of TICKS)if(p[f]!==undefined)q(f).checked=p[f];for(const g of GROUPS)if(p[g])document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=p[g].includes(e.value))}}catch(e){}
   function save(){const p={};for(const f of FIELDS)p[f]=q(f).value;for(const f of TICKS)p[f]=q(f).checked;for(const g of GROUPS)p[g]=ticked(g);try{localStorage.setItem("srPrefs",JSON.stringify(p))}catch(e){}}
   function options(){
     const span=h=>{const a=+q(h+"Lo").value,b=+q(h+"Hi").value;return[Math.min(a,b),Math.max(a,b)]};
-    return{cat:q("cat").value,hand:q("hand").value,key:q("key").value,beats:+q("sig").value,measures:+q("count").value,lengths:ticked("len").map(Number),right:span("right"),left:span("left"),jump:+q("jump").value,ivs:ticked("iv").map(Number),together:q("together").value==="1",extra:q("extra").checked,quals:ticked("qual"),sevenths:q("sevenths").checked,invs:ticked("inv").map(Number),prog:q("prog").value,closest:q("closest").checked};
+    return{cat:q("cat").value,hand:q("hand").value,key:q("key").value,beats:+q("sig").value,measures:+q("count").value,lengths:ticked("len").map(Number),right:span("right"),left:span("left"),jump:+q("jump").value,ivs:ticked("iv").map(Number),together:q("together").value==="1",extra:q("extra").checked,quals:ticked("qual"),sevenths:q("sevenths").checked,invs:ticked("inv").map(Number),prog:q("prog").value,closest:q("closest").checked,lpat:ticked("lpat"),rpat:ticked("rpat"),rhythms:ticked("rhy")};
   }
   function refresh(){
     const c=q("cat").value,h=q("hand").value;
-    $("sr-opts").querySelectorAll("[data-for]").forEach(e=>e.hidden=!e.dataset.for.split(" ").includes(c));
-    q("rightBox").hidden=h==="left";q("leftBox").hidden=h==="right";
+    $("srSetupBody").querySelectorAll("[data-for]").forEach(e=>e.hidden=!e.dataset.for.split(" ").includes(c));
+    q("rightBox").hidden=q("rpatBox").hidden=h==="left";q("leftBox").hidden=q("lpatBox").hidden=h==="right";
     q("summary").textContent=G.CATS[c]+": "+G.describe(options());q("warn").textContent="";
   }
   $("srSetupBody").addEventListener("change",e=>{const m=e.target.id.match(/^sr-(right|left)(Oct|Lo|Hi)$/);
@@ -151,7 +188,8 @@ const sight=(()=>{
           if(!q("live").checked)for(const w of wrong)ghost(view,w,at.opts.hand);
           if(!r.expected||!(r.correct+r.wrong+r.extra)){q("msg").textContent="No playing was detected, so nothing was saved.";return}
           /* only the first full try at an exercise counts as sight reading */
-          let info=null;if(!at.tried&&(r.correct||r.wrong||r.extra)){at.tried=true;info=stats.addSight({opts:at.opts,cat:at.opts.cat,label:at.label,hand:at.opts.hand,key:at.opts.key,bpm,look},r)}
+          let info=null;if(!at.tried&&(r.correct||r.wrong||r.extra)){at.tried=true;const pat=at.tags?r.notes.map(n=>at.tags[n[0]+"|"+Math.round(n[6]*100)/100+"|"+n[1]+"|"+n[2]]||0):undefined;
+            info=stats.addSight({opts:at.opts,cat:at.opts.cat,label:at.label,hand:at.opts.hand,key:at.opts.key,bpm,look,pat},r)}
           q("review").innerHTML=resultHTML(r,at.tried&&!info?"Retry (not counted in sight-reading stats)":"First read")+(info?info.html:"")+(q("names").checked?names():"");
           if(q("inf").checked&&!r.partial&&(r.correct||r.wrong||r.extra)){const last=r.accuracy;if(info&&info.praise)stats.cheer(info.praise);
             again=setTimeout(()=>{again=null;if(fresh())drawn.then(()=>{if(mode==="sight"&&onStage()&&!run){start();q("msg").textContent="Last one: "+last+"%. Next exercise. Press Stop to finish."}})},900);q("go").textContent="■ Stop";return}
@@ -167,7 +205,7 @@ const sight=(()=>{
   function preset(o){
     screen(false);
     if(o.opts){const s=o.opts;for(const[f,v]of[["cat",s.cat],["hand",s.hand],["key",s.key],["sig",s.beats],["count",s.measures],["jump",s.jump],["together",s.together?"1":"0"],["prog",s.prog],["rightLo",s.right[0]],["rightHi",s.right[1]],["leftLo",s.left[0]],["leftHi",s.left[1]]])q(f).value=v;
-      for(const f of["extra","sevenths","closest"])q(f).checked=s[f];for(const[g,v]of[["len",s.lengths],["iv",s.ivs],["qual",s.quals],["inv",s.invs]])document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=v.map(String).includes(e.value));q("rightOct").value=q("leftOct").value=""}
+      for(const f of["extra","sevenths","closest"])q(f).checked=s[f];for(const[g,v]of[["len",s.lengths],["iv",s.ivs],["qual",s.quals],["inv",s.invs],["lpat",s.lpat],["rpat",s.rpat],["rhy",s.rhythms]])if(v)document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=v.map(String).includes(e.value));q("rightOct").value=q("leftOct").value=""}
     else{q("cat").value=o.cat;q("hand").value=o.hand;if(o.lo!==undefined){q(o.hand+"Lo").value=o.lo;q(o.hand+"Hi").value=o.hi;q(o.hand+"Oct").value=""}}
     refresh();save();q("warn").textContent="Filled in from your practice suggestion."}
   return{preset,enter(){if(onStage()&&ex)draw()},

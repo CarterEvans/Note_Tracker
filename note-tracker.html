@@ -20,7 +20,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 .stageSheet.osmd{flex:1;min-height:0;max-height:none;margin:4px 8px;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;user-select:none}.stageSheet::-webkit-scrollbar{display:none}
 .stagePiano #scroll{margin:0;overflow:hidden}.stagePiano #piano{min-width:0;width:100%;height:var(--ph)}
 .panel{position:absolute;right:8px;top:100px;bottom:calc(var(--ph) + 8px);width:min(430px,calc(100% - 16px));overflow:auto;background:#1e222d;border:1px solid #555;border-radius:12px;padding:10px;z-index:6;box-shadow:0 8px 30px #000a}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px;align-items:start;text-align:left}.cards label{display:inline-block;margin:0 10px 0 0;line-height:2.4}.cards select,.cards input[type=number]{font:inherit;padding:6px}.cards input[type=number]{width:70px}fieldset small{display:block;color:#aaa;line-height:1.4;margin-top:4px}#sr-summary{margin:12px;color:#9fc3ff}#sr-warn,#pr-note{color:#ffc66d;min-height:20px}.topRow{display:flex}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px;align-items:start;text-align:left}.cards label{display:inline-block;margin:0 10px 0 0;line-height:2.4}.cards select,.cards input[type=number]{font:inherit;padding:6px}.cards input[type=number]{width:70px}fieldset small{display:block;color:#aaa;line-height:1.4;margin-top:4px}#sr-summary{margin:12px;color:#9fc3ff}.cards .pats label{line-height:1.5;margin:3px 0}.pats b{display:inline-block;margin-top:6px}#sr-warn,#pr-note{color:#ffc66d;min-height:20px}.topRow{display:flex}
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;margin-bottom:8px}.tabs button.sel{background:#3b5fa8}button.pick{display:block;width:100%;text-align:left}button.pick small{display:block;color:#aaa}#statsBody td,#statsBody th{padding:6px 8px}
 .ghost{position:absolute;pointer-events:none}.ghost.head{background:#e0242c;border-radius:50%;transform:rotate(-20deg)}.ghost.ledger{background:#e0242c}.ghost.sign{color:#e0242c;font-weight:700;text-align:center}.ghostName{color:#d92d35;font-weight:700;font-style:normal}
 @media (min-width:900px){#songSetup{max-width:1200px;margin:0 auto}#sightpage #srSetup{max-width:1200px;margin:0 auto}#sheetBox,#srSheet{user-select:none}}
@@ -421,6 +421,6 @@ render();drawScore();center();
 <script src="learn.js"></script>
 <script src="practice.js"></script>
 <script src="music.js"></script>
-<script src="sight.js"></script>
+<script src="patternlib.js"></script><script src="sight.js"></script>
 <script src="improv.js"></script>
 </body></html>
