@@ -89,7 +89,7 @@ You confirmed that the piano playback worked and the sheet music appears.
 - [ ] 8.1 Music practice: Setup screen, **Practice ›**, **‹ Setup**, speed and metronome on the practice screen, full screen.
 - [ ] 8.2 Sight reading: each category, your own note ranges, **Next** keeps settings.
 - [ ] 8.3 Wrong notes appear in red at the right place on the real sheet music.
-- [ ] 8.4 Statistics > **What to practise**: **Set it up** fills in a sensible exercise.
+- [ ] 8.4 Statistics > **What to practice**: **Set it up** fills in a sensible exercise.
 - [ ] 8.5 Statistics: graphs per song and exercise; **Filter**, saved views, **Export spreadsheet**, **My graph**.
 - [ ] 8.6 **Follow tempo changes** with Merry-Go-Round of Life (measures 49-50 are faster).
 
@@ -118,7 +118,7 @@ Press Ctrl+F5 first.
 - [ ] Statistics → Sight reading: try the filters and the "By ..." sections.
 - [ ] Statistics → a song: change hand, measures and speed; check the coloured spots and speed findings.
 - [ ] Statistics → Intervals: pick an interval and check the 88-key picture.
-- [ ] What to practise: suggestions match how you play now.
+- [ ] What to practice: suggestions match how you play now.
 - [ ] Filter tab: delete one try (✕), then a filtered group. Try "Download backup, then delete".
 
 ## 10. Learn mode
@@ -146,11 +146,11 @@ Press Ctrl+F5 first.
 - [ ] Sight reading → Patterns: tick **Blend motifs** and check that new figures appear (halves joined, backwards, upside down, moved up).
 - [ ] Hands: both hands, tick **Both hands share the rhythm**. Both hands now play on the same beats.
 - [ ] After a few first reads: Statistics → 🧩 Patterns shows a pattern × rhythm grid. Try Families, Groups and Exact patterns, and each hand.
-- [ ] What to practise lists a weak pattern once one is clearly behind, and **Set it up** opens Patterns with only that pattern and rhythm.
+- [ ] What to practice lists a weak pattern once one is clearly behind, and **Set it up** opens Patterns with only that pattern and rhythm.
 
 ## 13. Pattern recognition in songs, free play and improv
 - [ ] Statistics → 🧩 Patterns → "Patterns found in your pieces" lists patterns for every piece, including one you've just added.
-- [ ] Practise a song, then pick the **Songs** source: its patterns get scores.
+- [ ] Practice a song, then pick the **Songs** source: its patterns get scores.
 - [ ] Free play: set the BPM, play an arpeggio (C E G C) or an Alberti bass (C G E G) a few times, pause for 2 seconds, then check the **Free play** source.
 - [ ] Jazz improv: play a walking bass or a shell voicing, then check the **Jazz improv** source.
 
@@ -248,4 +248,4 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Play a wrong note, skip a note, pause in a measure: Stop lists those measures under "Measures you miss most often" (red after repeated trouble). Coloured outlines stay on the sheet next time.
 - [ ] Hold the sustain pedal down the whole time (or have someone play that way): notes are still found and judged, the report says how many notes were heard and lists measures where the pedal never lifted.
 - [ ] A section written twice (e.g. the Minuet's opening) may show as either copy until the music differs; check it doesn't count false mistakes there.
-- [ ] **＋ Save as a pattern to practise**: the measure appears in Carter created patterns with ⚑ Needs practice (named in Carter's progression format when the measure spells chords), in Statistics → What to practise as "Needs practice", and **Practise in Sight reading ›** ticks just that pattern.
+- [ ] **＋ Save as a pattern to practice**: the measure appears in Carter created patterns with ⚑ Needs practice (named in Carter's progression format when the measure spells chords), in Statistics → What to practice as "Needs practice", and **Practice in Sight reading ›** ticks just that pattern.

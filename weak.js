@@ -1,4 +1,4 @@
-/* Weak points: looks at recent tries and suggests what to practise */
+/* Weak points: looks at recent tries and suggests what to practice */
 const weak=(()=>{
   const avg=a=>a.reduce((x,y)=>x+y,0)/a.length,pct=v=>Math.round(v)+"%",L="CDEFGAB";
   const HAND={R:"right",L:"left"};
@@ -38,7 +38,7 @@ const weak=(()=>{
     for(const[k,l]of groups(analysis.answers(data.intervals||[]).filter(x=>x.low!==null),x=>x.name+"|"+x.low)){const x=analysis.level(l,v=>100*v.ok,8,30).slice(-8);if(x.length>=4){const s=100*avg(x.map(v=>v.ok));if(s<60){const[n,low]=k.split("|");add(70-s,"Interval placement",n+" from "+analysis.noteName(+low),pct(s)+" right first try over the last "+x.length+" from there.",{type:"interval",set:x[x.length-1].set})}}}
     /* early or late */
     const timed=[...(data.songs||[]),...(data.sight||[])].filter(a=>a.correct>=4).sort((a,b)=>a.date-b.date).slice(-10);
-    if(timed.length>=3){const b=avg(timed.map(a=>a.bias));if(Math.abs(b)>=60)add(Math.min(40,Math.abs(b)/5),"Timing","You tend to play "+(b<0?"early":"late"),"About "+Math.round(Math.abs(b))+" ms "+(b<0?"ahead of":"behind")+" the beat across your last "+timed.length+" tries. Practise with the metronome. If it feels on the beat, change Timing adjust instead.",null)}
+    if(timed.length>=3){const b=avg(timed.map(a=>a.bias));if(Math.abs(b)>=60)add(Math.min(40,Math.abs(b)/5),"Timing","You tend to play "+(b<0?"early":"late"),"About "+Math.round(Math.abs(b))+" ms "+(b<0?"ahead of":"behind")+" the beat across your last "+timed.length+" tries. Practice with the metronome. If it feels on the beat, change Timing adjust instead.",null)}
     /* weak notes, from songs and sight reading */
     const rows=[...(data.songs||[]),...(data.sight||[])].filter(a=>a.notes).sort((a,b)=>a.date-b.date).slice(-60).flatMap(a=>a.notes);
     if(rows.length>=20){const base=100*avg(rows.map(n=>n[3]));
@@ -63,7 +63,7 @@ const weak=(()=>{
   function needsPractice(){
     if(!window.patternLib||!patternLib.mine)return[];
     return patternLib.mine.list().notes.filter(p=>p.needs).slice(-5).map(p=>({severity:30,kind:"Needs practice",title:p.path[p.path.length-1]+", "+(p.hand==="left"?"left":"right")+" hand",
-      why:(p.src&&p.src.name?"A problem spot in "+p.src.name+", measure "+(p.src.m+1)+". ":"")+"Drill it as a pattern in sight reading. Mark it practised under Carter created patterns once it's easy.",action:{type:"minePattern",id:p.id}}));
+      why:(p.src&&p.src.name?"A problem spot in "+p.src.name+", measure "+(p.src.m+1)+". ":"")+"Drill it as a pattern in sight reading. Mark it practiced under Carter created patterns once it's easy.",action:{type:"minePattern",id:p.id}}));
   }
   async function mount(box,data){
     await library.ready();if(!box.isConnected)return;

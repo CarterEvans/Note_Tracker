@@ -211,7 +211,7 @@ function drawGhost(view,g){
     if(s.sign)add("sign",x*u-1.3*u,y(s.d)-u,1.2*u,2*u,s.sign);
   }catch(e){}
 }
-/* pick the staff: the practised hand, otherwise whichever hand's nearby notes are closest in pitch */
+/* pick the staff: the practiced hand, otherwise whichever hand's nearby notes are closest in pitch */
 function ghost(view,{m,midi,rel},hand="both"){
   if(!view||!view.score||!view.score.measures[m])return;const bar=view.score.measures[m];
   let staff=hand==="right"?1:hand==="left"?2:0;

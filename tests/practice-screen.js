@@ -1,6 +1,6 @@
 /* Checks the one practice screen (Carter, 2026-12-04): the metronome switch picks timed practice or your own pace, the
    whole piece at your own pace with problem spots on follows you anywhere, problem spots are logged in the background
-   while practising a section, the switches (live feedback, sheet size, piano plays) stay in step with setup, and the
+   while practicing a section, the switches (live feedback, sheet size, piano plays) stay in step with setup, and the
    piano plays the other hand at your own pace. Run with: node tests/practice-screen.js (needs Playwright with Chromium). */
 const {chromium}=require('playwright');const path=require('path');const ROOT=path.join(__dirname,'..');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
@@ -35,7 +35,7 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   q("go").click();await w(100);const d=JSON.parse(localStorage.getItem("pianoSpots")||"{}")["minuet|right"];out.bgLogged=d&&Object.keys(d.m);
   if(!d||!d.m[2]||!d.m[2].wrong)bad("background problem spots didn't log the wrong note in measure 3");
   q("whole2").click();out.whole=q("sect").textContent;if(out.whole!=="Whole piece")bad("✕ didn't go back to the whole piece");
-  ch("metro2",false);q("go").click();await w(50);tap(4);await w(50);out.clickWhilePlaying=[q("from").value,q("to").value,q("beat").textContent];if(q("from").value!=="5"||!/Measure 5/.test(q("beat").textContent))bad("clicking a measure while practising didn't move there: "+out.clickWhilePlaying);q("go").click();await w(50);q("whole2").click();
+  ch("metro2",false);q("go").click();await w(50);tap(4);await w(50);out.clickWhilePlaying=[q("from").value,q("to").value,q("beat").textContent];if(q("from").value!=="5"||!/Measure 5/.test(q("beat").textContent))bad("clicking a measure while practicing didn't move there: "+out.clickWhilePlaying);q("go").click();await w(50);q("whole2").click();
   q("spots").click();out.spotsPanel=document.getElementById("prReview").innerText.slice(0,120);if(!/Problem spots/.test(out.spotsPanel))bad("Problem spots button shows nothing");
   /* switches stay in step with setup */
   ch("live2",false);ch("size2","1.2");ch("play2","left");out.sync=[q("live").checked,q("size").value,q("play").value];if(q("live").checked||q("size").value!=="1.2"||q("play").value!=="left")bad("switches not in step with setup");
