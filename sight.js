@@ -367,6 +367,26 @@ const sightGen=(()=>{
     const lSong=plan&&o.hand!=="right"?song(2,o.left,o.lpat,null,{a:o.lrhythms||o.rhythms,b:o.lrhythms||o.rhythms},!o.sync,o.sync&&rSong?rSong.tmpl:null):null;
     const parts=plan?{1:rSong&&rSong.bars,2:lSong&&lSong.bars}:pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat,rhy()):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat,rhy(o.lrhythms)):null}
       :{1:o.hand!=="left"?hand(o,o.right,rh):null,2:o.hand!=="right"?hand(o,o.left,lh):null};
+    /* a melody the app wrote is filled out with block chords: on strong beats and long notes, chord tones are added
+       under the melody note (one on easy, two on medium and hard), within an octave and above the left hand */
+    if(plan&&o.melody&&parts[1]){const lhTop=o.hand==="both"?o.left[1]:-99,extraN=o.diff===1?1:2;
+      parts[1].forEach((bar,m)=>bar.forEach(e=>{if(e.rest||!e.d||e.d.length!==1||(e.alt&&e.alt[0]!==null&&e.alt[0]!==undefined))return;
+        const strong=near(e.at,0)||(!(o.diff===1)&&o.beats===4&&near(e.at,4))||e.cad;if(!strong||e.len<2)return;
+        const top=e.d[0],deg=o.chords[m],ct=d=>[0,2,4].includes(((degree(o.key,d)-deg)%7+7)%7);
+        const under=range(top-7,top-2).filter(d=>ct(d)&&d>lhTop+1&&degree(o.key,d)!==degree(o.key,top)).sort((a,b)=>b-a).slice(0,extraN);
+        if(under.length){e.d=[top,...under];e.alt=e.d.map(()=>null)}}))}
+    /* a clear bass: notes sounding together low down need room. Below these MIDI notes an interval of that many
+       semitones turns muddy (the usual low interval limits), so the upper note moves up an octave or is left out */
+    const LIL={1:52,2:51,3:48,4:46,5:46,6:46,7:34,8:43,9:41,10:41,11:41};
+    const pitchOf=(d,a)=>midiAt(d,a!==null&&a!==undefined?a:keyAlter(o.key,d));
+    const clear=(bars,hiLimit)=>{if(!bars)return;for(const bar of bars)for(const e of bar){if(e.rest||!e.d||e.d.length<2)continue;
+      let ns=e.d.map((d,i)=>({d,a:e.alt?e.alt[i]:null})).sort((x,y)=>x.d-y.d),changed=false;
+      for(let i=1;i<ns.length;i++){const low=pitchOf(ns[i-1].d,ns[i-1].a),iv=pitchOf(ns[i].d,ns[i].a)-low;
+        if(iv<=0||iv>=12||low>=(LIL[iv]||0))continue;
+        const up=ns[i].d+7;if(up<=hiLimit&&!ns.some(x=>x.d===up))ns[i]={...ns[i],d:up};else ns.splice(i,1);
+        ns.sort((x,y)=>x.d-y.d);changed=true;i=0}
+      if(changed){e.d=ns.map(x=>x.d);e.alt=ns.map(x=>x.a)}}};
+    clear(parts[2],o.left[1]+7);clear(parts[1],o.right[1]+7);
     const clef=s=>{const r=s===1?o.right:o.left;return(r[0]+r[1])/2>=27?["G",2]:["F",4]};
     const extra=o.extra&&["single","intervals","mixed"].includes(o.cat);
     const acc=a=>`<accidental>${a===1?"sharp":a===-1?"flat":"natural"}</accidental>`;
