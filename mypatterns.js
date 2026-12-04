@@ -11,7 +11,7 @@ const myPatterns=(()=>{
   const PL=window.patternLib,M=PL.mine,$$=id=>document.getElementById("mp-"+id);
   const PC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],nm=n=>PC[n%12]+(Math.floor(n/12)-1);
   const KEYS=[];for(let f=-6;f<=6;f++){const t=((f*7)%12+12)%12;KEYS.push({f,name:PC[t]+" major"})}
-  const GAP=50,NEW_TAKE=3000;
+  const GAP=50,CHORD_MAX=150,NEW_TAKE=3000;
   let take=[],held=new Map(),last=0,hearing=null,keyTouched=false;
   /* one save card per hand (r, l) or for the whole take (a); each remembers which of its boxes you changed by hand */
   const CARDS={r:"right",l:"left",a:"all"},fresh=()=>({root:false,code:false,desc:false,hand:false,use:false});let touched={r:fresh(),l:fresh(),a:fresh()};
@@ -59,7 +59,9 @@ Rhythm: <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}
   /* the take split into hands: each a list of steps, a step being the keys struck together */
   const split=()=>$$("split").value;
   function steps(notes){const out=[];
-    for(const x of notes){const s=out[out.length-1];if(s&&x.t-s.t<GAP){s.notes.push(x)}else out.push({t:x.t,notes:[x]})}
+    /* a key joins the chord when it goes down within 50 ms of the chord's last key (and within 150 ms of its first),
+       so a chord rolled a little from the bass up stays one chord */
+    for(const x of [...notes].sort((a,b)=>a.t-b.t)){const s=out[out.length-1];if(s&&x.t-s.last<GAP&&x.t-s.t<CHORD_MAX){s.notes.push(x);s.last=x.t}else out.push({t:x.t,last:x.t,notes:[x]})}
     out.forEach(s=>s.notes.sort((a,b)=>a.midi-b.midi));return out}
   /* which hand played each key, from how far apart the keys of a chord are (Carter, 2026-12-04; chords only for now).
      A chord wider than one hand can reach is split at its widest gap where both halves fit in a hand (the widest gap
@@ -155,7 +157,7 @@ Rhythm: <span id="mp-${k}-rhy"></span> <label><input type="checkbox" id="mp-${k}
   }
   /* a saved pattern's notation: the keys as they were pressed, or (saved before that) its code from C */
   function savedGroups(p){
-    if(p.played&&p.played.length){const out=[];let t=-1e9;for(const[m,at,,,h]of p.played){if(at-t<GAP&&out.length)out[out.length-1].push({midi:m,h});else{out.push([{midi:m,h}]);t=at}}return out}
+    if(p.played&&p.played.length){const out=[];let t=-1e9,t0=-1e9;for(const[m,at,,,h]of p.played){if(at-t<GAP&&at-t0<CHORD_MAX&&out.length)out[out.length-1].push({midi:m,h});else{out.push([{midi:m,h}]);t0=at}t=at}return out}
     const R=p.hand==="left"?48:60;return PL.midisOf(p.code,R,0,!!p.exact).map(g=>g.map(m=>({midi:m,h:p.hand==="left"?"l":p.hand==="right"?"r":m>=60?"r":"l"})));
   }
 
