@@ -154,7 +154,13 @@ Press Ctrl+F5 first.
 - [ ] Free play: set the BPM, play an arpeggio (C E G C) or an Alberti bass (C G E G) a few times, pause for 2 seconds, then check the **Free play** source.
 - [ ] Jazz improv: play a walking bass or a shell voicing, then check the **Jazz improv** source.
 
-## 12. Recordings: storage, folder and sixteenths/triplets
+## 14. Timing fixes (Dec 4)
+Press Ctrl+F5 first.
+- [ ] Set **Timing adjust** back to 0 in Music practice and Jazz improv, then play carefully on the click. It should score as on time without adjusting. If it still leans early or late, note by how much.
+- [ ] Audio tab: the P-225 playback sounds steady, and Stop leaves no stuck notes.
+- [ ] The metronome click lines up with the P-225 playback.
+
+## 15. Recordings: storage, folder and sixteenths/triplets
 - [ ] Your existing recordings are still under ☰ → Saved recordings after the update.
 - [ ] ⚙ → **Save recordings to a folder…**: pick a folder and allow it. A .json and a .mid for each recording appear there.
 - [ ] Record and save a new one: it shows up in the folder. Rename it and delete it: the folder follows.
