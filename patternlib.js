@@ -87,7 +87,43 @@ const patternLib=(()=>{
   const byCode=(list,code)=>list.find(p=>p.code===code);
   /* the lowest and highest step a pattern reaches above its root */
   const reach=steps=>{const all=steps.flat().map(n=>n.step);return[Math.min(...all),Math.max(...all)]};
-  return{NOTES,RHYTHMS,parseNotes,parseRhythm,name,reach,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
+  /* ---- scoring each pattern from saved first reads ---- */
+  const ON=()=>typeof ONTIME!=="undefined"?ONTIME:100,pc=v=>Math.round(v)+"%";
+  /* level 0 = family, 1 = group, 2 = the exact pattern */
+  const at=(code,level)=>{const p=byCode(NOTES,code);if(!p)return code;return level+1>=p.path.length?name(p):p.path.slice(0,level+1).join(" › ")};
+  const rName=c=>c==="fill"?"Filler":c;
+  function rows(sight){
+    const out=[];for(const a of(sight||[]).filter(a=>a.pat&&a.notes).slice(-80))a.notes.forEach((n,i)=>{const t=a.pat[i];if(!t)return;
+      out.push({p:t[0],r:t[1],v:t[3]||"",hand:n[2]?"left":"right",hit:n[3],on:n[3]&&n[4]!==null&&Math.abs(n[4])<=ON()?1:0,opts:a.opts})});
+    return out;
+  }
+  const score=l=>({n:l.length,notes:100*l.reduce((s,x)=>s+x.hit,0)/l.length,on:100*l.reduce((s,x)=>s+x.on,0)/l.length});
+  const group=(l,k)=>{const g=new Map();for(const x of l){const key=k(x);if(!g.has(key))g.set(key,[]);g.get(key).push(x)}return g};
+  function statsHTML(sight,level=2,hand="both"){
+    const all=rows(sight).filter(x=>hand==="both"||x.hand===hand);
+    const btn=(k,v,t,on)=>`<button data-${k}="${v}"${on?" class='sel'":""}>${t}</button>`;
+    let h="<div class='tabs'>"+[[0,"Families"],[1,"Groups"],[2,"Exact patterns"]].map(([v,t])=>btn("plevel",v,t,v===level)).join("")+"</div><div class='tabs'>"+[["both","Both hands"],["right","Right hand"],["left","Left hand"]].map(([v,t])=>btn("phand",v,t,v===hand)).join("")+"</div>";
+    if(!all.length)return h+"<p>No pattern scores yet. Play a first read in Sight reading with the Patterns category.</p>";
+    const order=[...RHYTHMS.map(r=>r.code),"fill"],rs=[...new Set(all.map(x=>x.r))].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+    const cell=l=>{if(!l||!l.length)return"<td></td>";const s=score(l);return`<td style="background:hsla(${Math.round(Math.max(0,Math.min(100,s.notes))*1.2)},60%,40%,${l.length<4?.25:.6})" title="${s.n} notes">${pc(s.notes)}<br><small>${pc(s.on)} on time · ${s.n}</small></td>`};
+    const pats=[...group(all,x=>at(x.p,level))].map(([k,l])=>({k,l,s:score(l)})).sort((a,b)=>a.s.notes-b.s.notes);
+    h+="<p><small>Each cell: notes right, then on time and how many notes, from your last 80 first reads. Weakest patterns first. Faded cells have fewer than 4 notes.</small></p>";
+    h+="<div class='tw'><table><tr><th>Pattern</th><th>All rhythms</th>"+rs.map(r=>`<th title="${rName(r)}">${rName(r)}</th>`).join("")+"</tr>"+
+      pats.map(p=>{const by=group(p.l,x=>x.r);return"<tr><td>"+p.k+"</td>"+cell(p.l)+rs.map(r=>cell(by.get(r))).join("")+"</tr>"}).join("")+"</table></div>";
+    const bl=[...group(all.filter(x=>x.v),x=>x.v)];
+    if(bl.length)h+="<h4>Blended figures</h4><div class='tw'><table><tr><th>How the motif was changed</th><th>Score</th></tr><tr><td>Played as written</td>"+cell(all.filter(x=>!x.v))+"</tr>"+bl.map(([v,l])=>"<tr><td>"+({join:"Joined with another motif",reverse:"Played backwards",invert:"Turned upside down",shift:"Moved up"}[v]||v)+"</td>"+cell(l)+"</tr>").join("")+"</table></div>";
+    return h;
+  }
+  /* the weakest exact pattern and rhythm pairs, for What to practise */
+  function weakest(sight){
+    const all=rows(sight);if(all.length<20)return[];const base=score(all).notes;
+    return[...group(all,x=>x.p+"|"+x.r+"|"+x.hand)].map(([k,l])=>({p:l[0].p,r:l[0].r,hand:l[0].hand,opts:l[l.length-1].opts,...score(l.slice(-40))}))
+      .filter(x=>x.n>=12&&x.notes<75&&base-x.notes>=10).sort((a,b)=>a.notes-b.notes).slice(0,3)
+      .map(x=>({severity:base-x.notes+15,kind:"Weak pattern",title:at(x.p,2)+" @ "+rName(x.r)+", "+x.hand+" hand",
+        why:pc(x.notes)+" of notes right and "+pc(x.on)+" on time over "+x.n+" notes, against "+pc(base)+" across all patterns.",
+        action:x.opts?{type:"sightPattern",opts:{...x.opts,hand:x.hand,cat:"patterns",blend:false,[x.hand==="left"?"lpat":"rpat"]:[x.p],rhythms:x.r==="fill"?x.opts.rhythms:[x.r]}}:null}));
+  }
+  return{NOTES,RHYTHMS,parseNotes,parseRhythm,name,reach,statsHTML,weakest,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
     noteName:c=>{const p=byCode(NOTES,c);return p?name(p):c},rhythmName:c=>{const p=byCode(RHYTHMS,c);return p?name(p):c}};
 })();
 window.patternLib=patternLib;
