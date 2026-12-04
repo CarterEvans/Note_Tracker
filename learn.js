@@ -100,7 +100,7 @@ const learn=(()=>{
       o.connect(g).connect(ac.destination);for(const x of[o,o2]){x.start(at);x.stop(end+.3)}live.push(o,o2)},
     stop(){for(const o of live)try{o.stop()}catch(e){}}}}
   /* tl from buildTimeline. sound: "piano", "computer" or "auto" (piano when connected). loop: () => true to go round again. */
-  function listen(tl,{msq,view,sound="auto",volume=70,loop=()=>false,onPass,onEnd,noPedal=false,detach=false}={}){
+  function listen(tl,{msq,view,sound="auto",volume=70,loop=()=>false,onPass,onEnd,noPedal=false,detach=false,shape=false,swing=false}={}){
     const AHEAD=120,L=tl.length,out=sound==="computer"?null:midiOut();
     if(sound==="piano"&&!out){onEnd&&onEnd("no-piano");return null}
     let ac=null,syn=null;if(!out){try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();syn=synth(ac)}catch(e){onEnd&&onEnd("no-sound");return null}}
@@ -108,6 +108,11 @@ const learn=(()=>{
     /* noPedal: lift the sustain (and sostenuto) pedal on the piano so every note stops when it should */
     const lift=()=>{if(out&&noPedal)try{out.send([176,64,0]);out.send([176,66,0])}catch(e){}};lift();
     let t0=performance.now()+150;let notes=tl.notes.filter(n=>!n.tieStop);
+    /* swing (jazz, blues): the second eighth of each beat comes late, two thirds of the way through the beat.
+       Only when the music moves in plain eighths; sixteenths and triplets are left straight. */
+    const frac=x=>x-Math.floor(x+1e-6),plain=x=>{const f=frac(x);return f<1e-3||Math.abs(f-.5)<1e-3};
+    if(swing&&notes.every(n=>plain(n.at)&&plain(n.at+n.dur))){const sw=x=>{const b=Math.floor(x+1e-6);return Math.abs(x-b-.5)<1e-3?b+2/3:x};
+      notes=notes.map(n=>{const at=sw(n.at);return{...n,at,dur:sw(n.at+n.dur)-at}})}
     /* detach: every note is struck on its own. The same key in both hands at once plays once, a note ends before the
        next strike of the same key, and a short gap is left so repeated notes are heard as separate notes */
     if(detach){const seen=new Set();notes=notes.filter(n=>{const k=n.midi+"@"+n.at.toFixed(3);if(seen.has(k))return false;seen.add(k);return true})
@@ -120,9 +125,11 @@ const learn=(()=>{
       while(true){
         if(si>=notes.length){if(stopAfter<Infinity)break;if(!loop()){stopAfter=sp;break}sp++;si=0;continue}
         const n=notes[si],at=t0+(sp*L+n.at)*msq;if(at>now+AHEAD)break;
+        /* shape: the melody (right hand) a little louder than the accompaniment, and the first beat of each bar leaned on */
+        const vel=shape?Math.max(1,Math.min(127,volume+(n.staff===1?6:-10)+(n.rel<.001?8:Math.abs(n.rel-Math.round(n.rel))<.001?2:-3))):volume;
         const dur=detach?Math.max(30,n.dur*msq-Math.min(90,Math.max(35,n.dur*msq*.15))):Math.max(30,n.dur*msq-15);
-        if(out){try{out.send([144,n.midi,volume],at);out.send([128,n.midi,0],at+dur);sent.add(n.midi)}catch(e){}}
-        else syn.on(n.midi,audioAt(ac,at),dur/1000,volume);si++}
+        if(out){try{out.send([144,n.midi,vel],at);out.send([128,n.midi,0],at+dur);sent.add(n.midi)}catch(e){}}
+        else syn.on(n.midi,audioAt(ac,at),dur/1000,vel);si++}
       /* the sheet follows what you hear */
       while(true){if(vi>=notes.length){if(vp>=stopAfter||b<(vp+1)*L)break;vp++;vi=0;unlight();onPass&&onPass(vp);continue}
         const n=notes[vi];if(vp*L+n.at>b)break;vi++;
