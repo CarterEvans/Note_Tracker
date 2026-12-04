@@ -41,7 +41,7 @@ const sightGen=(()=>{
   }
   /* what quick mode picked, by name, for the title */
   function picked(o){const P=window.patternLib,nm=id=>{const p=P.note(id);return p?p.path[p.path.length-1]+" ("+p.code+")":id},rn=id=>{const r=P.rhythm(id);return r?r.path[r.path.length-1]+" ("+r.code+")":id};
-    return[o.prog,o.hand!=="left"?"RH "+o.rpat.map(nm).join(" + ")+" in "+o.rhythms.map(rn).join(" + "):null,o.hand!=="right"?"LH "+o.lpat.map(nm).join(" + ")+" in "+(o.lrhythms||o.rhythms).map(rn).join(" + "):null,o.sync&&o.hand==="both"?"same rhythm in both hands":null].filter(Boolean).join(" · ")}
+    const RN=["I","ii","iii","IV","V","vi","vii°"];return[o.chords?o.chords.slice(0,8).map(d=>RN[d]).join("–")+(o.chords.length>8?" …":""):o.prog,o.hand!=="left"?"RH "+o.rpat.map(nm).join(" + ")+" in "+o.rhythms.map(rn).join(" + "):null,o.hand!=="right"?"LH "+o.lpat.map(nm).join(" + ")+" in "+(o.lrhythms||o.rhythms).map(rn).join(" + "):null,o.sync&&o.hand==="both"?"same rhythm in both hands":null,o.song?"form "+FORMS[Math.max(1,Math.min(4,Math.round(o.measures/4)))].map(f=>f[0].toUpperCase()+(f.endsWith("!")&&f[0]==="a"&&o.measures>4?"′":"")).join(" "):null].filter(Boolean).join(" · ")}
   function chordShapes(o,r,invs,only){
     const [lo,hi]=r,out=[];
     for(let root=lo-7;root<=hi;root++){const deg=degree(o.key,root);if(only!==undefined?deg!==only:!o.quals.includes(QUAL[deg]))continue;
@@ -99,26 +99,75 @@ const sightGen=(()=>{
     else{const by=pick([2,4]);steps=own(a).map(x=>({...x,n:x.n.map(t=>({...t,step:t.step+by}))}))}
     return{steps,v:op};
   }
-  function patterned(o,r,codes,template){
+  function patterned(o,r,codes,template,codesB){
     const [lo,hi]=r,P=window.patternLib,events=template.map(e=>({...e}));
     /* settings and saved notes name patterns by id; the steps come from the pattern's current code */
-    const pats=codes.map(code=>({code,steps:P.parseNotes((P.note(code)||{code}).code)}));
-    let cur=null,si=0,prev=lo+Math.floor((hi-lo)/2),inst=0;
-    for(const e of events){if(e.rest)continue;
+    const parsed=list=>list.map(code=>({code,steps:P.parseNotes((P.note(code)||{code}).code)})),pats=parsed(codes),patsB=codesB&&codesB.length?parsed(codesB):pats;
+    let cur=null,si=0,prev=lo+Math.floor((hi-lo)/2),inst=0,motif=null,recover=0;
+    /* in a piece (song), e.start marks where a figure begins afresh: "motif" states the idea, "again" repeats it on the
+       chord in force, "new" brings a fresh one; e.b uses the B section's patterns. Cadence notes (e.cad) are written later. */
+    for(const e of events){if(e.rest||e.cad)continue;
       /* a figure is placed on the root of the chord in force. With barAligned it moves to the new chord at each bar line
          (carrying on from where it was), so every note is heard over the chord it was built on */
-      const newFig=!cur||si>=cur.steps.length,newBar=o.barAligned&&cur&&e.m!==cur.m;
-      if(newFig||newBar){const f=newFig?figure(o,pats):cur,reach=P.reach(f.steps.map(x=>x.n)),deg=PROGS[o.prog][e.m%PROGS[o.prog].length];
+      const newFig=!cur||si>=cur.steps.length||!!e.start,newBar=o.barAligned&&cur&&e.m!==cur.m;
+      if(newFig||newBar){/* in a piece, a figure that ends inside the bar plays again (fragments repeat, as in a sentence's continuation) */
+        const f=!newFig?cur:o.song&&!e.start&&cur?{steps:cur.steps,v:cur.v}:e.start==="again"&&motif?motif:e.start==="frag"&&motif?{steps:motif.steps.slice(0,Math.ceil(motif.steps.length/2)),v:motif.v}:figure(o,e.b?patsB:pats);if(e.start==="motif")motif=f;
+        const reach=P.reach(f.steps.map(x=>x.n)),deg=chordAt(o,e.m);
         /* prefer a root where the whole figure fits the range; otherwise the one that goes outside it least */
         const over=d=>Math.max(0,lo-(d+reach[0]))+Math.max(0,d+reach[1]-hi);
         const roots=range(lo-reach[1]-7,hi-reach[0]+7).filter(d=>degree(o.key,d)===deg&&d+reach[0]>=5&&d+reach[1]<=56);
         if(!roots.length)throw Error("A pattern doesn't fit on the keyboard. Choose a range nearer the middle.");
-        const root=roots.sort((a,b)=>over(a)-over(b)||Math.abs(a-prev)-Math.abs(b-prev))[0];
+        /* melody rules: after a leap bigger than a 4th, turn back the other way; e.rise climbs toward the phrase's high point */
+        const want=e.rise?1:recover,cost=d=>Math.abs(d-prev)+(want&&d!==prev&&Math.sign(d-prev)!==want?4:0);
+        const root=roots.sort((a,b)=>over(a)-over(b)||cost(a)-cost(b))[0];recover=Math.abs(root-prev)>3?-Math.sign(root-prev):0;
         if(newFig){cur={...f,root,m:e.m};si=0;inst++}else cur={...cur,root,m:e.m};prev=root}
       /* a sharp or flat is counted from the chord root's own major scale, so b7 is always a minor 7th above the root */
       const x=cur.steps[si++],st=x.n,rootPc=BASE[cur.root%7]+keyAlter(o.key,cur.root);e.d=st.map(n=>cur.root+n.step);
       e.alt=st.map((n,k)=>n.alter?((rootPc+BASE[((n.step%7)+7)%7]+n.alter-BASE[e.d[k]%7])%12+18)%12-6:null);e.p=x.src;e.v=cur.v;e.i=inst}
     return range(0,o.measures-1).map(m=>events.filter(e=>e.m===m));
+  }
+  const chordAt=(o,m)=>o.chords?o.chords[m]:PROGS[o.prog][m%PROGS[o.prog].length];
+  /* A piece (quick mode): 4-bar phrases. 8 bars are a question and an answer (A A'), 16 bars A A' B A'.
+     A phrase that ends open finishes on V (a half cadence); the answer ends V to I. A 12-bar blues keeps its own chords. */
+  const FORMS={1:["a!"],2:["a","a!"],3:["a","a!","a!"],4:["a","a!","b","a!"]};
+  function songPlan(o){
+    const n=Math.max(1,Math.min(4,Math.round(o.measures/4))),form=FORMS[n],base=PROGS[o.prog],blues=base.length===12;
+    const chords=range(0,o.measures-1).map(m=>base[m%base.length]);
+    form.forEach((f,p)=>{const s=p*4;if(s+3>=o.measures)return;
+      if(blues){if(p===form.length-1)chords[s+3]=0;return}
+      if(f.endsWith("!")){chords[s+2]=4;chords[s+3]=0}else{chords[s+3]=4;if(chords[s+2]===4)chords[s+2]=3}});
+    return{form,chords};
+  }
+  /* rhythms for a piece: the right hand repeats bar 1's rhythm in bar 2 and varies it in bar 3; the left hand keeps one
+     groove. Each phrase ends with a long note (and a breath when the phrase ends open). Repeated phrases reuse the rhythm. */
+  function songRhythm(o,plan,lists,groove,shared){
+    const full=o.beats*2,one=list=>rhythmEvents({...o,measures:1},list),tmpl={},out=[];
+    plan.form.forEach((f,p)=>{const L=f[0],s=p*4;
+      if(!tmpl[L]){if(shared)tmpl[L]=shared[L];else{const b1=one(lists[L]);tmpl[L]=[b1,b1,groove?b1:one(lists[L])]}}
+      tmpl[L].forEach((bar,k)=>{let first=true;for(const e of bar){const x={...e,m:s+k,b:L==="b"};
+        if(first&&!e.rest){x.start=k===0?"motif":groove||k===1?"again":"frag";first=false}if(!groove&&k===2)x.rise=true;out.push(x)}});
+      const end=f.endsWith("!");
+      out.push(end?{m:s+3,at:0,len:full,cad:1,r:"cadence"}:{m:s+3,at:0,len:full-2,cad:1,r:"cadence"},...(end?[]:[{m:s+3,at:full-2,len:2,rest:true,r:"cadence"}]))});
+    return{events:out,tmpl};
+  }
+  /* after the figures are placed: a repeated phrase plays the same notes wherever its chords are the same, and each
+     phrase's last bar holds a chord tone (the right hand moves to the nearest one, the left hand plays root and fifth) */
+  function finishSong(o,plan,bars,r,lh){
+    const [lo,hi]=r,firstOf={};
+    plan.form.forEach((f,p)=>{const L=f[0],s=p*4;
+      if(firstOf[L]===undefined)firstOf[L]=s;
+      else for(let k=0;k<3;k++){const a=bars[firstOf[L]+k],b=bars[s+k];if(!a||!b||plan.chords[firstOf[L]+k]!==plan.chords[s+k]||a.length!==b.length)continue;
+        b.forEach((e,i)=>{if(!e.rest){e.d=a[i].d;e.alt=a[i].alt;e.p=a[i].p;e.v=a[i].v;e.i=a[i].i}})}});
+    let prev=lo+Math.floor((hi-lo)/2);
+    bars.forEach((bar,m)=>{for(const e of bar){if(e.rest)continue;
+      if(e.cad){const deg=plan.chords[m],tones=range(lo-2,hi+2).filter(d=>[0,2,4].includes((degree(o.key,d)-deg+7)%7));
+        if(lh){const roots=range(lo-3,hi).filter(d=>degree(o.key,d)===deg&&d+4<=hi+2);const root=(roots.length?roots:[prev]).sort((a,b)=>Math.abs(a-prev)-Math.abs(b-prev))[0];e.d=[root,root+4]}
+        else{const want=deg===0&&plan.form.length&&m===bars.length-1?tones.filter(d=>degree(o.key,d)===0):tones,c=(want.length?want:tones).filter(d=>d>=lo&&d<=hi);
+          /* the phrase settles: the nearest chord tone, stepping down rather than up, except a leading tone rises to the tonic */
+          const lead=degree(o.key,prev)===6,cost=d=>Math.abs(d-prev)+(d>prev&&!lead?.5:0);e.d=[(c.length?c:tones).sort((a,b)=>cost(a)-cost(b))[0]]}
+        e.alt=e.d.map(()=>null)}
+      if(e.d)prev=e.d[0]}});
+    return bars;
   }
   /* eighths come in pairs, sixteenths in one-beat groups and triplet eighths three to a beat, so beats stay whole */
   const GROUPS={1:[[1,1]],s:[[.5,.5,.5,.5],[1,.5,.5],[.5,.5,1]],t:[[2/3,2/3,2/3]]};
@@ -153,7 +202,12 @@ const sightGen=(()=>{
     const full=o.beats*2,rh=pat?null:bars(o),lh=pat?null:o.cat==="progressions"||o.cat==="chords"||o.cat==="inversions"?rh:bars(o);
     /* the left hand may have rhythms of its own (lrhythms); otherwise both hands draw from the same list */
     const shared=pat&&o.sync?rhythmEvents(o):null,rhy=list=>shared||rhythmEvents(o,list&&list.length?list:o.rhythms);
-    const parts=pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat,rhy()):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat,rhy(o.lrhythms)):null}
+    /* a piece: phrases, cadences and a motif (quick mode) */
+    const plan=pat&&o.song?songPlan(o):null;if(plan)o={...o,chords:plan.chords};
+    const song=(side,r,codes,codesB,lists,groove,shared)=>{const x=songRhythm(o,plan,lists,groove,shared);return{bars:finishSong(o,plan,patterned(o,r,codes,x.events,codesB),r,side===2),tmpl:x.tmpl}};
+    let rSong=null;if(plan&&o.hand!=="left")rSong=song(1,o.right,o.rpat,o.rpatB,{a:o.rhythms,b:o.rhythmsB||o.rhythms},false);
+    const lSong=plan&&o.hand!=="right"?song(2,o.left,o.lpat,null,{a:o.lrhythms||o.rhythms,b:o.lrhythms||o.rhythms},!o.sync,o.sync&&rSong?rSong.tmpl:null):null;
+    const parts=plan?{1:rSong&&rSong.bars,2:lSong&&lSong.bars}:pat?{1:o.hand!=="left"?patterned(o,o.right,o.rpat,rhy()):null,2:o.hand!=="right"?patterned(o,o.left,o.lpat,rhy(o.lrhythms)):null}
       :{1:o.hand!=="left"?hand(o,o.right,rh):null,2:o.hand!=="right"?hand(o,o.left,lh):null};
     const clef=s=>{const r=s===1?o.right:o.left;return(r[0]+r[1])/2>=27?["G",2]:["F",4]};
     const extra=o.extra&&["single","intervals","mixed"].includes(o.cat);
@@ -271,9 +325,13 @@ const sight=(()=>{
     /* the same rhythm in both hands: the focus hand's rhythm if there is one, otherwise the right hand's */
     const same=o.hand==="both"&&q("qsync").value==="1";if(same&&focus==="left")rr=lr;
     const pats=(side,fam)=>focus===side&&fp&&!fp.startsWith("fam:")?[fp]:shuffle(pool(side,fam)).slice(0,1+(Math.random()<.4)).map(p=>p.id);
-    const g=PL.GENRES.find(x=>x.id===style);
-    return{...o,cat:"patterns",quick:true,diff,style,styleName:g?g.name:"",family:o.hand==="left"?lf:rf,lfam:lf,prog:any(G.STYLE_PROGS[style]||G.STYLE_PROGS[""]),
-      rpat:pats("right",rf),lpat:pats("left",lf),focus,
+    const g=PL.GENRES.find(x=>x.id===style),rpat=pats("right",rf);
+    /* the B section of a 16-bar piece: another type from the same family, in its own rhythm, for contrast */
+    const others=pool("right",rf).map(p=>p.id).filter(id=>!rpat.includes(id));
+    const rpatB=focus==="right"&&fp&&!fp.startsWith("fam:")?rpat:others.length?[any(others)]:rpat;
+    const rOthers=(focus==="right"&&fr&&fit(fr))?[]:top.map(r=>r.id).filter(id=>!rr.includes(id)),rhythmsB=same?(o.hand==="left"?lr:[...new Set(rr)]):rOthers.length?[any(rOthers)]:[...new Set(rr)];
+    return{...o,cat:"patterns",quick:true,song:true,rpatB,rhythmsB:o.hand==="left"?lr:rhythmsB,diff,style,styleName:g?g.name:"",family:o.hand==="left"?lf:rf,lfam:lf,prog:any(G.STYLE_PROGS[style]||G.STYLE_PROGS[""]),
+      rpat,lpat:pats("left",lf).slice(0,1),focus,
       /* a hand playing alone uses the rhythms meant for it */
       rhythms:o.hand==="left"?lr:[...new Set(rr)],lrhythms:o.hand==="both"&&!same?lr:null,blend:false,sync:same,harmony:true,barAligned:true};
   }
@@ -371,7 +429,7 @@ const sight=(()=>{
   function listenNow(){
     if(!ex)return;if(!view){q("msg").textContent="The sheet music is still loading.";return}
     if(run||looking||again)stop();stopListening();for(const n of painted)colorNote(view,n,null);painted=[];
-    const l=learn.listen(buildTimeline(ex.score),{msq:60000/listenBpm(),view,sound:q("lsound").value,noPedal:true,detach:true,
+    const l=learn.listen(buildTimeline(ex.score),{msq:60000/listenBpm(),view,sound:q("lsound").value,noPedal:true,detach:true,shape:true,swing:["jazz","blues"].includes(ex.opts.style),
       onEnd:why=>{q("listen").textContent="🔊 Listen";q("msg").textContent=why==="no-piano"?"Connect the piano, or choose computer / headset sound.":why==="no-sound"?"This browser can't play sound.":"Press Start when you're ready to play it."}});
     if(!l)return;q("listen").textContent="■ Stop listening";q("msg").textContent="Listening at "+listenBpm()+" BPM. Nothing is scored."+(l.usesPiano?"":" Sound is coming from the computer.")}
   q("listen").onclick=()=>learn.listening()?stopListening():listenNow();
