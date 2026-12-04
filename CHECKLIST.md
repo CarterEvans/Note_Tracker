@@ -200,7 +200,8 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Clicking a step leaves it out; clicking it under "Left out" puts it back.
 - [ ] After a 3 second pause, playing again starts a new take (untick the box to keep adding).
 - [ ] 🔊 Hear it plays back the chosen part as you played it.
-- [ ] The pattern code reads right from the root (change Root or Key and it updates; you can also type it).
+- [ ] The pattern code reads right from the root (change Root or Key and it updates; you can also type it). An inversion keeps its root (E G C → 3 5 8).
+- [ ] With "Same intervals in every key" ticked, 🔊 in another key (e.g. D major) plays the same shape moved there, and Sight reading keeps it the same shape on every chord.
 - [ ] Set the BPM you played at: the rhythm shows as notes; "Also save this rhythm" saves it too.
 - [ ] Save with a name: it appears under Your patterns, and in Sight reading → Category → Carter created patterns, and in the Quick tab's pattern lists, without reloading.
 - [ ] Rename and Delete work, and Sight reading updates.
