@@ -134,3 +134,11 @@ Press Ctrl+F5 first.
 - [ ] Shift+R starts and stops a recording.
 - [ ] ☰ opens the other modes and saved recordings; ⚙ has Statistics, Connect piano and the other settings.
 - [ ] Nothing shows above the keys when you aren't playing. Chords show their inversion, and the last three chords are listed under the current notes.
+
+## 11. Sight reading patterns (step 1)
+Press Ctrl+F5 first.
+- [ ] Sight reading → Category **Patterns**. Left-hand, right-hand and rhythm lists show, and the lists follow the Hands choice.
+- [ ] Left hand "Arpeggios › From an octave › Up › [1 8] 3' 5' 8'" in C reads as C2+C3 together, then E3, G3, C4.
+- [ ] Tick several patterns and rhythms: the music mixes them, follows the progression, and patterns run across bar lines.
+- [ ] Dotted quarters and Charleston (with its half rest) display correctly.
+- [ ] Play a first read: it saves and appears under Statistics → Sight reading → Patterns.
