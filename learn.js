@@ -92,13 +92,8 @@ const learn=(()=>{
   /* ---- listening: plays a section so you can hear it and play along if you like. Nothing is graded. ---- */
   let listening=null;
   function stopListen(){if(listening){const l=listening;listening=null;l.stop()}}
-  /* computer sound for when the piano isn't connected (or you'd rather hear it in a headset) */
-  function synth(ac){const live=[];return{
-    on(midi,at,dur,vel){const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),f=440*Math.pow(2,(midi-69)/12),peak=.12*(vel/80),end=at+Math.max(.12,dur);
-      o.type="triangle";o.frequency.value=f;o2.type="sine";o2.frequency.value=f*2;const g2=ac.createGain();g2.gain.value=.25;o2.connect(g2).connect(g);
-      g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(peak,at+.008);g.gain.exponentialRampToValueAtTime(peak*.35,at+Math.min(.6,dur));g.gain.setValueAtTime(peak*.35,end);g.gain.exponentialRampToValueAtTime(.0001,end+.25);
-      o.connect(g).connect(ac.destination);for(const x of[o,o2]){x.start(at);x.stop(end+.3)}live.push(o,o2)},
-    stop(){for(const o of live)try{o.stop()}catch(e){}}}}
+  /* computer sound for when the piano isn't connected (or you'd rather hear it in a headset): piano.js */
+  const synth=ac=>pianoSound.voice(ac);
   /* tl from buildTimeline. sound: "piano", "computer" or "auto" (piano when connected). loop: () => true to go round again. */
   function listen(tl,{msq,view,sound="auto",volume=70,loop=()=>false,onPass,onEnd,noPedal=false,detach=false,shape=false,swing=false}={}){
     const AHEAD=120,L=tl.length,out=sound==="computer"?null:midiOut();
@@ -118,6 +113,8 @@ const learn=(()=>{
     if(detach){const seen=new Set();notes=notes.filter(n=>{const k=n.midi+"@"+n.at.toFixed(3);if(seen.has(k))return false;seen.add(k);return true})
       .map((n,i,a)=>{let end=n.at+n.dur;for(let j=i+1;j<a.length;j++)if(a[j].midi===n.midi&&a[j].at>n.at+.001){end=Math.min(end,a[j].at);break}return{...n,dur:end-n.at}})}
     /* scheduling runs a little ahead of what is shown, so each keeps its own pass number */
+    /* on the computer, wait (up to 4 s) for the piano recordings these notes need, so it doesn't start on the stand-in tone */
+    if(syn&&!pianoSound.ready(notes.map(n=>n.midi))){t0=Infinity;Promise.race([pianoSound.prepare(notes.map(n=>n.midi)),new Promise(r=>setTimeout(r,4000))]).then(()=>{if(t0===Infinity)t0=performance.now()+150})}
     let sp=0,si=0,vp=0,vi=0,measure=-1,over=false,stopAfter=Infinity;const lit=[],sent=new Set();
     const unlight=()=>{if(view)for(const n of lit.splice(0))colorNote(view,n,null)};
     const timer=setInterval(()=>{const now=performance.now(),b=(now-t0)/msq;
@@ -139,7 +136,7 @@ const learn=(()=>{
     function finish(){if(over)return;over=true;clearInterval(timer);unlight();
       if(out)try{const later=performance.now()+AHEAD+20;for(const m of sent){out.send([128,m,0]);out.send([128,m,0],later)}}catch(e){}lift();
       if(syn)syn.stop();if(ac)setTimeout(()=>ac.close(),400);if(listening&&listening.stop===finish)listening=null;onEnd&&onEnd()}
-    const h={stop:finish,setSpeed(m){const now=performance.now(),b=Math.max(0,(now-t0)/msq);msq=m;t0=now-b*msq},get pass(){return vp},usesPiano:!!out};stopListen();listening=h;return h;
+    const h={stop:finish,setSpeed(m){if(t0===Infinity){msq=m;return}const now=performance.now(),b=Math.max(0,(now-t0)/msq);msq=m;t0=now-b*msq},get pass(){return vp},usesPiano:!!out};stopListen();listening=h;return h;
   }
   function report(){
     if(!last){ctx.panel("<p>No playing was detected, so nothing was saved.</p>");return}
