@@ -71,7 +71,9 @@ const learn=(()=>{
     /* the sustain pedal only changes how notes sound: they are still judged by when each key goes down. A measure played
        with the pedal down from start to finish (never lifted) is counted, as that blurs the harmony (Carter, 2026-12-04) */
     let ped=false,pedAll=false;
-    let pos=-1,got=new Set(),recent=[],bad=[],lastM=-1,prev=null,ratios=[],uneven=false,lost=null,lastPos=-1,pend=null,rest=null,heard=0;
+    let pos=-1,got=new Set(),recent=[],bad=[],lastM=-1,prev=null,ratios=[],uneven=false,lost=null,lastPos=-1,pend=null,rest=null,heard=0,loop=null,entN=null;
+    /* the start of the section being looped (the piece start otherwise): playing it again is starting over, not a mistake */
+    const home=()=>loop?loop.a:0;
     /* the last eight notes while following: the measure of each wrong one, null for a right one. a run of wrong ones may mean you jumped */
     const hist=x=>{bad.push(x);if(bad.length>8)bad.shift()};
     /* how many of the latest notes line up with the score when the newest is in step k, read backwards (a skipped note or two is allowed) */
@@ -84,8 +86,11 @@ const learn=(()=>{
         for(let b=1;b<=2&&j-b>=0;b++)if(has(j-b,m)){j-=b;used=1;n++;skip+=b-1;break}}
       /* notes that line up, with skipped steps as a tie-break (the closest match wins) */
       return n*10-skip}
-    function enter(k){const m=st[k].m;if(m!==lastM){if(lastM>=0&&pedAll&&ped)tally(lastM).heldPed++;tally(m).plays++;tally(m).passes.push({wrong:0,missed:0,pause:0,uneven:0});lastM=m;uneven=false;pedAll=ped}}
-    function advance(){pos++;got=new Set();lastPos=pos;if(pos>=st.length){pos=-1;lastM=-1;prev=null;on("end")}else{enter(pos);on("step",st[pos])}}
+    function enter(k){const m=st[k].m;if(m!==lastM){if(lastM>=0&&pedAll&&ped)tally(lastM).heldPed++;tally(m).plays++;tally(m).passes.push({wrong:0,missed:0,pause:0,uneven:0});entN={m,n:tally(m).notes};lastM=m;uneven=false;pedAll=ped}}
+    /* looping a section (Carter, 2026-12-04: looping measure 1 logged false mistakes in measure 2): after its last step
+       the section starts again, rather than the music written after it */
+    function advance(){if(loop&&pos===loop.z){pos=loop.a;got=new Set();lastPos=pos;prev=null;lastM=-1;enter(pos);on("step",st[pos]);return}
+      pos++;got=new Set();lastPos=pos;if(pos>=st.length){pos=-1;lastM=-1;prev=null;on("end")}else{enter(pos);on("step",st[pos])}}
     /* the first key of step k went down at t: compare the time since the step before with your own pace */
     function started(k,t){
       if(prev&&prev.k===k-1){const d=st[k].at-st[k-1].at,dt=t-prev.t;
@@ -115,7 +120,7 @@ const learn=(()=>{
     return{steps:st,tally:()=>T,trans:()=>TR,at:()=>pos<0?null:st[pos],heard:()=>heard,
       pedal(d){ped=!!d;if(!d)pedAll=false},
       /* start following from the first step of measure m (0-based), for when it's known where you'll start */
-      seek(m){const k=st.findIndex(x=>x.m>=m);if(k<0)return;pos=k;got=new Set();prev=null;bad=[];lastM=-1;pend=rest=null;enter(k);lastPos=k},
+      seek(m,to){const k=st.findIndex(x=>x.m>=m);if(k<0)return;let z=-1;if(to!=null)for(let j=k;j<st.length&&st[j].m<=to;j++)z=j;loop=z>=k&&!(k===0&&z===st.length-1)?{a:k,z}:null;pos=k;got=new Set();prev=null;bad=[];lastM=-1;pend=rest=null;enter(k);lastPos=k},
       note(m){const t=now();heard++;if(pos>=0)tally(st[pos].m).notes++;
         if(pos>=0&&!has(pos,m)&&isOther(st[pos].m,m))return;
         if(pos>=0&&!has(pos,m)&&(octaveOf(m,[...st[pos].notes,...(st[pos-1]?st[pos-1].notes:[])])||octaveOf(m,otherNear(st[pos]))))return;
@@ -135,13 +140,13 @@ const learn=(()=>{
         /* starting over from the top (Carter, 2026-12-04): the last note was the piece's first; if this one carries on from
            there, you're back at the beginning, and neither note counts as wrong */
         if(rest){const R=rest;rest=null;
-          if((st[0].notes.some(n=>n.midi===m&&n.midi!==R.m)||has(1,m))){
-            pos=0;got=new Set();bad=[];lastM=-1;enter(0);const n=st[0].notes.find(n=>n.midi===R.m);got.add(n);prev={k:0,t:R.t};on("found",st[0]);on("ok",n);if(st[0].notes.every(n=>got.has(n)))advance();if(pos<0)return}
+          const A=home();if((st[A].notes.some(n=>n.midi===m&&n.midi!==R.m)||has(A+1,m))){
+            pos=A;got=new Set();bad=[];lastM=-1;enter(A);const n=st[A].notes.find(n=>n.midi===R.m);got.add(n);prev={k:A,t:R.t};on("found",st[A]);on("ok",n);if(st[A].notes.every(n=>got.has(n)))advance();if(pos<0)return}
           else{bump(st[pos].m,"wrong",1);hist(st[pos].m);on("wrong",{midi:R.m,m:st[pos].m,at:st[pos].notes[0].rel})}}
         const s=st[pos],free=s.notes.find(n=>n.midi===m&&!got.has(n));
         if(free){if(!got.size)started(pos,t);got.add(free);hist(null);on("ok",free);if(s.notes.every(n=>got.has(n)))advance();return}
         if(has(pos,m))return;
-        if(pos>2&&has(0,m)){rest={m,t};return}
+        if(pos>home()+2&&has(home(),m)){rest={m,t};return}
         /* a note written a step or two ahead: wait for the next note to tell a skip from a wrong note */
         for(let j=pos+1;j<=pos+2&&j<st.length;j++)if(has(j,m)){pend={j,m,t};return}
         /* the same notes are written somewhere else too (a repeated section) and this note carries on from there (the last six notes all line up there, none skipped): move over */
@@ -152,7 +157,8 @@ const learn=(()=>{
         let streak=0;for(let i=bad.length-1;i>=0&&bad[i]!==null;i--)streak++;
         if(streak>=LOCK){let bs=0;for(const k of where.get(m)||[])if(k<pos-1||k>pos+2)bs=Math.max(bs,fit(k));
           if(bs>=LOCK*10-2){lost={pos,bad:bad.filter(x=>x!==null)};pos=-1;lastM=-1;prev=null;bad=[];on("lost");locate()}}},
-      stop(){return T}};
+      /* a measure only just reached (the loop start again, or the next measure) with no note played in it isn't a time through */
+      stop(){if(entN){const x=T[entN.m];if(x&&x.notes===entN.n){x.plays--;x.passes.pop();if(!x.plays&&!x.wrong&&!x.missed)delete T[entN.m]}}entN=null;return T}};
   }
   /* saved totals per piece and hand, in this browser (localStorage "pianoSpots", in backups with the rest) */
   const SPOT_KEY="pianoSpots",spotAll=()=>{try{return JSON.parse(localStorage.getItem(SPOT_KEY))||{}}catch(e){return{}}},spotKey=(piece,hand)=>piece+"|"+hand;
@@ -403,6 +409,6 @@ const learn=(()=>{
   function stop(){stopListen();if(sp){spotStop();return}if(!f)return;const g=f;g.stop();f=null;clearNotes();ctx.beat("");if(!runs)last=null;report()}
   function clear(){stopListen();f=null;sp=null;if(ctx&&ctx.view){clearNotes();paintMeasures(ctx.view,[])}last=null}
   function summary(piece){const l=learned(load(),piece);return l.length?"Learned: "+l.map(x=>"measures "+x.from+"–"+x.to+" ("+x.hand+")").join(", "):""}
-  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,lit:()=>listening?[...litKeys]:[],setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(sp)sp.note(m);else if(f)f.note(m)},pedal(d){if(sp)sp.pedal(d)},bgStart,bgStop,bgNote(m){if(bg)bg.s.note(m)},bgSeek(m){if(bg)bg.s.seek(m)},bgPedal(d){if(bg)bg.s.pedal(d)},spots,active:()=>!!(f||sp),spot:spotBegin,spotter,problems,lateMoves,summary,follower,judge,advise,streak,load};
+  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,lit:()=>listening?[...litKeys]:[],setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(sp)sp.note(m);else if(f)f.note(m)},pedal(d){if(sp)sp.pedal(d)},bgStart,bgStop,bgNote(m){if(bg)bg.s.note(m)},bgSeek(m,to){if(bg)bg.s.seek(m,to)},bgPedal(d){if(bg)bg.s.pedal(d)},spots,active:()=>!!(f||sp),spot:spotBegin,spotter,problems,lateMoves,summary,follower,judge,advise,streak,load};
 })();
 window.learn=learn;
