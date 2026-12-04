@@ -236,3 +236,8 @@ Menu → Carter created patterns, with the piano connected.
 ## 23. Add chords in the chord identifier
 - [ ] Free play: C D E G shows Cadd9; C D Eb G Cmadd9; C E F G Cadd4; C Eb F G Cmadd4; C D E G A C6add9; C D E Cadd9(no5).
 - [ ] Carter created patterns: these chords auto-name as "major add9", "minor add9", "major add4", "major 6/9" with their inversion.
+
+## 24. Chord progression names (block or spread out)
+- [ ] Block chords with LH root octaves (Dm G C): right hand name reads like "Octave root in base, triad ii V I > minor triad 2nd, major triad 1st, major triad Root". Mixed chord types say "mixed", all 7ths say "7th".
+- [ ] Arpeggiate each chord (C E G C, C F A C, D G B D, E G C E): name reads "triad I IV V I, arpeggio up > …". Alberti (C G E G…) says "Alberti"; up-and-down says "arpeggio up and down".
+- [ ] Mix block chords and arpeggios: the figure is written after each spread-out chord.

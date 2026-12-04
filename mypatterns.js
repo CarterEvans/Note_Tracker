@@ -131,46 +131,94 @@ const myPatterns=(()=>{
     const all=one(p.steps.flatMap(s=>s.notes.map(x=>x.midi)));
     return all?"Broken chord: "+all:"";
   }
-  /* a name in Carter's own style (his first saved pattern, 2026-12-04: "Octave Root in base all, Root, 2nd, Root, Root", plus the chord types he asked for:
-     "minor 7th dom 7th major 7th minor 7th"), e.g. "Octave Root in base all, minor 7th Root, dom 7th 2nd, major 7th Root, minor 7th Root":
-     the left hand's bass named by which tone of the right hand's chord it is ("Octave Root in base all" when every bass is
-     an octave on the chord's root), then each right-hand chord by its inversion (Root, 1st, 2nd, 3rd). Only for a
-     progression of right-hand chords; "" otherwise, so the name box stays empty */
   const INV={"root position":"Root","1st inversion":"1st","2nd inversion":"2nd","3rd inversion":"3rd","9th in the bass":"9th"};
   /* chord types in Carter's words ("minor 7th dom 7th major 7th minor 7th"; a triad says triad and its type), from Free play's chord-name suffixes */
   const KIND={"":"major triad",m:"minor triad",dim:"diminished triad",aug:"augmented triad",sus2:"sus2",sus4:"sus4","7":"dom 7th",maj7:"major 7th",m7:"minor 7th","m7♭5":"half-dim 7th",dim7:"dim 7th","6":"major 6th",m6:"minor 6th",add9:"major add9",madd9:"minor add9",add4:"major add4",madd4:"minor add4","6add9":"major 6/9","m6add9":"minor 6/9","add9(no5)":"major add9 (no 5th)","madd9(no5)":"minor add9 (no 5th)","9":"dom 9th",maj9:"major 9th",m9:"minor 9th"};
   const TONE={0:"Root",1:"b2nd",2:"2nd",3:"3rd",4:"3rd",5:"4th",6:"b5th",7:"5th",8:"#5th",9:"6th",10:"7th",11:"7th"};
+  /* names in Carter's format for a right-hand chord progression (Carter, 2026-12-04):
+     "<left hand>, <triad|7th|…|mixed> <Roman numerals> > <each chord: type + inversion>", e.g.
+     "Octave root in base, triad ii V I > minor triad 2nd, major triad 1st, major triad Root".
+     A chord can be struck together (block) or spread over a measure as an arpeggio, broken chord, Alberti figure…:
+     those still name the progression, with the figure as the chord's format ("triad I IV V, arpeggio up > …";
+     a figure that changes from chord to chord is written after each chord). Right hand only for now. */
+  const LOWER=/^(minor|diminished|half-dim|dim )/;
+  function numeral(root,tonic,kind){
+    const d=(root-tonic+12)%12,DEG={0:"I",1:"bII",2:"II",3:"bIII",4:"III",5:"IV",6:"#IV",7:"V",8:"bVI",9:"VI",10:"bVII",11:"VII"}[d];
+    const lo=LOWER.test(kind),n=lo?DEG.replace(/[IV]+/,m=>m.toLowerCase()):DEG;
+    return n+(/^diminished|^dim /.test(kind)?"°":/^half-dim/.test(kind)?"ø":/^augmented/.test(kind)?"+":"")}
+  /* how a chord's notes are laid out in time */
+  function format(st){
+    if(st.length===1)return"block";
+    const m=st.map(s=>s.notes.map(x=>x.midi));if(m.some(x=>x.length>1))return"broken chord";
+    const n=m.map(x=>x[0]),up=n.every((x,i)=>!i||x>n[i-1]),down=n.every((x,i)=>!i||x<n[i-1]);
+    if(up)return"arpeggio up";if(down)return"arpeggio down";
+    const top=n.indexOf(Math.max(...n));if(top>0&&top<n.length-1&&n.slice(0,top+1).every((x,i)=>!i||x>n[i-1])&&n.slice(top).every((x,i)=>!i||x<n[top+i-1]))return"arpeggio up and down";
+    /* Alberti: low, high, middle, high (and repeats) */
+    if(n.length%4===0&&n.every((x,i)=>x===n[i%4])&&n[0]<n[2]&&n[2]<n[1]&&n[1]===n[3])return"Alberti";
+    return"broken chord";
+  }
   function autoName(ps){
     if(typeof identify!=="function")return{};
     const R=ps.find(p=>p.id==="right")||ps.find(p=>p.id==="all"),L=ps.find(p=>p.id==="left");
-    if(!R||R.steps.length<2)return{};
+    if(!R||!R.steps.length)return{};
     const Ls=L?L.steps:[];
-    /* the left-hand step sounding with a right-hand chord: the last one struck by then (or the first) */
     /* the left-hand step sounding with a right-hand chord: struck with it, or struck before it and still held then */
     const lhAt=t=>{let x=null;for(const s of Ls)if(Math.abs(s.t-t)<=CHORD_MAX||(s.t<t&&s.notes.some(n=>(n.end??Infinity)>t+CHORD_MAX)))x=s;return x};
-    const ch=R.steps.map(s=>{const ms=s.notes.map(x=>x.midi);if(new Set(ms.map(m=>m%12)).size<3)return null;
+    const name=(st)=>{const ms=st.flatMap(s=>s.notes.map(x=>x.midi));if(new Set(ms.map(m=>m%12)).size<3)return null;
       /* the chord is named with the left hand's bass under it (C E G A over an A is A minor 7th, not C 6th);
          the inversion is how the right hand's own lowest note sits in that chord */
-      const l=Ls.length?lhAt(s.t):null,lo=l?Math.min(...l.notes.map(x=>x.midi)):null;
+      const l=Ls.length?lhAt(st[0].t):null,lo=l?Math.min(...l.notes.map(x=>x.midi)):null;
       let c=lo!==null?identify([lo,...ms]):"";if(!c||c==="Unknown chord"||c.includes("/"))c=identify(ms);
       if(!c||c==="Unknown chord")return null;
       const nm=c.split("/")[0],r=nm.match(/^[A-G][♯♭]?/)[0],kind=KIND[nm.slice(r.length)],root=N.indexOf(r);
       const d=(Math.min(...ms)-root+120)%12,inv=d===0?"Root":d<=2?"9th":d<=4?"1st":d===5?"4th":d<=8?"2nd":"3rd";
-      return kind&&root>=0?{t:s.t,inv,kind,root}:null});
-    if(ch.some(c=>!c))return{};
-    let bass="";
+      return kind&&root>=0?{t:st[0].t,inv,kind,root,fmt:format(st),ms,pcs:new Set(ms.map(m=>m%12)).size}:null};
+    /* the chords: keys struck together that make a chord are one; notes in between are read a measure at a time
+       (4 beats at the BPM, from your first note), then half a measure, then a beat, until each part spells a chord */
+    const beat=60000/(+$$("bpm").value||80),t0=R.steps[0].t,ch=[];let run=[];
+    /* notes in between are cut into the fewest parts that each spell a chord; ties go to parts that start on a beat
+       and to plain chords over add/sus/6th readings (so C E G C F A C is I then IV, not Cadd4 and a leftover) */
+    /* a figure repeated the same length for each chord (4 notes a chord, 8 for an Alberti bar…) is cut there: the
+       shortest equal length that spells a chord in every part. A chord whose figure takes two parts counts once */
+    /* (only chords of up to 4 different notes: two triads in a row also spell a 9th chord). Of the lengths that work,
+       the one giving the fewest chords wins, and the longer length on a tie, so a figure that goes up and back down
+       is one chord, not two */
+    const same=(x,y)=>x.root===y.root&&x.kind===y.kind;
+    const even=st=>{const n=st.length;let best=null;for(let k=3;k<=Math.min(n,16);k++){if(n%k)continue;const out=[];
+        for(let i=0;i<n;i+=k){const part=st.slice(i,i+k),c=new Set(part.flatMap(s=>s.notes.map(x=>x.midi%12))).size<=4&&name(part);if(!c){out.length=0;break}if(!(out.length&&same(out[out.length-1],c)))out.push(c)}
+        if(out.length&&(!best||out.length<=best.length))best=out}return best};
+    const split=st=>{const ev=even(st);if(ev)return ev;const n=st.length,best=[0],from=[0],got=[null];
+      for(let j=1;j<=n;j++){best[j]=Infinity;
+        for(let i=Math.max(0,j-24);i<j;i++){if(best[i]===Infinity)continue;const c=name(st.slice(i,j));if(!c)continue;
+          const off=((st[i].t-t0)/(2*beat))%1,cost=best[i]+10+(/add|sus|6th|6\/9|no 5th/.test(c.kind)?4:0)+(/9th|6\/9|7th/.test(c.kind)&&j-i>4?8:0)+(c.pcs>4?15:0)+Math.min(off,1-off)*2;
+          if(cost<best[j]){best[j]=cost;from[j]=i;got[j]=c}}}
+      if(best[n]===Infinity)return[null];const out=[];for(let j=n;j>0;j=from[j])out.unshift(got[j]);return out};
+    const flush=()=>{if(run.length)ch.push(...split(run));run=[]};
+    for(const s of R.steps){if(new Set(s.notes.map(x=>x.midi%12)).size>=3&&name([s])){flush();ch.push(name([s]))}else run.push(s)}flush();
+    if(ch.length<2||ch.some(c=>!c))return{};
+    /* the left hand under them */
+    let bass="",prefix="";
     if(Ls.length){
       const at=t=>{let c=ch[0];for(const x of ch)if(x.t<=t+CHORD_MAX)c=x;return c};
       const bs=Ls.map(s=>{const ms=[...new Set(s.notes.map(x=>x.midi))],pcs=new Set(ms.map(m=>m%12));
         return{oct:ms.length===2&&pcs.size===1,one:pcs.size===1,tone:TONE[(ms[0]-at(s.t).root+120)%12]}});
-      /* only a bass of single notes or octaves is named; anything else leaves the name to you */
-      if(!bs.every(b=>b.one))return{r:ch.map(c=>c.kind+" "+c.inv).join(", ")};
-      const same=bs.every(b=>b.tone===bs[0].tone),k=bs.every(b=>b.oct)?"Octave ":bs.some(b=>b.oct)?"Octave/single ":"";
-      bass=same?k+bs[0].tone+" in base"+(bs.length>=ch.length?" all":""):(k?k+"in base ":"In base ")+bs.map(b=>b.tone).join(", ");
+      if(bs.every(b=>b.one)){
+        const same=bs.every(b=>b.tone===bs[0].tone),k=bs.every(b=>b.oct)?"Octave ":bs.some(b=>b.oct)?"Octave/single ":"";
+        bass=same?k+bs[0].tone+" in base"+(bs.length>=ch.length?" all":""):(k?k+"in base ":"In base ")+bs.map(b=>b.tone).join(", ");
+        bass=bass.charAt(0).toUpperCase()+bass.slice(1);
+        /* Carter's own wording in the right-hand name: "Octave root in base" */
+        prefix=(same?k+bs[0].tone.toLowerCase()+" in base":bass.replace(/(Root|\d\w\w)/g,x=>x.toLowerCase())).replace(/^./,x=>x.toUpperCase())+", ";
+      }
     }
-    /* each hand named on its own (Carter: left hand patterns separate from right hand patterns) */
-    const chords=ch.map(c=>c.kind+" "+c.inv).join(", ");
-    return{r:chords,l:bass,a:(bass?bass+", ":"")+chords};
+    /* chord type group and Roman numerals in the key the notes fit best */
+    const grp=k=>/triad$/.test(k)?"triad":/7th$/.test(k)?"7th":/9th$/.test(k)?"9th":/6th$|6\/9$/.test(k)?"6th":/add/.test(k)?"add":/sus/.test(k)?"sus":"other";
+    const gs=new Set(ch.map(c=>grp(c.kind))),group=gs.size===1?[...gs][0]:"mixed";
+    const all=[...ch.flatMap(c=>c.ms),...Ls.flatMap(s=>s.notes.map(x=>x.midi))],f=guessKey(all),tonic=((f*7)%12+12)%12;
+    const nums=ch.map(c=>numeral(c.root,tonic,c.kind)).join(" ");
+    const fm=new Set(ch.map(c=>c.fmt)),one=fm.size===1?[...fm][0]:null;
+    const chords=ch.map(c=>c.kind+" "+c.inv+(one?"":c.fmt==="block"?"":" "+c.fmt)).join(", ");
+    const r=prefix+group+" "+nums+(one&&one!=="block"?", "+one:"")+" > "+chords;
+    return{r,l:bass,a:r};
   }
   /* the key the notes fit best, preferring fewer sharps and flats */
   function guessKey(ms){let best=0,bs=-1;for(let f=-6;f<=6;f++){const sc=PL.scaleOf(f).map(x=>x%12),s=ms.filter(m=>sc.includes(m%12)).length*10-Math.abs(f);if(s>bs){bs=s;best=f}}return best}
