@@ -98,7 +98,6 @@ You confirmed that the piano playback worked and the sheet music appears.
 |---|---|
 | Music practice | Solo mode; scoring note length, chords, dynamics, pedal and fluency |
 | Statistics | Weak patterns for sight reading; recording dynamics, pedal and note length |
-| Free practice | Sixteenths and triplets in recordings |
 | Jazz improv | More progressions, styles and backing patterns; saved takes |
 | General | Sync between devices |
 
@@ -161,7 +160,14 @@ Press Ctrl+F5 first.
 - [ ] Audio tab: the P-225 playback sounds steady, and Stop leaves no stuck notes.
 - [ ] The metronome click lines up with the P-225 playback.
 
-## 15. Listen in Learn mode (Dec 4)
+## 15. Recordings: storage, folder and sixteenths/triplets
+- [ ] Your existing recordings are still under ☰ → Saved recordings after the update.
+- [ ] ⚙ → **Save recordings to a folder…**: pick a folder and allow it. A .json and a .mid for each recording appear there.
+- [ ] Record and save a new one: it shows up in the folder. Rename it and delete it: the folder follows.
+- [ ] Open a .mid file in another app (MuseScore, GarageBand): it plays what you played.
+- [ ] Record some sixteenths and some triplets: the sheet shows sixteenths, and triplet eighths with a 3 over them. Plain eighths and quarters still look as before.
+
+## 16. Listen in Learn mode (Dec 4)
 Press Ctrl+F5 first.
 - [ ] Open a song, choose measures and a hand, press **Learn this section**. Under Start there is **🔊 Listen** with Loop, Speed and Sound.
 - [ ] Listen with Sound "piano": the P-225 plays the section and the notes light up blue on the sheet as they sound. Nothing is scored, even if you play along.
