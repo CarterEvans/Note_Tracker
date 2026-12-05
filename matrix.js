@@ -236,7 +236,7 @@ const patternMatrix=(()=>{
     throw Error(why?why+" (no ticked combination worked)":"No ticked combination worked.")}
   function make(o,cell){use={used:0,total:0,corpus:{}};
     const K=keyOf(cell.key),beats=+cell.time||4,measures=o.measures||8,harm=+cell.harm||1,degs=PROGS[cell.prog]||PROGS.one;
-    const chords=[];for(let s=0;s*harm<measures;s++)chords.push(chordOn(K,degs[s%degs.length],cell.chord));
+    const chords=[];for(let s=0;s*harm<measures;s++)chords.push(chordOn(K,o.mxDegs?o.mxDegs[s*harm]:degs[s%degs.length],cell.chord));
     const main=cell.hand==="L"?"L":"R";
     const hands={};hands[main]=playHand(cell,K,chords,beats,measures,main,cell.fig,cell.rhy,true);
     if(cell.hand==="both")hands.L=playHand(cell,K,chords,beats,measures,"L",cell.lfig,cell.lrhy,false);
@@ -250,6 +250,32 @@ const patternMatrix=(()=>{
       chords:chords.map(c=>c.r),keyName:K.name,linkUse:cell.lead==="player"?{...use,corpus:{...use.corpus}}:undefined};
     return{parts,opts}}
 
+
+  /* ---- Quick sight reading (Carter, 2026-12-05): the accompaniment is a matrix cell chosen from the genre and difficulty.
+     The piece's own chords (o.mxDegs, one per bar, with its cadences) replace the progression axis; chords connect as
+     players connect them (your links, then the corpus, then the nearest inversion). lean: one exercise in three takes
+     a combination from Matrix coverage's "Gaps to work on" when it fits what Quick can play. ---- */
+  const QFIG={1:["block","brUp","brDown","split","octave","rootFifth"],2:["rolled","brUpDown","alberti","arp1Up","arp1Down","arp1UpDown","stride"],3:["arp2Up","arp2Down","arp2UpDown","arpAllUp","arpAllUpDown","passing"]};
+  const QSTYLE={jazz:["block","stride","rootFifth","split","rolled"],blues:["stride","octave","rootFifth","block","split"],bossa:["block","rootFifth","split","rolled"],
+    pop:["arp1Up","arp1UpDown","brUp","brUpDown","block","octave","arp2Up"],classical:["alberti","brUp","brUpDown","arp1Up","arp1UpDown","block","arp2UpDown"]};
+  const BASSFIG=["octave","rootFifth","stride"];
+  function quickAllowed(q,level){const d=level||q.diff||2,st=q.style||"",hand=q.hand,upTo=k=>[1,2,3].filter(x=>x<=d).flatMap(x=>k[x]);
+    const jazzy=st==="jazz"||st==="bossa";
+    const a={chord:jazzy?["dia7"]:d>=2&&st!=="classical"?["dia3","dia7"]:["dia3"],inv:["0","1","2","3"].slice(0,d+1),
+      space:jazzy&&d>=2?["close","shell","rootless"]:["close","octTop","open"].slice(0,d),lead:["player"],
+      fig:upTo(QFIG).filter(f=>hand==="L"||!BASSFIG.includes(f)),start:["bottom","second","third"].slice(0,d===3?3:1),
+      move:d===1?["stay"]:d===2?["stay","climb","descend"]:["stay","climb","descend","climbBack"],step:q.beats===4?["beat","half"]:["beat"],harm:["1"],
+      rhy:q.rhy&&q.rhy.length?q.rhy:undefined,time:[String(q.beats||4)],feel:[st==="jazz"||st==="blues"?"swing":"straight"],prog:[q.prog||"one"],key:[q.key||"C"],hand:[hand]};
+    return a}
+  function quick(q){const base=quickAllowed(q),pref=(QSTYLE[q.style]||[]).filter(f=>base.fig.includes(f));let why=null,gap=null;
+    if(q.lean&&window.mxCoverage&&window.stats&&stats.data&&Math.random()<1/3){try{const wide=quickAllowed(q,3),g=mxCoverage.gaps(stats.data(),12).filter(x=>Object.entries(x.mx).every(([k,v])=>wide[k]&&wide[k].includes(String(v))));
+      if(g.length)gap=g[Math.random()*Math.min(3,g.length)|0]}catch(e){}}
+    for(let t=0;t<40;t++){const al={...base};
+      if(gap&&t<20)for(const[k,v]of Object.entries(gap.mx))al[k]=[String(v)];
+      else if(pref.length&&Math.random()<.6)al.fig=[any(pref)];else al.fig=[any(base.fig)];
+      const cell=draw(al);if(!fitsCell(cell))continue;
+      try{const x=make({...q.o,measures:q.measures,mxDegs:q.degs},cell);x.cell=cell;x.gap=gap&&t<20?gap:null;return x}catch(e){if(!(e instanceof Bad))throw e;why=why||e.message}}
+    throw Error(why||"No matrix combination fit this exercise.")}
   /* a short description: the label groups tries with the same cell in Statistics */
   const RN=["I","II","III","IV","V","VI","VII"];
   function describe(o){const c=o.mx;if(!c)return"Pattern matrix";
@@ -284,6 +310,6 @@ const patternMatrix=(()=>{
   /* shows the left-hand axes only when both hands can come up */
   function refresh(){const al=allowed(),h=al.hand.length?al.hand:["R","L","both"];document.querySelectorAll("#sr-mxBox [data-mxonly]").forEach(f=>f.hidden=!h.includes(f.dataset.mxonly))}
 
-  return{VERSION,AXES,KEYS,PROGS,tag,parse,label,draw,build,describe,patName,html,bind,allowed,lock,count,refresh,fitsCell,values:vals};
+  return{VERSION,AXES,KEYS,PROGS,quick,quickAllowed,tag,parse,label,draw,build,describe,patName,html,bind,allowed,lock,count,refresh,fitsCell,values:vals};
 })();
 window.patternMatrix=patternMatrix;

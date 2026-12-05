@@ -309,3 +309,12 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] 📊 Statistics → 🗺 Matrix coverage: **🎯 Gaps to work on** lists up to 6 combinations. There are three kinds: Weak (sight read twice or more, under 75%), Next step (never together, but each part going well alone) and New. **Drill it ›** opens Sight reading → Pattern matrix with those two values ticked. Your other ticks stay as they were.
 - [ ] Sight reading → Pattern matrix: **🎯 Pick a gap for me** ticks a gap and says why. Press it again for a different one.
 - [ ] 📊 Statistics → 🎯 What to practice also shows the top matrix gaps ("Pattern matrix: weak / next step / new"), and **Set it up ›** works.
+
+## 35. Quick sight reading from the pattern matrix
+- [ ] Sight reading → Quick, both hands, app picks: the left hand now plays a pattern matrix figure (block, broken, Alberti, arpeggios, stride, octave bass…), not only block chords. The title names it, e.g. "LH Alberti (low-high-mid-high), triads of the key, start 1st". The right hand still plays the melody.
+- [ ] Easy keeps triads, root/1st inversion and simple figures. Hard adds 7ths, inversion movement and 2-octave arpeggios. Jazz/bossa use 7th chords, shells and stride; classical uses Alberti and broken chords.
+- [ ] Each phrase ends on a held chord in the accompaniment. The hands sound together without rubs.
+- [ ] The title counts chord changes "from your playing" / "from Bach chorales".
+- [ ] **Lean toward my gaps** (off by default): about one exercise in three uses a gap from Matrix coverage, and the title says "gap: …".
+- [ ] Unticking **Build from the pattern matrix** brings back the old Quick.
+- [ ] Pick a long pattern in a hand box, e.g. left hand Bass › Boogie-woogie 1 3 5 6 b7 6 5 3. Each bar plays the whole pattern (eighths in 4/4, sixteenths then a quarter rest in 3/4), lined up with the other hand on the same chord.
