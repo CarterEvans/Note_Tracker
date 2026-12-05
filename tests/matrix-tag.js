@@ -46,7 +46,8 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   const g=sightGen.generate({cat:"matrix",measures:4,mx:base});want("player links used",g.opts.linkUse,{used:3,total:3,corpus:{}});
   const g2=sightGen.generate({cat:"matrix",measures:4,mx:{...base,prog:"ii-V-I"}});want("no link for ii to V yet: nearest",g2.opts.linkUse.used<g2.opts.linkUse.total,true);
   want("corpus links loaded",!!window.corpusLinks&&corpusLinks.rows.bach.length>100,true);
-  want("ii to V from Bach chorales",(g2.opts.linkUse.corpus.bach||0)>0,true);want("own links only",T.linksFor(1,4,3,{corpus:false}).length,0);
+  /* a picked chorale link can land outside the hand's range and fall back to nearest, so try a few exercises */
+  want("ii to V from Bach chorales",[g2,...[1,2,3,4,5].map(()=>sightGen.generate({cat:"matrix",measures:4,mx:{...base,prog:"ii-V-I"}}))].some(x=>(x.opts.linkUse.corpus.bach||0)>0),true);want("own links only",T.linksFor(1,4,3,{corpus:false}).length,0);
   want("own links first",T.linksFor(0,3,3).every(l=>!l.src),true);
   want("kept",T.played().length>0&&JSON.parse(localStorage.getItem("mxLinks")).length===3,true);
   /* 8. Free play shows the reading */
@@ -107,6 +108,15 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     const y=T.read(RAW.map(([t,m2,l])=>({t,midi:m2,left:l,dur:null})),{src:"t",bpm:80});want("rolled I IV V I",y.chords.map(c=>T.chordName(c,true)),["C, root position","F, 2nd inversion (C lowest in the right hand)","G, 1st inversion (B lowest in the right hand)","C, root position"])}
   {const RAW=[[0,48,1],[27,67,0],[43,36,1],[65,60,0],[82,64,0],[101,71,0],[2292,69,0],[2314,41,1],[2329,60,0],[2346,53,1],[2360,65,0],[2380,64,0],[4700,65,0],[4725,67,0],[4740,62,0],[4756,71,0],[4775,43,1],[4793,55,1],[7276,64,0],[7297,36,1],[7317,60,0],[7339,71,0],[7362,67,0],[7389,48,1]];
     const y=T.read(RAW.map(([t,m2,l])=>({t,midi:m2,left:l,dur:null})),{src:"t",bpm:100});want("rolled 7ths (live)",y.chords.map(c=>T.chordName(c,true)),["Cmaj7, root position","Fmaj7, 2nd inversion (C lowest in the right hand)","G7, 2nd inversion (D lowest in the right hand)","Cmaj7, root position"])}
+  /* 15. from Carter's live Free play checks */
+  {const tr=T.read([...Array(24)].map((_,i)=>({t:i*80,midi:i%2?64:62,left:0,dur:70,v:60})),{src:"t",bpm:100});
+    want("trill is not a motif or ostinato",[tr.form.motifs.length,tr.form.ostinato.length],[0,0]);want("no 'lands on the no chord'",/no chord/.test(T.lineText(tr.lines[0])),false);
+    const sc=T.read([60,62,64,65,67,69,71,72].map((m2,i)=>({t:i*500,midi:m2,left:0,dur:480,v:30+i*10})),{src:"t",bpm:100});
+    want("scale implies a triad, not maj7",sc.chords.map(c=>c.type),["maj"]);want("crescendo start isn't ghost notes",sc.lines[0].dynamics.ghost,0);
+    const wb=T.read([36,38,40,41,43,41,40,38,36].map((m2,i)=>({t:i*600,midi:m2,left:1,dur:550,v:60})),{src:"t",bpm:200});
+    want("walking bass when the tempo reads double",Object.keys(wb.lines[0].figures).includes("walking"),true);
+    const jit=[0,18,-15,22,-9,12,-20,8,15,-12,5,-18,10,-6,20,-14];const rf=T.read([67,70,72,70,67,70,72,70,67,70,72,70,67,70,72,70].map((m2,i)=>({t:i*300+jit[i],midi:m2,left:0,dur:250,v:60})),{src:"t",bpm:100});
+    want("uneven riff still a riff",rf.form.ostinato.map(o=>o.kind),["riff"])}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}
