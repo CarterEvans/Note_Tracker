@@ -312,6 +312,94 @@ const matrixTag=(()=>{
     const ped=notes.filter(n=>n.ped).length>=notes.length*.6;if(!rs.length)return ped?{kind:"pedalled",pedal:true}:null;
     const m=[...rs].sort((a,b)=>a-b)[Math.floor(rs.length/2)];return{kind:m>=.95?"legato":m>=.75?"tenuto":m<.5?"staccato":"non-legato",pedal:ped,held:Math.round(m*100)/100}}
 
+  /* ---------------- repetition, transformations and the two hands (part 2.4) ----------------
+     Each hand is read as one line (the right hand's top note, the left hand's bottom note).
+     Motif: a cell of 4-6 notes (with a turn or a leap) that comes back; each return is labelled: exact, transposed,
+     sequence (straight after, moved by the same amount, "tonal" when it keeps the scale steps), inversion, retrograde,
+     retrograde inversion, augmentation (twice as slow), diminution (twice as fast), fragmentation (its first part alone).
+     Ostinato: the same notes and rhythm three or more times in a row (a riff in the right hand, a ground bass in the left
+     under changing chords). Vamp: two chords going back and forth; a longer progression repeated.
+     Between the hands: imitation / canon / stretto, call and response, hocket, melody and accompaniment, bass line under
+     chords (continuo), hands together, and the motion of the outer voices (parallel, contrary, octaves). */
+  const FORM_NAMES={exact:"repeated",transposed:"transposed",sequence:"sequence",tonalSequence:"tonal sequence",inversion:"inversion",retrograde:"retrograde",retroInv:"retrograde inversion",
+    augmentation:"augmentation",diminution:"diminution",fragmentation:"fragmentation",riff:"riff",ostinato:"ostinato",groundBass:"ground bass",vamp:"vamp",progRepeat:"repeated progression",
+    imitation:"imitation",canon:"canon",stretto:"stretto",callResponse:"call and response",hocket:"hocket",melodyAcc:"melody and accompaniment",continuo:"bass line under chords (continuo)",
+    together:"hands together",parallel:"parallel motion",contrary:"contrary motion",octaves:"hands in octaves"};
+  const q2=x=>Math.round(x*2)/2,eqA=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+  function lineOf(gs,left,unit){return gs.map((g,k)=>({m:left?g.ms[0]:g.ms[g.ms.length-1],t:g.t,len:k+1<gs.length?(gs[k+1].t-g.t)/unit:2,size:g.ms.length,ms:g.ms}))}
+  function motifs(seq,keyPc){const out=[],N=seq.length,used=new Set();
+    const dg=m=>{const r=((m-keyPc)%12+12)%12;let k=MAJ.indexOf(r);if(k<0)k=MAJ.indexOf(r-1);return Math.floor((m-keyPc)/12)*7+k};
+    const cell=(i,L)=>{const s=seq.slice(i,i+L),iv=s.slice(1).map((x,k)=>x.m-s[k].m),st=s.slice(1).map((x,k)=>dg(x.m)-dg(s[k].m)),ry=s.slice(0,-1).map(x=>q2(x.len));return{i,L,iv,st,ry,m0:s[0].m}};
+    const lively=c=>c.iv.some(x=>Math.abs(x)>=3)||c.iv.some((x,k)=>k&&Math.sign(x)&&Math.sign(c.iv[k-1])&&Math.sign(x)!==Math.sign(c.iv[k-1]));
+    const rel=(a,b)=>{const neg=x=>x.map(v=>-v),rev=x=>[...x].reverse(),sameR=eqA(a.ry,b.ry),aug=eqA(a.ry.map(x=>x*2),b.ry),dim=eqA(a.ry.map(x=>x/2),b.ry);
+      const rk=sameR?null:aug?"augmentation":dim?"diminution":null;if(!sameR&&!rk)return null;
+      if(eqA(a.iv,b.iv))return rk||(a.m0===b.m0?"exact":"transposed");
+      if(!rk&&eqA(a.st,b.st))return"tonal";
+      if(!rk&&eqA(neg(a.iv),b.iv))return"inversion";
+      if(!rk&&!eqA(rev(neg(a.iv)),a.iv)&&eqA(rev(neg(a.iv)),b.iv))return"retrograde";
+      if(!rk&&!eqA(rev(a.iv),a.iv)&&eqA(rev(a.iv),b.iv))return"retroInv";return null};
+    for(let pass=0;pass<2;pass++){let best=null;
+      for(const L of[6,5,4])for(let i=0;i+L<=N;i++){if([...Array(L)].some((_,k)=>used.has(i+k)))continue;const a=cell(i,L);if(!lively(a))continue;const hits=[];
+        for(let j=i+L;j+L<=N;j++){if([...Array(L)].some((_,k)=>used.has(j+k)))continue;const r=rel(a,cell(j,L));if(r){hits.push({j,r,d:seq[j].m-a.m0});j+=L-1}}
+        if(hits.length&&(!best||hits.length*L>best.hits.length*best.L))best={i,L,a,hits}}
+      if(!best)break;const uses={};let prevEnd=best.i+best.L;
+      /* a transposed return straight after the last one is a sequence */
+      for(const h of best.hits){let r=h.r==="tonal"?"transposed":h.r;
+        if(r==="transposed"&&h.j<=prevEnd+1)r=h.r==="tonal"?"tonalSequence":"sequence";
+        uses[r]=(uses[r]||0)+1;prevEnd=h.j+best.L;for(let k=0;k<best.L;k++)used.add(h.j+k)}
+      for(let k=0;k<best.L;k++)used.add(best.i+k);
+      /* fragmentation: the motif's first three notes on their own (same intervals and rhythm), outside its full returns */
+      const F=Math.max(3,Math.ceil(best.L/2)),fa=cell(best.i,F);for(let j=0;j+F<=N;j++){if([...Array(F)].some((_,k)=>used.has(j+k)))continue;const c=cell(j,F);if(eqA(c.iv,fa.iv)&&eqA(c.ry,fa.ry)){uses.fragmentation=(uses.fragmentation||0)+1;j+=F-1}}
+      out.push({notes:best.L,count:best.hits.length+1,intervals:best.a.iv,rhythm:best.a.ry,uses,at:best.i})}
+    return out}
+  /* the same group (keys and rhythm) over and over, straight after itself */
+  function ostinato(seq){const N=seq.length;let best=null;
+    for(let L=1;L<=8;L++)for(let i=0;i+L*3<=N;i++){const k=j=>seq[j].ms.join(",")+(j===N-1?"":"/"+q2(seq[j].len));let reps=1;
+      /* the last key's length isn't known (nothing follows), so only its keys count */
+      while(i+(reps+1)*L<=N&&[...Array(L)].every((_,q)=>{const a=i+q,b=i+reps*L+q;return b===N-1?seq[a].ms.join(",")===seq[b].ms.join(","):k(a)===k(b)}))reps++;
+      const notes=seq.slice(i,i+L).reduce((t,x)=>t+x.size,0);if(reps>=3&&notes>=2&&(!best||reps*L>best.reps*best.L))best={i,L,reps,notes}}
+    return best}
+  function between(R,L,G,unit){if(!R.length||!L.length)return null;const out={};
+    const both=G.filter(g=>g.ns.some(n=>n.left===0)&&g.ns.some(n=>n.left===1));
+    /* outer voices moving together: compare each struck-together pair with the previous one */
+    const pairs=both.map(g=>({r:Math.max(...g.ns.filter(n=>!n.left).map(n=>n.midi)),l:Math.min(...g.ns.filter(n=>n.left).map(n=>n.midi))}));
+    let par=0,con=0,obl=0,oct=0;pairs.forEach((p,k)=>{if((p.r-p.l)%12===0)oct++;if(!k)return;const a=Math.sign(p.r-pairs[k-1].r),b=Math.sign(p.l-pairs[k-1].l);if(a&&b&&a===b)par++;else if(a&&b)con++;else if(a||b)obl++});
+    const mv=par+con+obl;out.motion=pairs.length>=4&&oct>=pairs.length*.8?"octaves":mv>=5?(par>=mv*.75?"parallel":con>=mv*.75?"contrary":null):null;
+    /* imitation: a cell of four or more notes in one hand played again in the other, later */
+    const iv=s=>s.slice(1).map((x,k)=>x.m-s[k].m),ry=s=>s.slice(0,-1).map(x=>q2(x.len));let im=null;
+    for(const[A,B,lead]of[[R,L,"R"],[L,R,"L"]])for(let i=0;i+4<=A.length&&!im;i++)for(let j=0;j+4<=B.length;j++){if(B[j].t<=A[i].t+30)continue;
+      if(!eqA(iv(A.slice(i,i+4)),iv(B.slice(j,j+4)))||!eqA(ry(A.slice(i,i+4)),ry(B.slice(j,j+4))))continue;let n=4;
+      while(i+n<A.length&&j+n<B.length&&A[i+n].m-A[i+n-1].m===B[j+n].m-B[j+n-1].m)n++;
+      const delay=(B[j].t-A[i].t)/unit,span=(A[i+3].t-A[i].t)/unit;im={lead,notes:n,delay:q2(delay),interval:B[j].m-A[i].m,kind:n>=8?"canon":delay<span?"stretto":"imitation"};break}
+    if(im)out.imitation=im;
+    /* who plays when: phrases separated by rests of two beats or more */
+    const ph=G.length?(()=>{const p=[];for(const g of G){const h=g.ns.every(n=>n.left)?"L":g.ns.every(n=>!n.left)?"R":"B",x=p[p.length-1];if(x&&x.h===h&&g.t-x.e<unit*4)x.e=g.t;else p.push({h,s:g.t,e:g.t,n:1})}return p})():[];
+    const hs=ph.map(p=>p.h).filter(h=>h!=="B"),alt=hs.slice(1).filter((h,k)=>h!==hs[k]).length;
+    const singles=G.filter(g=>g.ns.length===1).length;
+    if(G.length>=8&&singles>=G.length*.9&&alt>=G.length*.5&&ph.length>=G.length*.6)out.texture="hocket";
+    else if(ph.length>=4&&ph.every(p=>p.h!=="B")&&alt>=3&&ph.filter(p=>p.h==="R").length>=2)out.texture="callResponse";
+    else{const rChords=R.filter(x=>x.size>=3).length,lSingles=L.filter(x=>x.size===1).length,rSingles=R.filter(x=>x.size===1).length,lMulti=L.filter(x=>x.size>=2).length;
+      if(rChords>=R.length*.6&&lSingles>=L.length*.7&&new Set(L.map(x=>x.m)).size>=3)out.texture="continuo";
+      else if(rSingles>=R.length*.7&&lMulti>=L.length*.5&&R.length>=4)out.texture="melodyAcc";
+      else if(both.length>=G.length*.7)out.texture="together"}
+    return out}
+  function formOf(HG,unit,keyPc,chords){const f={motifs:[],ostinato:[],between:null,progression:null};
+    for(const left of[0,1]){const seq=lineOf(HG[left]||[],left,unit);if(seq.length<4)continue;const h=left?"L":"R";
+      for(const m of motifs(seq,keyPc))f.motifs.push({hand:h,...m});
+      const o=ostinato(seq);if(o){const span=seq.slice(o.i,o.i+o.L).reduce((t,x)=>t+x.len,0),t1=seq[o.i].t,t2=seq[Math.min(seq.length-1,o.i+o.L*o.reps-1)].t;
+        const under=new Set(chords.filter(c=>c._r.end>=t1&&c._r.start<=t2).map(c=>c.root+c.type)).size;
+        f.ostinato.push({hand:h,kind:left&&o.notes>=4&&under>=2&&span>=8?"groundBass":!left&&o.notes>=3?"riff":"ostinato",notes:o.notes,reps:o.reps})}}
+    /* chords: two going back and forth (vamp), or a longer progression played again */
+    const ks=chords.map(c=>c.root+c.type);for(const L of[2,3,4]){if(f.progression)break;for(let i=0;i+2*L<=ks.length;i++){let r=1;while(i+(r+1)*L<=ks.length&&eqA(ks.slice(i,i+L),ks.slice(i+r*L,i+(r+1)*L)))r++;
+      if(r>=2&&new Set(ks.slice(i,i+L)).size===L){f.progression={kind:L===2?"vamp":"progRepeat",chords:L,reps:r,degrees:chords.slice(i,i+L).map(c=>c.deg)};break}}}
+    return f}
+  const formText=f=>{if(!f)return"";const parts=[];
+    for(const m of f.motifs){const u=Object.entries(m.uses).map(([k,n])=>FORM_NAMES[k]+(n>1?" ×"+n:"")).join(", ");parts.push((m.hand==="L"?"LH":"RH")+" motif ("+m.notes+" notes) ×"+m.count+(u?": "+u:""))}
+    for(const o of f.ostinato)parts.push((o.hand==="L"?"LH ":"RH ")+FORM_NAMES[o.kind]+" ×"+o.reps);
+    if(f.progression)parts.push(FORM_NAMES[f.progression.kind]+" ("+f.progression.degrees.map(d=>d===null?"?":RN[d]).join(" ")+") ×"+f.progression.reps);
+    const b=f.between;if(b){if(b.texture)parts.push(FORM_NAMES[b.texture]);if(b.imitation)parts.push(FORM_NAMES[b.imitation.kind]+" ("+(b.imitation.lead==="R"?"LH":"RH")+" follows "+b.imitation.delay/2+" beats later)");if(b.motion)parts.push(FORM_NAMES[b.motion])}
+    return parts.join(" · ")};
+
   /* ---------------- reading a stretch of playing ---------------- */
   /* notes: [{t ms, midi, left 0/1, dur ms or null}], ctx: {src, bpm, fifths, beats} */
   function read(notes,ctx){
@@ -381,7 +469,8 @@ const matrixTag=(()=>{
       return{k:"line",figures:fg,dynamics:dynamics(ns),articulation:articulation(ns),v:VERSION,d:Date.now(),s:ctx.src,hand:left?"L":"R",key,notes:line.length,roles:count,roleSeq:ro,...sh,
         landing:{tone,carries:new Set(rs.filter(Boolean)).size>1},scale:sc,units:rh.units,rhythm:rh.name,implied}});
     const clean=c=>{const x={...c};for(const k of Object.keys(x))if(k[0]==="_")delete x[k];return x};
-    return{bpm,key,chords:chords.map(clean),lines:lineRecs,links}}
+    const form=formOf(HG,unit,keyPc,chords);form.between=between(lineOf(HG[0],0,unit),lineOf(HG[1],1,unit),G,unit);
+    return{bpm,key,chords:chords.map(clean),lines:lineRecs,links,form}}
   const LFIG={root:"root",octave:"octave",rootFifth:"rootFifth",broken:"broken",block:"block",split:"split",stride:"split",brUp:"broken",arp1Up:"broken"};
   function guessFifths(notes){let best=0,bs=-Infinity;const first=notes[0].midi%12,lo=Math.min(...notes.map(n=>n.midi))%12;
     for(let f=-6;f<=6;f++){const t=KEYPC(f),s=notes.filter(n=>MAJ.includes(((n.midi-t)%12+12)%12)).length*10+(t===lo?3:0)+(t===first?2:0)-Math.abs(f)*.1;if(s>bs){bs=s;best=f}}return best}
@@ -394,13 +483,15 @@ const matrixTag=(()=>{
   /* live playing (Free play, Jazz improv): read, kept, and shown under the chord names */
   function hear(notes,ctx){const vs=notes.map(n=>n.v).filter(v=>v>0);if(vs.length)keepVel(vs);let r;try{r=read(notes,ctx)}catch(e){console.warn("matrix tag",e);return null}
     if(r.chords.length||r.lines.length)store(PLAYED,[...r.chords,...r.lines],3000);if(r.links.length)store(LINKS,r.links,2000);
-    last={chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,bpm:ctx.bpm,auto:ctx.auto};show();
+    const f=r.form,anyForm=f&&(f.motifs.length||f.ostinato.length||f.progression||f.between&&(f.between.texture||f.between.imitation||f.between.motion));
+    if(anyForm)store(PLAYED,[{k:"form",v:VERSION,d:Date.now(),s:ctx.src,key:r.key,...f}],3000);
+    last={chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:last.form,bpm:ctx.bpm,auto:ctx.auto};show();
     try{dispatchEvent(new CustomEvent("matrix-heard",{detail:r}))}catch(e){}return r}
   /* a saved recording: read for its summary (its notes were already counted live while it was played) */
   function take(tk){const on=new Map(),notes=[];let ped=false;
     for(const[t,type,n,v]of[...(tk.ev||[])].sort((a,b)=>a[0]-b[0])){if(type===1){const x={t,midi:n,dur:null,v:v||null,ped};notes.push(x);on.set(n,x)}else if(type===0&&on.has(n)){on.get(n).dur=t-on.get(n).t;on.delete(n)}else if(type===2)ped=!!n}
     if(notes.length<3)return null;const gs=groupsOf(notes.map(n=>({...n,left:0}))),H=PL.hands(gs.map(g=>g.ns.map(n=>n.midi)));gs.forEach((g,i)=>g.ns.forEach((n,k)=>{const x=notes.find(y=>y.t===n.t&&y.midi===n.midi);if(x)x.left=H[i][k]==="l"?1:0}));
-    const r=read(notes,{src:"rec",bpm:tk.bpm,beats:tk.beats});return{v:VERSION,bpm:r.bpm,key:r.key,chords:r.chords.map(c=>({deg:c.deg,root:c.root,type:c.type,tag:c.tag})),lines:r.lines.map(l=>({hand:l.hand,scale:l.scale&&l.scale.name,contour:l.contour,figures:l.figures,dynamics:l.dynamics,articulation:l.articulation})),links:r.links.length}}
+    const r=read(notes,{src:"rec",bpm:tk.bpm,beats:tk.beats});return{v:VERSION,bpm:r.bpm,key:r.key,chords:r.chords.map(c=>({deg:c.deg,root:c.root,type:c.type,tag:c.tag})),lines:r.lines.map(l=>({hand:l.hand,scale:l.scale&&l.scale.name,contour:l.contour,figures:l.figures,dynamics:l.dynamics,articulation:l.articulation})),links:r.links.length,form:r.form,formText:formText(r.form)}}
   /* one of Carter's created patterns (played: [midi, ms from first, ms held, velocity, hand]) */
   function minePattern(p){if(!p.played||p.played.length<3)return null;
     const notes=p.played.map(([midi,t,held,v,h])=>({t,midi,dur:held||null,v:v||null,left:h==="l"?1:h==="r"?0:p.hand==="left"?1:0}));
@@ -428,15 +519,15 @@ const matrixTag=(()=>{
   /* a line under Free play's chord names: the tempo heard, the last chord and the last line */
   function show(){const box=document.getElementById("mxRead");if(!box)return;
     box.querySelector(".t").textContent=last.bpm?"Tempo"+(last.auto?" heard":"")+": "+last.bpm+" BPM":"";
-    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):""}
+    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):""}
   function mount(){const names=document.getElementById("names");if(!names||document.getElementById("mxRead"))return;
-    names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="c"></div><div class="l"></div></div>`);
+    names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="c"></div><div class="l"></div><div class="f"></div></div>`);
     document.getElementById("mxAuto").onchange=e=>{try{localStorage.setItem(AUTO,e.target.checked?"1":"0")}catch(x){}live.on=[];live.bpm=null}}
   if(document.readyState==="loading")addEventListener("DOMContentLoaded",mount);else mount();
   /* the matrix reading of a Carter created pattern, for its row on that page */
   function mineHTML(p){const r=mineRead(p);if(!r||(!r.chords.length&&!r.lines.length))return"";const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
-    return"<br><small>Matrix: "+esc(r.chords.map(chordText).join(" → "))+(r.lines.length?(r.chords.length?"<br>":"")+esc(r.lines.map(lineText).join("; ")):"")+(r.links.length?" · "+r.links.length+" chord link"+(r.links.length>1?"s":""):"")+"</small>"}
+    return"<br><small>Matrix: "+esc(r.chords.map(chordText).join(" → "))+(r.lines.length?(r.chords.length?"<br>":"")+esc(r.lines.map(lineText).join("; ")):"")+(r.links.length?" · "+r.links.length+" chord link"+(r.links.length>1?"s":""):"")+(formText(r.form)?"<br>Form: "+esc(formText(r.form)):"")+"</small>"}
 
-  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,take,minePattern,mineHTML,links,linksFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText};
+  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,take,minePattern,mineHTML,links,linksFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
 })();
 window.matrixTag=matrixTag;

@@ -287,3 +287,10 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Play a line getting louder: the readout says e.g. "mp crescendo". Loud and soft are judged against your own playing (it learns your range after about 20 notes).
 - [ ] Play short detached notes: "staccato". Connected notes: "legato". Hold the pedal: "with pedal".
 - [ ] Chords with both hands: says "right hand louder" / "left hand louder" when one hand is clearly louder, and "top note brought out" when you voice the top of chords.
+
+## 31. Pattern matrix: repetition and the two hands (part 2.4)
+- [ ] Free play: play a short idea (4-6 notes) and then the same idea a step higher straight after. The readout's "Form:" line says "RH motif … sequence". Play it upside down: "inversion"; backwards: "retrograde"; twice as slow: "augmentation".
+- [ ] Repeat a short figure three or more times: "RH riff" (right hand) or "LH ostinato"; a left-hand line repeated under changing chords: "ground bass".
+- [ ] Go back and forth between two chords (e.g. ii V ii V): "vamp (ii V) ×2".
+- [ ] Hands: the left hand copying the right a little later says "imitation" ("canon" when it keeps going); taking turns says "call and response"; one tune split note by note between hands says "hocket"; melody over left-hand chords says "melody and accompaniment"; right-hand chords over a moving bass say "bass line under chords"; scales in both hands say "contrary motion", "parallel motion" or "hands in octaves".
+- [ ] Carter created patterns show the same "Form:" reading under "Matrix:".
