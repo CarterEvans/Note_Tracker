@@ -134,6 +134,14 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     T.hear([...Array(12)].map((_,i)=>({t:B+i*250,midi:60+(i%4),left:i%2,dur:200,v:60})),{src:"free",bpm:100});
     const ma=[];[72,74,76,77,79,77,76,74].forEach((m2,i)=>{ma.push({t:B+5000+i*500,midi:m2,left:0,dur:450,v:60});if(i%2===0)[48,52,55].forEach(x=>ma.push({t:B+5004+i*500,midi:x,left:1,dur:900,v:50}))});
     const h=T.hear(ma,{src:"free",bpm:100});want("melody+acc after a hocket",h.form&&h.form.between&&h.form.between.texture,"melodyAcc")}
+  /* 17. Carter's retest: boogie through I IV V, a 146 ms mordent, a scale with swells isn't a vamp */
+  {const bg=[46,45,43,40,41,45,48,50,51,50,48,45,41,45,48,50,51,50,48,45,43,47,50,52,53,50,47,53,52,50,47,43,47,50,52,53,50,53,52,50,47];
+    const ns=bg.map((m2,i)=>({t:i*300,midi:m2-(m2>=48?0:0),left:1,dur:280,v:60}));[[0,[60,64,67]],[1200,[60,65,69]],[3600,[60,65,69]],[6000,[59,62,67]],[9000,[59,62,65,67]]].forEach(([t,c])=>c.forEach(m2=>ns.push({t,midi:m2+12,left:0,dur:1500,v:55})));
+    const y=T.read(ns,{src:"t",bpm:100});want("boogie through I IV V",y.lines.filter(l=>l.hand==="L"||l.left).flatMap(l=>Object.keys(l.figures)).filter(k=>k==="boogie"||k==="walking").slice(0,1),["boogie"]);
+    const mo=[0,1923,2069,2217,3062,3230,3355,4388,4520,4712].map((t,i)=>({t,midi:[74,74,76,74,74,76,74,74,76,74][i],left:0,dur:null,v:70}));
+    want("146 ms mordent",T.read(mo,{src:"t",bpm:0}).lines.some(l=>Object.keys(l.figures).includes("upperMordent")),true);
+    const sc=[60,62,64,65,67,69,71,72,71,69,67,65,64,62,60,62,64,65,67,69,71,72,71,69].map((m2,i)=>({t:i*320,midi:m2,left:0,dur:null,v:[48,47,61,69,70,85,88,84,70,60,50,40][i%12]}));
+    want("scale up and down is not a vamp",T.read(sc,{src:"t",bpm:0}).form.progression,null)}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}
