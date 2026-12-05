@@ -183,6 +183,6 @@ const stats=(()=>{
   function addPlays(list){data.plays=data.plays||[];data.plays.push(...list);if(data.plays.length>4000)data.plays.splice(0,data.plays.length-4000);save()}
   return{addSong,addSight,addImprov,addPlays,status,cheer,show,judge,remove,
     addInterval(x){data.intervals.push({date:Date.now(),...x});if(data.intervals.length>4000)data.intervals.shift();save();return data.intervals[data.intervals.length-1]},
-    intervals:()=>data.intervals,save};
+    intervals:()=>data.intervals,data:()=>data,save};
 })();
 window.stats=stats;

@@ -266,11 +266,15 @@ const patternMatrix=(()=>{
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   function html(){const s=saved()||{};
     return`<style>#sr-mxBox{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}#sr-mxBox>p{grid-column:1/-1;margin:0}#sr-mxBox fieldset{margin:0}#sr-mxBox fieldset label{display:inline-block;margin:0 10px 0 0;line-height:1.8}#sr-mxBox legend button{font-size:12px;padding:1px 6px;margin-left:6px}#sr-mxBox fieldset small{display:block}</style>
-    <div id="sr-mxBox" data-for="matrix"><p><small>Tick what to practice on each axis. One ticked value locks that axis; several (or none) let each exercise pick one, so Next gives a new combination. Each exercise remembers its combination, so later the app can map what you've covered.</small></p>
+    <div id="sr-mxBox" data-for="matrix"><p><small>Tick what to practice on each axis. One ticked value locks that axis; several (or none) let each exercise pick one, so Next gives a new combination. Each exercise remembers its combination, so later the app can map what you've covered.</small> <button type="button" id="sr-mxGap">🎯 Pick a gap for me</button> <small id="sr-mxGapMsg"></small></p>
     ${AXES.map(a=>{const on=s[a.id]||a.def;return`<fieldset data-mxaxis="${a.id}"${a.only?` data-mxonly="${a.only}"`:""}><legend>${esc(a.name)}<button type="button" data-mxall="${a.id}">all</button><button type="button" data-mxnone="${a.id}">none</button></legend>${vals(a).map(([v,t])=>`<label><input type="checkbox" name="sr-mx-${a.id}" value="${esc(v)}"${on.includes(v)?" checked":""}> ${a.rhythm?PL.rhythmSVG(PL.rhythm(v).code)+" ":""}${esc(t)}</label>`).join("")}${a.note?`<small>${esc(a.note)}</small>`:""}</fieldset>`}).join("")}</div>`}
   const allowed=()=>{const out={};for(const a of AXES)out[a.id]=[...document.querySelectorAll(`input[name="sr-mx-${a.id}"]`)].filter(e=>e.checked).map(e=>e.value);return out};
   const persist=()=>{try{localStorage.setItem(STORE,JSON.stringify(allowed()))}catch(e){}};
-  function bind(root){root.addEventListener("click",e=>{const b=e.target.closest("button[data-mxall],button[data-mxnone]");if(!b)return;const id=b.dataset.mxall||b.dataset.mxnone;
+  function bind(root){root.addEventListener("click",e=>{if(e.target.closest("#sr-mxGap")){const msg=document.getElementById("sr-mxGapMsg"),g=window.mxCoverage&&window.stats&&stats.data?mxCoverage.gaps(stats.data(),8):[];
+        /* a different gap each press */
+        const x=g.length?g[(bind.gi=((bind.gi??-1)+1)%g.length)]:null;if(!x){if(msg)msg.textContent="No gaps found yet: sight read a few Pattern matrix exercises first.";return}
+        lock(x.mx);if(msg)msg.textContent=x.kind+": "+x.title+". "+x.why;root.dispatchEvent(new Event("change",{bubbles:true}));return}
+      const b=e.target.closest("button[data-mxall],button[data-mxnone]");if(!b)return;const id=b.dataset.mxall||b.dataset.mxnone;
       document.querySelectorAll(`input[name="sr-mx-${id}"]`).forEach(x=>x.checked=!!b.dataset.mxall);persist();root.dispatchEvent(new Event("change",{bubbles:true}))});
     root.addEventListener("change",e=>{if(e.target.name&&e.target.name.startsWith("sr-mx-"))persist()})}
   /* tick exactly one cell's values (for practicing one combination again) */
