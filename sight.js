@@ -768,7 +768,9 @@ const sight=(()=>{
   /* a new exercise with whatever the settings say; false if they can't make one */
   function fresh(){
     stop();let made;try{made=G.generate(options())}catch(e){q("warn").textContent=e.message;q("msg").textContent=e.message;return false}
-    ex=made;marks.clear();painted=[];q("review").innerHTML="";showReview(false);q("title").textContent=ex.opts.quick?(ex.opts.styleName||"Any genre")+" · "+ex.detail:(ex.opts.family||G.CATS[ex.opts.cat])+" · "+ex.label;
+    ex=made;marks.clear();painted=[];q("review").innerHTML="";showReview(false);q("title").textContent=ex.opts.quick?(ex.opts.styleName||"Any genre")+" · "+ex.detail:(ex.opts.family||G.CATS[ex.opts.cat])+" · "+ex.label
+    /* Pattern matrix, as players connect them: how many chord changes came from your playing */
+    {const u=ex.opts.linkUse;if(u&&u.total)q("title").textContent+=" · "+u.used+" of "+u.total+" chord changes from your playing"+(u.used<u.total?" (the rest: nearest inversion)":"")}
     q("msg").textContent=midi?"Look it over, then press Start.":"Connect your piano on the home screen to be scored.";rateReset();draw();aiImprove(ex,++aiToken);return true}
   /* AI melody: the exercise appears straight away with the rule-based melody; when the model has written its own
      bars 2-3 for each phrase (continuing bar 1 over the chords), the exercise is rebuilt with them, unless you've

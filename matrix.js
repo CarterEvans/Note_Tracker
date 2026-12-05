@@ -26,7 +26,8 @@ const patternMatrix=(()=>{
     {id:"inv",name:"Starting inversion",values:[["0","root position"],["1","1st"],["2","2nd"],["3","3rd (4-note chords)"]],def:["0"]},
     {id:"space",name:"Spacing",values:[["close","close"],["open","open (spread)"],["octTop","octave on top"],["shell","shell 1-3-7"],["rootless","rootless 3-5-7-9"]],def:["close"],
       note:"Open voicings are wider than an octave, so they're played broken or as arpeggios, not as block chords. Shell and rootless need 7th or 6th chords."},
-    {id:"lead",name:"Chord to chord",values:[["near","nearest inversion"],["same","same inversion"]],def:["near"]},
+    {id:"lead",name:"Chord to chord",values:[["near","nearest inversion"],["same","same inversion"],["player","as players connect them"]],def:["near"],
+      note:"“As players connect them” moves each chord the way it was played into the next one in your playing (Free play, recordings, Carter created patterns); a change nobody has played yet uses the nearest inversion."},
     {id:"fig",name:"Figure",values:[["block","block"],["rolled","rolled"],["brUp","broken up"],["brDown","broken down"],["brUpDown","broken up and back"],["alberti","Alberti (low-high-mid-high)"],
       ["arp1Up","arpeggio 1 octave up"],["arp1Down","arpeggio 1 octave down"],["arp1UpDown","arpeggio 1 octave up and back"],["arp2Up","arpeggio 2 octaves up"],["arp2Down","arpeggio 2 octaves down"],["arp2UpDown","arpeggio 2 octaves up and back"],
       ["arpAllUp","arpeggio all octaves up"],["arpAllUpDown","arpeggio all octaves up and back"],["split","bass then chord"],["stride","stride (low bass, chord)"],["octave","octave bass"],["rootFifth","root and fifth"],["passing","with passing notes"]],def:["block"]},
@@ -49,7 +50,8 @@ const patternMatrix=(()=>{
 
   /* ---- the tag: a cell as a stable string, and back ---- */
   const keysFor=cell=>AXES.filter(a=>!a.only||cell.hand===a.only).map(a=>a.id);
-  const tag=cell=>"mx"+VERSION+";"+keysFor(cell).map(k=>k+"="+cell[k]).join(";");
+  /* axes a cell doesn't say (a reading of your playing may not know them) are left out */
+  const tag=cell=>"mx"+VERSION+";"+keysFor(cell).filter(k=>cell[k]!==undefined&&cell[k]!==null).map(k=>k+"="+cell[k]).join(";");
   const parse=s=>{const p=String(s||"").split(";");if(!/^mx\d+$/.test(p[0]))return null;const c={};for(const kv of p.slice(1)){const i=kv.indexOf("=");if(i>0)c[kv.slice(0,i)]=kv.slice(i+1)}return c};
 
   /* ---- music: keys, chords, voicings ---- */
@@ -112,6 +114,15 @@ const patternMatrix=(()=>{
     while(at<bar){const l=bar-at>=2*T6?2:1;out.push({at:at/T6,len:l,rest:false,fill:true});at+=l*T6}
     return out}
 
+  /* the chord changes made from players' links in the last exercise */
+  let use={used:0,total:0};
+  function fromPlayer(prev,c,set,startV,space,Z){
+    if(!window.matrixTag||set!==c.tones)return null;const l=matrixTag.linksFor(prev.r,c.r,c.tones.length);if(!l.length)return null;
+    /* links leaving the chord in the inversion it's in now come first */
+    const cur=String(startV.k),same=l.filter(x=>x.from.inv===cur),pool=same.length?same:l,x=pool[Math.random()*pool.length|0];
+    const k=x.to.inv===null||x.to.inv===undefined?0:+x.to.inv;if(k>=set.length)return null;
+    const v=voicing(c,set,k,startV.notes[0].m+(x.bass||0),space);
+    if(v.notes[0].m<Z.soft[0]-3||v.notes[v.notes.length-1].m>Z.soft[1]+3)return null;return v}
   class Bad extends Error{}
   const bad=m=>{throw new Bad(m)};
   /* ---- one hand's music for a cell: bars of {at,len,notes:[{m,l}],roll,x} ---- */
@@ -128,8 +139,12 @@ const patternMatrix=(()=>{
         /* the first chord sits in the middle of the hand; then nearest or same inversion (the same stays near where it began) */
         if(!startV){v=voicing(c,set,inv,Z.home,space);firstBass=v.notes[0].m}
         else if(cell.lead==="same")v=voicing(c,set,inv,firstBass,space);
+        /* as players connect them: a link played from this chord (by degree) to the next sets the next chord's inversion
+           and how far its bass moves; with none played yet, the nearest inversion */
+        else if(cell.lead==="player"&&(v=fromPlayer(chords[s-1],c,set,startV,space,Z)))use.used++;
         else{let best=null,bc=Infinity;for(let k=0;k<n;k++)for(const b of[-12,0,12]){const x=voicing(c,set,k,startV.notes[0].m+b,space);
           const out=x.notes.reduce((t,y)=>t+Math.max(0,Z.soft[0]-y.m)+Math.max(0,y.m-Z.soft[1]),0),cc=cost(x,startV)*10+Math.abs(x.notes[0].m-startV.notes[0].m)+out*40;if(cc<bc){bc=cc;best=x}}v=best}
+        if(startV&&cell.lead==="player")use.total++;
         startV=v}
       /* the segments of this chord and the voicing in each (movement), turning back at the edge of the hand's room */
       const segs=Math.ceil(harm*full/seg),vs=[];
@@ -219,7 +234,7 @@ const patternMatrix=(()=>{
     for(let t=0;t<tries;t++){if(!o.mx)cell=draw(o.mxAllowed);
       try{return make(o,cell)}catch(e){if(!(e instanceof Bad))throw e;why=why||e.message}}
     throw Error(why?why+" (no ticked combination worked)":"No ticked combination worked.")}
-  function make(o,cell){
+  function make(o,cell){use={used:0,total:0};
     const K=keyOf(cell.key),beats=+cell.time||4,measures=o.measures||8,harm=+cell.harm||1,degs=PROGS[cell.prog]||PROGS.one;
     const chords=[];for(let s=0;s*harm<measures;s++)chords.push(chordOn(K,degs[s%degs.length],cell.chord));
     const main=cell.hand==="L"?"L":"R";
@@ -232,7 +247,7 @@ const patternMatrix=(()=>{
     const parts={1:hands.R?toBars(hands.R,main==="R"):null,2:hands.L?toBars(hands.L,main==="L"):null};
     const hand=cell.hand==="R"?"right":cell.hand==="L"?"left":"both";
     const opts={...o,cat:"matrix",family:"Pattern matrix",hand,key:K.sig,fifths:K.fifths,beats,measures,right:[28,42],left:[14,28],mx:cell,mxTag:tag(cell),swing:cell.feel==="swing",
-      chords:chords.map(c=>c.r),keyName:K.name};
+      chords:chords.map(c=>c.r),keyName:K.name,linkUse:cell.lead==="player"?{...use}:undefined};
     return{parts,opts}}
 
   /* a short description: the label groups tries with the same cell in Statistics */
@@ -240,7 +255,8 @@ const patternMatrix=(()=>{
   function describe(o){const c=o.mx;if(!c)return"Pattern matrix";
     const K=keyOf(c.key),bits=[K.name,c.time+"/4",label("prog",c.prog),label("chord",c.chord),"start "+label("inv",c.inv),label("space",c.space),label("lead",c.lead),label("fig",c.fig)+(c.start!=="bottom"&&!["block","rolled","split","stride","octave","rootFifth"].includes(c.fig)?" from "+label("start",c.start):""),
       c.move==="stay"?"":label("move",c.move).replace(/ \(.*/,"")+" "+label("step",c.step),c.harm==="2"?"2 bars per chord":"","rhythm "+PL.rhythm(c.rhy).code,c.feel==="swing"?"swing":"",{R:"RH",L:"LH",both:"both hands"}[c.hand],
-      c.hand==="both"?"LH "+label("lfig",c.lfig)+" in "+PL.rhythm(c.lrhy).code:""].filter(Boolean);return bits.join(" · ")}
+      c.hand==="both"?"LH "+label("lfig",c.lfig)+" in "+PL.rhythm(c.lrhy).code:""].filter(Boolean);
+    return bits.join(" · ")}
   /* how a pattern id from a note's tag is named in Statistics → Patterns (level 0 = family) */
   const patName=(code,level)=>{const f=String(code).slice(3),lh=f.startsWith("lh-");return level<1?"Pattern matrix":"Pattern matrix › "+(lh?"left hand "+label("lfig",f.slice(3)):label("fig",f))};
 

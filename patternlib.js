@@ -360,7 +360,9 @@ const patternLib=(()=>{
   function flush(final){
     const ctx=live.ctx;if(!ctx||!live.notes.length)return;
     const keep=final?0:16,use=live.notes.slice(0,live.notes.length-keep);live.notes=live.notes.slice(live.notes.length-keep);
-    const fifths=ctx.fifths??guessKey(use),unit=30000/Math.min(240,Math.max(30,ctx.bpm||80)),scale=scaleOf(fifths),plays=[];
+    /* the tempo: found from your playing (matrix-tag.js) unless that's switched off, else the BPM box */
+    const heard=window.matrixTag?matrixTag.tempo(use.map(n=>n.t)):null,bpm=heard||ctx.bpm||80;
+    const fifths=ctx.fifths??guessKey(use),unit=30000/Math.min(240,Math.max(30,bpm)),scale=scaleOf(fifths),plays=[];
     /* keys within 60 ms are one chord; each chord's keys are given to a hand */
     {const all=[];for(const n of use){const g=all[all.length-1];if(g&&n.t-g.t<60)g.ns.push(n);else all.push({t:n.t,ns:[n]})}
       const H=hands(all.map(g=>g.ns.map(n=>n.midi)));all.forEach((g,i)=>g.ns.forEach((n,k)=>n.left=H[i][k]==="l"?1:0))}
@@ -375,6 +377,8 @@ const patternLib=(()=>{
         /* the key it was played in (the one given, or the one the notes around it fit best) and the chord root it was played on */
         plays.push({date:Date.now(),src:ctx.src,p:x.p,r,hand:left?"left":"right",n:x.L,hit:x.hits.filter(Boolean).length,on,key:keyName(fifths),root:PCN[((x.R%12)+12)%12]})}}
     if(plays.length&&window.stats&&stats.addPlays)stats.addPlays(plays);
+    /* and the pattern matrix's reading: chords, links and melody lines */
+    if(window.matrixTag)matrixTag.hear(use.map(n=>({t:n.t,midi:n.midi,left:n.left,dur:null})),{src:ctx.src,bpm,auto:!!heard,fifths:ctx.fifths,beats:ctx.beats});
   }
 
   /* ---- scoring each pattern from saved first reads ---- */
