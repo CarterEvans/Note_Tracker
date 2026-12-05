@@ -120,6 +120,20 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   {const ns=[];[0,2,4,5,7,9,11,12,11,9,7,5,4,2].forEach((d,i)=>{ns.push({t:i*400,midi:72+d,left:0,dur:380,v:60});ns.push({t:i*400+8,midi:48-[0,1,3,5,7,8,10,12,10,8,7,5,3,1][i],left:1,dur:380,v:60})});
     const y=T.read(ns,{src:"t",bpm:100});want("contrary scales: no sus/7th chords",y.chords.filter(c=>/sus|7|add/.test(c.type)).map(c=>T.chordName(c,true)),[]);
     want("contrary scales: motion, no imitation",[y.form.between&&y.form.between.motion,!!(y.form.between&&y.form.between.imitation)],["contrary",false])}
+  /* 16. Carter's batch test: octaves, boogie, swells, mordent, melody+accompaniment after a hocket */
+  {const oc=[];[60,62,64,65,67,65,64,62].forEach((m2,i)=>{oc.push({t:i*500,midi:m2,left:0,dur:450,v:60});oc.push({t:i*500+6,midi:m2-12,left:1,dur:450,v:60})});
+    const y=T.read(oc,{src:"t",bpm:100});want("octaves are not chords",y.chords.filter(c=>c.from!=="line"&&/sus/.test(c.type)).length+(y.form.progression?1:0),0);
+    want("octaves texture",y.form.between&&y.form.between.motion,"octaves");
+    const bw=T.read([48,52,55,57,58,57,55,52,48,52,55,57,58,57,55,52].map((m2,i)=>({t:i*300,midi:m2,left:1,dur:280,v:60})),{src:"t",bpm:100});
+    want("boogie, not walking",Object.keys(bw.lines[0].figures).filter(k=>k==="boogie"||k==="walking"),["boogie"]);
+    const sw=[];for(let a=0;a<4;a++)[60,64,67,72,67,64].forEach((m2,i)=>sw.push({t:(a*6+i)*250,midi:m2,left:0,dur:240,v:[40,55,70,85,70,55][i]}));
+    want("swells",T.read(sw,{src:"t",bpm:120}).lines[0].dynamics.shape,"swells");
+    const mo=[];[0,2000,4000].forEach(b0=>{mo.push({t:b0,midi:62,left:0,dur:75,v:60},{t:b0+82,midi:64,left:0,dur:100,v:60},{t:b0+194,midi:62,left:0,dur:600,v:60})});
+    const ml=T.read(mo,{src:"t",bpm:100}).lines;want("mordent read",ml.some(l=>Object.keys(l.figures).includes("upperMordent")),true);
+    localStorage.removeItem("mxPlayed");const B=2e7;
+    T.hear([...Array(12)].map((_,i)=>({t:B+i*250,midi:60+(i%4),left:i%2,dur:200,v:60})),{src:"free",bpm:100});
+    const ma=[];[72,74,76,77,79,77,76,74].forEach((m2,i)=>{ma.push({t:B+5000+i*500,midi:m2,left:0,dur:450,v:60});if(i%2===0)[48,52,55].forEach(x=>ma.push({t:B+5004+i*500,midi:x,left:1,dur:900,v:50}))});
+    const h=T.hear(ma,{src:"free",bpm:100});want("melody+acc after a hocket",h.form&&h.form.between&&h.form.between.texture,"melodyAcc")}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}

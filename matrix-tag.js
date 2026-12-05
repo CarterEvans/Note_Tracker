@@ -89,7 +89,7 @@ const matrixTag=(()=>{
   /* cuts the music where the harmony changes: a group joins the stretch while one chord still explains it all; a full
      chord with another root, or a long pause, starts a new one */
   /* a chord is two or more keys struck together in one hand (one key in each hand at once is two lines, not a chord) */
-  const isChord=g=>g.ns.filter(n=>!n.left).length>=2||g.ns.filter(n=>n.left).length>=2;
+  const isChord=g=>[0,1].some(h=>new Set(g.ns.filter(n=>n.left===h).map(n=>n.midi%12)).size>=2);
   function regions(groups,unit){const out=[];let cur=null;
     const close=()=>{if(cur&&cur.fit)out.push(cur);cur=null};
     /* chord notes (keys struck together, and the left hand) count double, so a melody's passing notes don't break the chord */
@@ -280,11 +280,13 @@ const matrixTag=(()=>{
     if(left){const S=gs.filter(g=>g.ms.length===1),rel=g=>{const c=chordAt(g.t);return c?((g.ms[0]-c.root)%12+12)%12:null};
       if(S.length>=4){const ls=S.map((g,k)=>k+1<S.length?(S[k+1].t-g.t)/unit:2),iois=ls.slice(0,-1),med=[...iois].sort((a,b)=>a-b)[Math.floor(iois.length/2)],beat=med>=.8&&med<=4.4&&iois.filter(l=>Math.abs(l-med)<=med*.25).length>=iois.length*.75,
           moves=S.slice(1).map((g,k)=>Math.abs(g.ms[0]-S[k].ms[0])),varied=moves.filter(x=>x>0&&x<=5).length>=moves.length*.7;
-        if(beat&&varied)add("walking",gs.indexOf(S[0]),S.length);
-        const rs=S.map(rel).filter(x=>x!==null),set=new Set(rs);
-        if(rs.length>=6&&[...set].every(x=>[0,4,7,9,10].includes(x))&&set.has(9)&&set.has(10))add("boogie",gs.indexOf(S[0]),S.length);
+        /* boogie-woogie: root, 3rd, 5th, 6th, flat 7th of one root (taken from the notes themselves: the line may be all there is) */
+        const pcs=S.map(g=>g.ms[0]%12),pset=new Set(pcs);let boogieRoot=null;
+        if(S.length>=6)for(const r of[S[0].ms[0]%12,...pset]){const rel2=new Set(pcs.map(p=>(p-r+12)%12));if([...rel2].every(x=>[0,4,7,9,10].includes(x))&&rel2.has(9)&&rel2.has(10)&&rel2.has(0)){boogieRoot=r;break}}
+        if(boogieRoot!==null){add("boogie",gs.indexOf(S[0]),S.length);out[out.length-1].root=boogieRoot}
+        else if(beat&&varied)add("walking",gs.indexOf(S[0]),S.length);
         const and=S.filter(g=>{const x=((g.t-gs[0].t)/unit)%2;return Math.abs(x-1)<.25}).length;
-        if(and>=S.length*.5&&rs.every(x=>x===0||x===7))add("tumbao",gs.indexOf(S[0]),S.length)}
+        if(and>=S.length*.5&&S.map(rel).every(x=>x===0||x===7))add("tumbao",gs.indexOf(S[0]),S.length)}
       /* boogie with two keys: the root under a 5th, 6th, ♭7th, 6th… */
       const D=gs.filter(g=>g.ms.length===2);if(D.length>=4){const up=D.map(g=>{const c=chordAt(g.t);return c&&((g.ms[0]-c.root)%12+12)%12===0?g.ms[1]-g.ms[0]:null});if(up.every(x=>[7,9,10].includes(x))&&new Set(up).size>=2)add("boogie",gs.indexOf(D[0]),D.length)}
       /* pedal point: the same bass note held or repeated under two or more chords */
@@ -308,6 +310,9 @@ const matrixTag=(()=>{
     let sh="steady";if(Math.abs(total)>=15)sh=total>0?"crescendo":"decrescendo";
     else if(n>=5&&peak>0&&peak<n-1&&vs[peak]-vs[0]>=12&&vs[peak]-vs[n-1]>=12)sh="swell";
     if(jumps>=1&&jumps<=Math.max(1,n/5)&&sh==="steady")sh="terraced";
+    /* several hairpins in a row (each figure rising then falling by 15 or more) */
+    {let hp=0,lo2=vs[0],hi2=null;for(const v of vs){if(hi2===null){if(v-lo2>=15)hi2=v;else lo2=Math.min(lo2,v)}else{if(v>hi2)hi2=v;else if(hi2-v>=15){hp++;lo2=v;hi2=null}}}
+      if(hp>=2&&Math.abs(total)<15*hp)sh="swells"}
     /* accents: notes well above the rest */
     const med=[...vs].sort((a,b)=>a-b)[Math.floor(n/2)],acc=notes.filter(x=>x.v>=med+15),where=acc.length?(acc.filter(x=>x.pos==="1").length>=acc.length/2?"on the beat":"off the beat"):null;
     const ghost=sh==="steady"||sh==="terraced"?vs.filter(v=>v<=lo+span*.12&&v<=med-20).length:0;
@@ -465,7 +470,7 @@ const matrixTag=(()=>{
     /* melody lines: four or more single notes in a row in one hand, without long gaps */
     const lines=[];
     for(const left of[0,1]){const gs=HG[left];
-      let run=[];const flush=()=>{if(run.length>=4)lines.push({left,gs:run});run=[]};
+      let run=[];const flush=()=>{if(run.length>=4||run.length===3&&figs[left].some(f=>f.t===run[0].t))lines.push({left,gs:run});run=[]};
       for(const g of gs){if(g.ms.length!==1){flush();continue}if(run.length&&g.t-run[run.length-1].t>Math.max(1500,unit*4))flush();run.push(g)}flush()}
     const lineRecs=lines.map(({left,gs})=>{
       const pos=gs.map(g=>(g.t-t0)/unit),lens=gs.map((g,k)=>k+1<gs.length?(gs[k+1].t-g.t)/unit:(g.dur?g.dur/unit:(k?(g.t-gs[k-1].t)/unit:2)));
@@ -506,10 +511,11 @@ const matrixTag=(()=>{
     before=all.slice(-30);
     const fresh=x=>x.at===undefined||x.at>=start-30,newChords=r.chords.filter(fresh),newLines=r.lines.filter(fresh),newLinks=r.links.filter(fresh);
     if(newChords.length||newLines.length)store(PLAYED,[...newChords,...newLines],3000);if(newLinks.length)store(LINKS,newLinks,2000);
-    const f=r.form,anyForm=f&&(f.motifs.length||f.ostinato.length||f.progression||f.between&&(f.between.texture||f.between.imitation||f.between.motion));
+    let f=r.form;if(prev.length){try{f=read(notes,ctx).form}catch(e){f=null}}
+    const anyForm=f&&(f.motifs.length||f.ostinato.length||f.progression||f.between&&(f.between.texture||f.between.imitation||f.between.motion));
     if(anyForm)store(PLAYED,[{k:"form",v:VERSION,d:Date.now(),s:ctx.src,key:r.key,...f}],3000);
-    last={chords:r.chords.length?r.chords:last.chords,chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:last.form,bpm:ctx.bpm,auto:ctx.auto};show();
-    try{dispatchEvent(new CustomEvent("matrix-heard",{detail:r}))}catch(e){}return r}
+    last={chords:r.chords.length?r.chords:last.chords,chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:null,bpm:ctx.bpm,auto:ctx.auto};show();
+    try{dispatchEvent(new CustomEvent("matrix-heard",{detail:{...r,form:f}}))}catch(e){}return{...r,form:f}}
   /* a saved recording: read for its summary (its notes were already counted live while it was played) */
   function take(tk){const on=new Map(),notes=[];let ped=false;
     for(const[t,type,n,v]of[...(tk.ev||[])].sort((a,b)=>a[0]-b[0])){if(type===1){const x={t,midi:n,dur:null,v:v||null,ped};notes.push(x);on.set(n,x)}else if(type===0&&on.has(n)){on.get(n).dur=t-on.get(n).t;on.delete(n)}else if(type===2)ped=!!n}
