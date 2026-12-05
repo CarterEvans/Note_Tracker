@@ -319,3 +319,13 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Unticking **Build from the pattern matrix** brings back the old Quick.
 - [ ] Pick a long pattern in a hand box, e.g. left hand Bass › Boogie-woogie 1 3 5 6 b7 6 5 3. Each bar plays the whole pattern (eighths in 4/4, sixteenths then a quarter rest in 3/4), lined up with the other hand on the same chord.
 - [ ] Tick **🎲 App writes the whole piece**. Each Next gives a new genre, key, time signature (mostly 4/4), length (8 or 16 bars) and both hands' parts, at your difficulty. The title starts "🎲 E♭ major, 3/4, 16 bars". Untick it and your own Quick settings are still there.
+
+## 36. How chords are measured (chord type, voicing, movement)
+- [ ] Free play: play C E G a few times, then C E G B. The Chords line shows **C → Cmaj7** (a new set of chord notes = a new chord).
+- [ ] Play C E G, then E G C, then G C E (same notes, climbing). It stays **one chord**. The new **Voicing:** line lists every key and says "climb (root position → 1st inversion → 2nd inversion) every beat".
+- [ ] Left hand C3 under right hand E4 G4 C5: Chord says 1st inversion (E lowest in the right hand), and Voicing says "E4 G4 C5 over C3".
+- [ ] Hold a C chord and play a melody over it, both stepwise and with leaps. It stays C, and Voicing ends with "not in the chord: N melody/passing".
+- [ ] A trill or mordent over the chord counts as ornaments, not chord notes.
+- [ ] Two keys alone (C+E) or a cluster (C D E together) are not named as a chord.
+- [ ] C F G then C E G (a suspension) reads as one C chord.
+- [ ] A left-hand broken chord climbing (C E G, E G C, G C E) says climb.

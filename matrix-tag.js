@@ -65,10 +65,12 @@ const matrixTag=(()=>{
   const NEED={maj:[4],min:[3],dim:[3,6],aug:[4,8],dom7:[4,10],maj7:[4,11],min7:[3,10],hdim7:[3,6,10],dim7:[3,6,9],six:[4,9],sus4:[5],sus2:[2],add9:[2,4]};
   /* the best chord for some pitch classes (with weights), given the bass: null if none explains them */
   function fit(cnt,bass,lineOnly,hard){const total=[...cnt.values()].reduce((a,b)=>a+b,0);let best=null;
+    /* two note names (C and E, C and G) aren't a chord on their own */
+    if(!lineOnly&&cnt.size<3)return null;
     for(let root=0;root<12;root++){if(!cnt.has(root))continue;
       for(const[type,iv]of TPL){if(lineOnly&&["sus2","sus4","add9","six"].includes(type))continue;const tpl=iv.map(i=>(root+i)%12);if(!NEED[type].every(i=>cnt.has((root+i)%12))){
           /* a bare root and fifth reads as a major or minor chord without its third */
-          if(!((type==="maj")&&cnt.has((root+7)%12)&&!cnt.has((root+3)%12)&&!cnt.has((root+4)%12)))continue}
+          if(!(lineOnly&&(type==="maj")&&cnt.has((root+7)%12)&&!cnt.has((root+3)%12)&&!cnt.has((root+4)%12)))continue}
         /* the colour tone of a sus, 6th or add9 chord has to be struck with the chord (or in the left hand), not just passed through */
         if(["sus2","sus4","six","add9"].includes(type)&&!NEED[type].every(i=>hard?hard.has((root+i)%12):(cnt.get((root+i)%12)||0)>=2))continue;
         /* with chords being played, a 7th only counts when it's in the chord (a melody note passing through doesn't make one) */
@@ -90,6 +92,37 @@ const matrixTag=(()=>{
      chord with another root, or a long pause, starts a new one */
   /* a chord is two or more keys struck together in one hand (one key in each hand at once is two lines, not a chord) */
   const isChord=g=>[0,1].some(h=>new Set(g.ns.filter(n=>n.left===h).map(n=>n.midi%12)).size>=2);
+  /* ---- which notes make the chord (Carter, 2026-12-05) ----
+     Every note gets a role before chords are read:
+       chord    keys struck together in one hand (not just an octave), the left hand, a key held a beat or more while
+                other notes sound, or a note in a broken chord/arpeggio (three or more notes in a row moving by leaps)
+       melody   everything else: single notes moving by step, passing and neighbour notes, chromatic approaches,
+                a melody over the chord (even with leaps), scale runs
+       orn      trills, turns, mordents, grace notes (Schleifer) — the main note a mordent or slide lands on is not one
+       cluster  three or more keys struck together that are no chord shape (C D E): kept apart, never named
+       stray    a brushed key: very soft and very short — left out altogether
+     Only chord notes name chords and decide where a new one starts. A stretch of music with no chord notes at all
+     (a melody or scale played alone) is read from all its notes, as before, and marked implied. */
+  const ORN=["trill","turn","invTurn","upperMordent","lowerMordent","schleifer"];
+  function classify(notes,unit){const G=groupsOf(notes);
+    for(const n of notes)n.role="melody";
+    for(const g of G){for(const h of[0,1]){const ns=g.ns.filter(n=>n.left===h),pcs=[...new Set(ns.map(n=>n.midi%12))];if(pcs.length<2)continue;
+      const srt=[...pcs].sort((a,b)=>a-b),seconds=srt.slice(1).filter((p,i)=>p-srt[i]<=2).length+((srt[0]+12-srt[srt.length-1])<=2?1:0);
+      if(pcs.length>=3&&seconds>=2&&!fit(new Map(pcs.map(p=>[p,2])),ns[0].midi%12,false,new Set(pcs)))ns.forEach(n=>n.role="cluster");else ns.forEach(n=>n.role="chord")}}
+    for(const n of notes)if(n.left&&n.role==="melody")n.role="chord";
+    /* held a beat or more while something else starts */
+    for(const n of notes)if(n.role==="melody"&&n.dur&&n.dur>=unit*2-40&&notes.some(o=>o!==n&&o.t>n.t+30&&o.t<n.t+n.dur-30))n.role="chord";
+    for(const h of[0,1]){const gs=[];for(const g of G){const ns=g.ns.filter(n=>n.left===h);if(ns.length)gs.push({t:g.t,ms:ns.map(n=>n.midi),dur:ns[0].dur,ns})}
+      /* ornaments: their quick notes are decoration (the note a mordent, slide or 5-note turn ends on is a real note) */
+      for(const f of handFigures(gs,unit,()=>null,h))if(ORN.includes(f.fig)){const keepLast=f.fig!=="trill"&&!(f.fig.endsWith("Turn")||f.fig==="turn")||f.n===5;
+        for(let k=f.i;k<f.i+f.n-(keepLast?1:0);k++)gs[k].ns.forEach(n=>{if(n.role==="melody"||gs[k].ns.length===1)n.role="orn"})}
+      /* broken chords: three or more single notes in a row, each a leap (a 3rd up to an octave) from the last */
+      const S=gs.filter(g=>g.ns.length===1&&g.ns[0].role!=="orn");let run=[S[0]].filter(Boolean);
+      /* …unless the other hand's chord is sounding under it: then it's a melody that leaps */
+      const other=notes.filter(n=>n.left!==h&&n.role==="chord"),under=n=>other.some(o=>o.t<=n.t+30&&n.t<(o.dur?o.t+o.dur:o.t+unit*2));
+      const flush=()=>{if(run.length>=3)run.forEach(g=>{if(g.ns[0].role==="melody"&&!under(g.ns[0]))g.ns[0].role="chord"})};
+      for(let i=1;i<S.length;i++){const d=Math.abs(S[i].ns[0].midi-S[i-1].ns[0].midi);if(d>=3&&d<=12&&S[i].t-S[i-1].t<unit*8)run.push(S[i]);else{flush();run=[S[i]]}}flush()}
+    return notes}
   function regions(groups,unit){const out=[];let cur=null;
     const close=()=>{if(cur&&cur.fit)out.push(cur);cur=null};
     /* chord notes (keys struck together, and the left hand) count double, so a melody's passing notes don't break the chord */
@@ -98,14 +131,17 @@ const matrixTag=(()=>{
     const hardOf=(h,g)=>{const x=new Set(h);for(const n of g.ns)if(isChord(g)||n.left)x.add(n.midi%12);return x};
     for(const g of groups){const pcs=[...new Set(g.ns.map(n=>n.midi%12))];
       if(cur&&g.t-cur.last>Math.max(1800,unit*8))close();
+      /* a new set of chord notes struck together (C E G, then C E G B) is a new chord; the same notes again in
+         another inversion are the same chord */
+      if(cur&&cur.fit&&!cur.line&&g.ns.length>=2&&pcs.some(p=>!cur.set.has(p)))close();
       if(cur){const chordy=cur.chordy||isChord(g),hard=hardOf(cur.hard,g),f=fit(add(new Map(cur.cnt),g),cur.bass,!chordy,hard);
         /* a full chord with another root starts a new stretch */
         const own=pcs.length>=3?fit(new Map(pcs.map(p=>[p,1])),g.ns[0].midi%12):null,other=own&&cur.fit&&own.root!==cur.fit.root;
-        if(f&&!other){cur.cnt=add(cur.cnt,g);cur.fit=f;cur.chordy=chordy;cur.hard=hard;cur.groups.push(g);cur.last=g.t;continue}
+        if(f&&!other){cur.cnt=add(cur.cnt,g);cur.fit=f;cur.chordy=chordy;cur.hard=hard;cur.groups.push(g);cur.last=g.t;pcs.forEach(p=>cur.set.add(p));continue}
         /* single notes that don't name a chord yet keep gathering, up to four */
-        if(!cur.fit&&!cur.chordy&&!isChord(g)&&cur.groups.length<4){cur.cnt=add(cur.cnt,g);cur.hard=hard;cur.groups.push(g);cur.last=g.t;cur.bass=Math.min(...cur.groups.map(x=>x.ns[0].midi))%12;continue}
+        if(!cur.fit&&cur.groups.length<4){cur.cnt=add(cur.cnt,g);cur.hard=hard;cur.groups.push(g);cur.last=g.t;pcs.forEach(p=>cur.set.add(p));cur.bass=Math.min(...cur.groups.map(x=>x.ns[0].midi))%12;continue}
         close()}
-      cur={cnt:add(new Map(),g),bass:g.ns[0].midi%12,groups:[g],last:g.t,fit:null,chordy:isChord(g),hard:hardOf([],g)};cur.fit=fit(cur.cnt,cur.bass,!cur.chordy,cur.hard)}
+      cur={cnt:add(new Map(),g),bass:g.ns[0].midi%12,groups:[g],last:g.t,fit:null,chordy:isChord(g),hard:hardOf([],g),set:new Set(pcs),line:!!g.line};cur.fit=fit(cur.cnt,cur.bass,!cur.chordy,cur.hard)}
     close();
     return out.map(r=>({...r,root:r.fit.root,type:r.fit.type,tpl:r.fit.tpl,start:r.groups[0].t,end:r.last}))}
   /* ---------------- one hand's figure over a chord ---------------- */
@@ -138,14 +174,27 @@ const matrixTag=(()=>{
       const r=x=>pcs.has((root+x)%12),sev=["dom7","maj7","min7","hdim7","dim7","six"].includes(type);
       if(sev&&first.length===3&&r(0)&&(r(3)||r(4))&&(r(10)||r(11)||r(9))&&!r(7))space="shell";
       if(sev&&!r(0)&&(r(3)||r(4))&&(r(10)||r(11))&&r(2))space="rootless"}
-    /* movement: the bass of each chord shape (block chords) going up or down through the inversions */
-    let move="stay",step=null;
-    if(shapes.length>=3&&shapes.every(g=>g.ms.length>=3)){const b=shapes.map(g=>g.ms[0]),d=b.slice(1).map((x,i)=>Math.sign(x-b[i]));
-      if(d.every(x=>x===0))move="stay";else if(d.every(x=>x>0))move="climb";else if(d.every(x=>x<0))move="descend";
-      else{const t=d.findIndex((x,i)=>i&&x!==d[i-1]&&x);if(t>0&&d.slice(0,t).every(x=>x>0)&&d.slice(t).every(x=>x<=0))move="climbBack";else move=null}
-      if(move&&move!=="stay"){const ch=shapes.slice(1).filter((g,i)=>g.ms[0]!==shapes[i].ms[0]).map(g=>g.t),gap=ch.length>1?(ch[ch.length-1]-ch[0])/(ch.length-1)/unit:null;
+    /* movement (Carter, 2026-12-05): the chord's shapes in the order played — each block of keys struck together, or
+       each pass of a broken figure (its notes split into the figure's repeating length) — and how their lowest note and
+       inversion move: stay, climb, descend, climb and back (or mixed) */
+    const SH=shapesOf(gs).map(sh=>({t:sh.t,ms:sh.ms,inv:toneIx(sh.ms[0])}));let move="stay",step=null;
+    if(SH.length>=2){const b=SH.map(x=>x.ms[0]),d=b.slice(1).map((x,i)=>Math.sign(x-b[i]));
+      if(d.every(x=>x===0))move="stay";else if(d.every(x=>x>=0))move="climb";else if(d.every(x=>x<=0))move="descend";
+      else{const t=d.findIndex((x,i)=>i&&x<0&&d.slice(0,i).some(y=>y>0));if(t>0&&d.slice(0,t).every(x=>x>=0)&&d.slice(t).every(x=>x<=0))move="climbBack";else move="mixed"}
+      if(move!=="stay"){const ch=SH.slice(1).filter((x,i)=>x.ms[0]!==SH[i].ms[0]).map(x=>x.t),gap=ch.length>1?(ch[ch.length-1]-ch[0])/(ch.length-1)/unit:SH.length===2?(SH[1].t-SH[0].t)/unit:null;
         step=gap?(Math.abs(gap/2-1)<.35?"beat":Math.abs(gap/4-1)<.3?"half":Math.abs(gap/8-1)<.3?"bar":null):null}}
-    return{inv:inv===null?null:String(inv),space,move,step}}
+    const tops=SH.map(x=>x.ms[x.ms.length-1]),td=tops.slice(1).map((x,i)=>Math.sign(x-tops[i])),top=!td.length?null:td.every(x=>x===0)?"same":td.every(x=>x>=0)?"up":td.every(x=>x<=0)?"down":"mixed";
+    return{inv:inv===null?null:String(inv),space,move:move==='mixed'?null:move,moveAll:move,step,shapes:SH.map(x=>({ms:x.ms,inv:x.inv})),top}}
+  /* a hand's chord shapes in order: blocks as they are; runs of single notes cut into passes of the figure's length
+     (the smallest repeating contour of 3+ notes, or the number of different notes when it only rises or falls) */
+  function shapesOf(gs){const out=[];let run=[];
+    const flush=()=>{if(!run.length)return;const ms=run.map(g=>g.ms[0]),d=ms.slice(1).map((m,i)=>Math.sign(m-ms[i]));let p=null;
+      if(d.length&&(d.every(x=>x>0)||d.every(x=>x<0)))p=new Set(ms.map(m=>m%12)).size;
+      else for(let q=3;q<=8&&!p;q++)if(d.length>=2*q-1&&d.every((x,i)=>i+q>=d.length||d[i+q]===x))p=q;
+      p=p||Math.max(2,new Set(ms.map(m=>m%12)).size);
+      for(let i=0;i<run.length;i+=p){const ch=run.slice(i,i+p);if(ch.length<Math.min(p,2))continue;out.push({t:ch[0].t,ms:[...new Set(ch.map(g=>g.ms[0]))].sort((a,b)=>a-b)})}run=[]};
+    for(const g of gs){if(g.ms.length>=2){flush();out.push({t:g.t,ms:[...g.ms].sort((a,b)=>a-b)})}else run.push(g)}flush();
+    return out.sort((a,b)=>a.t-b.t)}
 
   /* ---------------- scales (Carter's list, 2026-12-05) ----------------
      tier: 1 core and pentatonic, 2 modes, 3 melodic and harmonic minor modes, 4 symmetrical and bebop, 5 global.
@@ -420,7 +469,21 @@ const matrixTag=(()=>{
   function read(notes,ctx){
     if(notes.length<3)return{chords:[],lines:[],links:[]};
     const bpm=ctx.bpm||detectBpm(notes.map(n=>n.t))||80,unit=30000/bpm,fifths=ctx.fifths??guessFifths(notes),keyPc=KEYPC(fifths);
-    const G=groupsOf(notes),R=regions(G,unit),t0=notes.reduce((a,n)=>Math.min(a,n.t),Infinity);
+    /* a brushed key (very soft and very short) is left out; then every note gets its role (classify) */
+    notes=notes.filter(n=>!(n.v&&n.v<=12&&n.dur&&n.dur<60)).map(n=>({...n}));classify(notes,unit);
+    const G=groupsOf(notes),t0=notes.reduce((a,n)=>Math.min(a,n.t),Infinity);
+    /* the groups chords are read from: only chord notes, except in a stretch (between long pauses) that has none */
+    const gap=Math.max(1800,unit*8),CG=[];{let sec=[];const flushSec=()=>{const any=sec.some(g=>g.ns.some(n=>n.role==="chord"));
+        for(const g of sec){const ns=any?g.ns.filter(n=>n.role==="chord"):g.ns.filter(n=>n.role!=="cluster");if(ns.length)CG.push({...g,ns,line:!any})}sec=[]};
+      for(const g of G){if(sec.length&&g.t-sec[sec.length-1].last>gap)flushSec();sec.push(g)}flushSec()}
+    const R=regions(CG,unit);
+    /* a suspension or appoggiatura: a short chord whose one odd note steps into the next chord's note is that chord */
+    for(let i=0;i+1<R.length;i++){const A=R[i],B=R[i+1];if(A.groups.some(g=>g.line)||B.start-A.end>unit*4||A.end-A.start>unit*4)continue;
+      const sa=new Set(A.groups.flatMap(g=>g.ns.map(n=>n.midi%12))),sb=new Set(B.groups.flatMap(g=>g.ns.map(n=>n.midi%12))),xa=[...sa].filter(p=>!sb.has(p)),xb=[...sb].filter(p=>!sa.has(p));
+      if(xa.length===1&&xb.length===1&&[1,2,10,11].includes((xa[0]-xb[0]+12)%12)){A.groups.forEach(g=>g.ns.forEach(n=>{if(n.midi%12===xa[0])n.role="suspension"}));B.groups=[...A.groups,...B.groups];B.start=A.start;R.splice(i,1);i--}}
+    /* each chord lasts until the next one starts (or its stretch ends), so the melody over it is heard against it */
+    R.forEach((r,i)=>{const nx=R[i+1],lim=nx?nx.start-1:Infinity,after=notes.filter(n=>n.t>r.end&&n.t<lim&&n.t-r.end<gap);if(after.length)r.end=Math.max(...after.map(n=>n.t))});
+    const noteRoles={};for(const n of notes)noteRoles[n.role]=(noteRoles[n.role]||0)+1;
     /* a 7th chord read only from lines that move by step (scales) is a triad with passing notes: the 7th is just passed through */
     const TRIAD={maj7:"maj",dom7:"maj",min7:"min",hdim7:"dim",dim7:"dim"};
     for(const r of R){if(!TRIAD[r.type]||r.groups.some(isChord))continue;let st=0,all=0;
@@ -449,7 +512,10 @@ const matrixTag=(()=>{
       if(hand==="both"){const l=hands.L;cell.lfig=LFIG[l.fig]||undefined;cell.lrhy=l.rhythm&&l.rhythm.id||undefined}
       for(const k in cell)if(cell[k]===undefined||cell[k]===null)delete cell[k];
       const bassNote=r.groups[0].ns[0].midi,lastG=r.groups[r.groups.length-1].ns;
-      return{k:"chord",at:r.start,v:VERSION,d:Date.now(),s:ctx.src,main,root:PCN[r.root],type:r.type,deg:d.deg,rel:d.rel,implied,cell,tag:window.patternMatrix?patternMatrix.tag(cell):"",
+      /* the voicing (Carter): every key of the chord as played, where it is, its job in the chord; the bass on its own */
+      const keyMap=new Map();for(const g of r.groups)for(const n of g.ns){const k=keyMap.get(n.midi)||{m:n.midi,n:noteName(n.midi),h:n.left?"L":"R",tone:toneName(n.midi,r.root,r.type),times:0};k.times++;keyMap.set(n.midi,k)}
+      const keys=[...keyMap.values()].sort((a,b)=>a.m-b.m),voicing={keys,bass:keys.length?keys[0].n:null,inv:m.inv??null,shapes:m.shapes||[],move:m.moveAll||null,step:m.step||null,top:m.top||null};
+      return{k:"chord",at:r.start,v:VERSION,d:Date.now(),s:ctx.src,main,root:PCN[r.root],type:r.type,deg:d.deg,rel:d.rel,implied,cell,voicing,tag:window.patternMatrix?patternMatrix.tag(cell):"",
         hands:Object.fromEntries(Object.entries(hands).map(([h,x])=>[h,{fig:x.fig,inv:x.inv,space:x.space,move:x.move,step:x.step,units:x.rhythm&&x.rhythm.units,rhythm:x.rhythm&&x.rhythm.name,figures:x.figures,dynamics:x.dynamics,articulation:x.articulation}])),
         /* balance between the hands: is one louder? the top note of chords brought out? */
         balance:hands.R&&hands.L&&hands.R.dynamics&&hands.L.dynamics?(hands.R.dynamics.mean-hands.L.dynamics.mean>=8?"right hand louder":hands.L.dynamics.mean-hands.R.dynamics.mean>=8?"left hand louder":"even"):null,
@@ -490,7 +556,7 @@ const matrixTag=(()=>{
         landing:{tone,carries:new Set(rs.filter(Boolean)).size>1},scale:sc,units:rh.units,rhythm:rh.name,implied}});
     const clean=c=>{const x={...c};for(const k of Object.keys(x))if(k[0]==="_")delete x[k];return x};
     const form=formOf(HG,unit,keyPc,chords);form.between=between(lineOf(HG[0],0,unit),lineOf(HG[1],1,unit),G,unit);
-    return{bpm,key,chords:chords.map(clean),lines:lineRecs,links,form}}
+    return{bpm,key,chords:chords.map(clean),lines:lineRecs,links,form,roles:noteRoles}}
   const LFIG={root:"root",octave:"octave",rootFifth:"rootFifth",broken:"broken",block:"block",split:"split",stride:"split",brUp:"broken",arp1Up:"broken"};
   /* the major key the notes fit best; ties go to the key already in use (live playing), then the first bass note as tonic */
   function guessFifths(notes,prefer){let best=0,bs=-Infinity;const t0=notes[0].t,firstBass=Math.min(...notes.filter(n=>n.t-t0<60).map(n=>n.midi))%12,first=notes[0].midi%12,lo=Math.min(...notes.map(n=>n.midi))%12;
@@ -515,7 +581,7 @@ const matrixTag=(()=>{
     let f=r.form;if(prev.length){try{f=read(notes,ctx).form}catch(e){f=null}}
     const anyForm=f&&(f.motifs.length||f.ostinato.length||f.progression||f.between&&(f.between.texture||f.between.imitation||f.between.motion));
     if(anyForm)store(PLAYED,[{k:"form",v:VERSION,d:Date.now(),s:ctx.src,key:r.key,...f}],3000);
-    last={chords:r.chords.length?r.chords:last.chords,chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:null,bpm:ctx.bpm,auto:ctx.auto};show();
+    last={roles:r.roles,chords:r.chords.length?r.chords:last.chords,chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:null,bpm:ctx.bpm,auto:ctx.auto};show();
     try{dispatchEvent(new CustomEvent("matrix-heard",{detail:{...r,form:f}}))}catch(e){}return{...r,form:f}}
   /* a saved recording: read for its summary (its notes were already counted live while it was played) */
   function take(tk){const on=new Map(),notes=[];let ped=false;
@@ -553,6 +619,15 @@ const matrixTag=(()=>{
   const TONES={maj:[0,4,7],min:[0,3,7],dim:[0,3,6],aug:[0,4,8],dom7:[0,4,7,10],maj7:[0,4,7,11],min7:[0,3,7,10],hdim7:[0,3,6,10],dim7:[0,3,6,9],six:[0,4,7,9],sus4:[0,5,7],sus2:[0,2,7],add9:[0,4,7,2]};
   const INV=["root position","1st inversion","2nd inversion","3rd inversion"];
   const chordSym=c=>c.root+(SYM[c.type]??"");
+  const noteName=m=>PCN[m%12]+(Math.floor(m/12)-1);
+  function toneName(m,root,type){const i=((m-root)%12+12)%12;
+    return({0:"root",3:"3rd",4:"3rd",5:type==="sus4"?"4th":"11th",6:"5th",7:"5th",8:type==="aug"?"5th":"♭13th",9:type==="dim7"?"7th":"6th",10:"7th",11:"7th",1:"♭9th",2:type==="sus2"?"2nd":"9th"})[i]}
+  /* the voicing in words: "E4 G4 C5 over C3", and how it moves */
+  function voicingText(c){const v=c&&c.voicing;if(!v||!v.keys.length)return"";const lo=v.keys.filter(k=>k.h==="L"),up=v.keys.filter(k=>k.h==="R");
+    const keys=lo.length&&up.length?up.map(k=>k.n).join(" ")+" over "+lo.map(k=>k.n).join(" "):v.keys.map(k=>k.n).join(" ");
+    const inv=k=>k===null||k===undefined?"?":INV[k];
+    const mv=v.move&&v.move!=="stay"&&v.shapes.length>=2?(v.move==="mixed"?"moves ":lab("move",v.move).replace(/ \(.*/,"")+" ")+"("+v.shapes.slice(0,6).map(x=>inv(x.inv)).join(" → ")+(v.shapes.length>6?" …":"")+")"+(v.step?" "+lab("step",v.step):""):v.shapes.length>=2?"stays in "+inv(v.shapes[0].inv):"";
+    return["Voicing: "+keys,mv,v.top&&v.top!=="same"&&v.shapes.length>=2?"top note "+(v.top==="mixed"?"moves around":"goes "+v.top):""].filter(Boolean).join(" · ")}
   function chordName(c,short){if(!c)return"";const k=c.cell&&c.cell.inv!==undefined?+c.cell.inv:null,t=TONES[c.type],bass=k!==null&&t&&t[k]!==undefined?PCN[(PCN.indexOf(c.root)+t[k])%12]:null;
     /* the inversion is the chord hand's (Carter's rule: the right hand's lowest note); with the other hand below it, say so */
     const both=c.hands&&c.hands.R&&c.hands.L,where=both?" lowest in the "+(c.main==="L"?"left":"right")+" hand":" in the bass";
@@ -566,15 +641,15 @@ const matrixTag=(()=>{
   /* a line under Free play's chord names: the tempo heard, the last chord and the last line */
   function show(){const box=document.getElementById("mxRead");if(!box)return;
     box.querySelector(".t").textContent=last.bpm?"Tempo"+(last.auto?" heard":"")+": "+last.bpm+" BPM":"";
-    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";const pb=box.querySelector(".p");if(pb)pb.textContent=last.chords&&last.chords.length>1?"Chords: "+last.chords.map(c=>chordName(c,true)).join(" → "):"";box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):""}
+    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";const vb=box.querySelector(".v");if(vb)vb.textContent=last.chord?voicingText(last.chord)+(last.roles&&(last.roles.melody||last.roles.orn)?" · not in the chord: "+[last.roles.melody?last.roles.melody+" melody/passing":"",last.roles.orn?last.roles.orn+" ornament":"",last.roles.cluster?last.roles.cluster+" cluster":""].filter(Boolean).join(", "):""):"";const pb=box.querySelector(".p");if(pb)pb.textContent=last.chords&&last.chords.length>1?"Chords: "+last.chords.map(c=>chordName(c,true)).join(" → "):"";box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):""}
   function mount(){const names=document.getElementById("names");if(!names||document.getElementById("mxRead"))return;
-    names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="p"></div><div class="c"></div><div class="l"></div><div class="f"></div></div>`);
+    names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="p"></div><div class="c"></div><div class="v"></div><div class="l"></div><div class="f"></div></div>`);
     document.getElementById("mxAuto").onchange=e=>{try{localStorage.setItem(AUTO,e.target.checked?"1":"0")}catch(x){}live.on=[];live.bpm=null}}
   if(document.readyState==="loading")addEventListener("DOMContentLoaded",mount);else mount();
   /* the matrix reading of a Carter created pattern, for its row on that page */
   function mineHTML(p){const r=mineRead(p);if(!r||(!r.chords.length&&!r.lines.length))return"";const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
     return"<br><small>Matrix: "+esc(r.chords.map(chordText).join(" → "))+(r.lines.length?(r.chords.length?"<br>":"")+esc(r.lines.map(lineText).join("; ")):"")+(r.links.length?" · "+r.links.length+" chord link"+(r.links.length>1?"s":""):"")+(formText(r.form)?"<br>Form: "+esc(formText(r.form)):"")+"</small>"}
 
-  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
+  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
 })();
 window.matrixTag=matrixTag;
