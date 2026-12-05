@@ -334,3 +334,9 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Free play: hold C E G B and play a C major scale over it. While you play, the readout says **Chord (so far):**. Once you move to the next chord (or pause about 2.5 s) the chord is settled: the **Chords:** line shows it without "(so far)", and it stays Cmaj7 with the scale counted as melody.
 - [ ] Play C → F → G → C slowly. Each chord shows "(so far)" until the next one starts, then the Chords line lists the settled ones: "C → F → G → C (so far)".
 - [ ] After an 8 s break, a new passage starts (the Chords line starts over).
+
+## 38. Re-read past playing
+- [ ] Free play: play a few chords, stop for 8 s, play something else. Under the readout, click **↻ Re-read past playing**. Each stretch is listed with its time, note count and chords (newest first).
+- [ ] Click **↻ Re-read** on an older stretch: the readout above shows that stretch again (Chords, Chord, Voicing, Line, Form), read with the current rules, and the row says "(re-read)".
+- [ ] Matrix coverage afterwards counts the re-read chords once (the old reading is replaced, not added).
+- [ ] **↻ Re-read all** re-reads every kept stretch (the newest 40).

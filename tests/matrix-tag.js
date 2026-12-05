@@ -169,6 +169,16 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
       [60,62,64,65,67,69,71,72].forEach((m2,i)=>{const y=T.hear([{t:L0+400+i*250,midi:m2,left:m2<65?1:0,dur:null,v:65}],{src:"free",bpm:100});if(y&&y.chords.length)seen.add(T.chordName(y.chords[y.chords.length-1],true).split(",")[0])});
       want("live: scale over Cmaj7 keeps the chord name",[...seen],["Cmaj7"])}
     want("voicing text",/^Voicing: E4 G4 C5 over C3/.test(T.voicingText(vo)),true)}
+  /* 19. passages are kept and can be re-read (Carter: "be able to re read a pattern") */
+  {T.reset();localStorage.removeItem("mxPassages");localStorage.removeItem("mxPlayed");const P0=9e6;
+    [[48,52,55,60,64,67],[53,57,60,65,69,72],[55,59,62,67,71,74],[48,52,55,60,64,67]].forEach((ch,i)=>T.hear(ch.map((m2,k)=>({t:P0+i*1000+k*6,midi:m2,left:m2<60?1:0,dur:900,v:60})),{src:"free",bpm:100}));T.settle();
+    const ps=T.passages();want("one passage kept",[ps.length,ps[0].notes.length],[1,24]);
+    want("its records carry the passage id",JSON.parse(localStorage.getItem("mxPlayed")).filter(x=>x.k==="chord").every(x=>x.ps===ps[0].id),true);
+    const n0=JSON.parse(localStorage.getItem("mxPlayed")).filter(x=>x.ps===ps[0].id).length;
+    const y=T.reread(ps[0].id);want("re-read finds the chords",y.chords.map(c=>T.chordName(c,true).split(",")[0]),["C","F","G","C"]);
+    const after=JSON.parse(localStorage.getItem("mxPlayed")).filter(x=>x.ps===ps[0].id);want("re-read replaces, not adds",[after.length>0,after.every(x=>x.re),after.filter(x=>x.k==="chord").length],[true,true,4]);
+    want("summary kept",T.passages()[0].chords,"C → F → G → C");
+    T.hear([{t:P0+20000,midi:60,left:0,dur:200,v:60}],{src:"free",bpm:100});want("an 8 s break starts a new passage",T.passages().length,2);T.reset()}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}
