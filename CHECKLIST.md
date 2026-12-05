@@ -293,4 +293,4 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Repeat a short figure three or more times: "RH riff" (right hand) or "LH ostinato"; a left-hand line repeated under changing chords: "ground bass".
 - [ ] Go back and forth between two chords (e.g. ii V ii V): "vamp (ii V) ×2".
 - [ ] Hands: the left hand copying the right a little later says "imitation" ("canon" when it keeps going); taking turns says "call and response"; one tune split note by note between hands says "hocket"; melody over left-hand chords says "melody and accompaniment"; right-hand chords over a moving bass say "bass line under chords"; scales in both hands say "contrary motion", "parallel motion" or "hands in octaves".
-- [ ] Carter created patterns and recordings show the same "Form:" reading.
+- [ ] Carter created patterns show the same "Form:" reading under "Matrix:".
