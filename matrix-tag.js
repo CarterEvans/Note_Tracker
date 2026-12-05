@@ -109,7 +109,11 @@ const matrixTag=(()=>{
     for(const g of G){for(const h of[0,1]){const ns=g.ns.filter(n=>n.left===h),pcs=[...new Set(ns.map(n=>n.midi%12))];if(pcs.length<2)continue;
       const srt=[...pcs].sort((a,b)=>a-b),seconds=srt.slice(1).filter((p,i)=>p-srt[i]<=2).length+((srt[0]+12-srt[srt.length-1])<=2?1:0);
       if(pcs.length>=3&&seconds>=2&&!fit(new Map(pcs.map(p=>[p,2])),ns[0].midi%12,false,new Set(pcs)))ns.forEach(n=>n.role="cluster");else ns.forEach(n=>n.role="chord")}}
-    for(const n of notes)if(n.left&&n.role==="melody")n.role="chord";
+    /* left-hand notes are chord notes, except single notes running by step (3 or more: a scale or a walking line's
+       passing notes, which may also be right-hand notes the hand split gave to the left hand) */
+    {const L=G.filter(g=>g.ns.filter(n=>n.left).length===1).map(g=>g.ns.find(n=>n.left)),stepwise=new Set();
+      for(let i=0;i+2<L.length;i++){const st=k=>{const d=Math.abs(L[k+1].midi-L[k].midi);return d>=1&&d<=2&&L[k+1].t-L[k].t<unit*8};if(st(i)&&st(i+1))[L[i],L[i+1],L[i+2]].forEach(n=>stepwise.add(n))}
+      for(const n of notes)if(n.left&&n.role==="melody"&&!stepwise.has(n))n.role="chord"}
     /* held a beat or more while something else starts */
     for(const n of notes)if(n.role==="melody"&&n.dur&&n.dur>=unit*2-40&&notes.some(o=>o!==n&&o.t>n.t+30&&o.t<n.t+n.dur-30))n.role="chord";
     for(const h of[0,1]){const gs=[];for(const g of G){const ns=g.ns.filter(n=>n.left===h);if(ns.length)gs.push({t:g.t,ms:ns.map(n=>n.midi),dur:ns[0].dur,ns})}
