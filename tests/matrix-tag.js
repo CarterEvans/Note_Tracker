@@ -72,6 +72,24 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     want("recording dynamics",s2&&s2.lines[0]&&s2.lines[0].dynamics&&s2.lines[0].dynamics.shape,"crescendo");want("recording pedal",s2&&s2.lines[0]&&s2.lines[0].articulation&&s2.lines[0].articulation.pedal,true)}
   {localStorage.removeItem("mxVel");patternLib.hear(60,"free",{bpm:100},64);patternLib.hear(64,"free",{bpm:100},70);patternLib.hear(67,"free",{bpm:100},76);patternLib.release(60);patternLib.flush(true);
     want("live velocity kept",JSON.parse(localStorage.getItem("mxVel")||"[]").length,3)}
+  /* 12. part 2.4: repetition, transformations, between the hands */
+  const seqR=(ms,lens,left=0,t0=0)=>{let t=t0;return ms.map((m2,i)=>{const n=N(t,m2,left);t+=(lens?lens[i]:1)*300;return n})};
+  const form=ns=>T.read(ns,{src:"t",bpm:100,fifths:0}).form,uses=f=>Object.assign({},...f.motifs.map(m=>m.uses));
+  let f=form(seqR([60,64,62,67, 62,66,64,69, 72,68,70,65, 60]));want("sequence",uses(f).sequence,1);want("inversion",uses(f).inversion,1);
+  f=form(seqR([60,64,62,67, 55, 67,62,64,60, 59]));want("retrograde",uses(f).retrograde,1);
+  f=form(seqR([60,64,62,67, 72,76,74,79, 55],[1,1,1,1, 2,2,2,2, 2]));want("augmentation",uses(f).augmentation,1);
+  f=form(seqR([67,70,72,70, 67,70,72,70, 67,70,72,70, 67,70,72,70, 60]));want("riff",f.ostinato.map(o=>o.kind),["riff"]);
+  {const ns=[];[[64,67,72],[65,69,72],[67,71,74]].forEach((ch,bar)=>{ch.forEach(m2=>ns.push(N(bar*2400+3,m2)));[36,43,40,43].forEach((m2,q)=>ns.push(N(bar*2400+q*600,m2,1)))});
+    f=form(ns);want("ground bass",f.ostinato.filter(o=>o.hand==="L").map(o=>o.kind),["groundBass"])}
+  {const ns=[];[[50,53,57,60],[43,47,50,53],[50,53,57,60],[43,47,50,53]].forEach((ch,i)=>ch.forEach(m2=>ns.push(N(i*1200,m2+12))));f=form(ns);want("vamp ii V",f.progression&&[f.progression.kind,f.progression.degrees.join(" ")],["vamp","1 4"])}
+  {const mel=[72,74,76,72,77,76,74,72,71,72],ns=[...seqR(mel),...seqR(mel.map(x=>x-24),null,1,1200)];f=form(ns);want("canon",f.between&&f.between.imitation&&f.between.imitation.kind,"canon")}
+  {const ns=[...seqR([72,74,76,77]),...seqR([48,50,52,53],null,1,2400),...seqR([76,74,72,71],null,0,4800),...seqR([53,52,50,48],null,1,7200)];want("call and response",form(ns).between.texture,"callResponse")}
+  {const ns=[60,64,62,65,64,67,65,69,67,71,69,72].map((m2,i)=>N(i*300,m2+(i%2?-12:0),i%2));want("hocket",form(ns).between.texture,"hocket")}
+  {const ns=[...seqR([72,74,76,77,79,77,76,74])];[0,1,2,3].forEach(h=>[48,52,55].forEach(m2=>ns.push(N(h*600+2,m2,1))));want("melody and accompaniment",form(ns).between.texture,"melodyAcc")}
+  {const ns=[];[[60,64,67],[60,65,69],[59,62,67],[60,64,67],[57,60,64],[60,65,69]].forEach((ch,i)=>{ch.forEach(m2=>ns.push(N(i*600,m2+12)));ns.push(N(i*600+3,[48,45,43,48,45,41][i],1))});want("continuo",form(ns).between.texture,"continuo")}
+  {const ns=[];[0,2,4,5,7,9].forEach((d,i)=>{ns.push(N(i*600,72+d));ns.push(N(i*600+2,48-d,1))});want("contrary motion",form(ns).between.motion,"contrary")}
+  {const ns=[];[0,2,4,5,7,9].forEach((d,i)=>{ns.push(N(i*600,72+d));ns.push(N(i*600+2,48+d,1))});want("octaves",form(ns).between.motion,"octaves")}
+  want("form text",/sequence/.test(T.formText(form(seqR([60,64,62,67, 62,66,64,69, 72,68,70,65, 60])))),true);
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}
