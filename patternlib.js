@@ -123,6 +123,50 @@ const patternLib=(()=>{
     {id:"b7 b7 b7 5",genres:["jazz","blues"],path:["Repeated notes","Blues seventh"],code:"b7 b7 b7 5",hand:"right",from:"blues riffs"},
     {id:"5 5 5",path:["Repeated notes"],code:"5 5 5",hand:"right"}
   ];
+  /* ---- Chord progressions (Carter, 2026-12-05): common progressions worked out from theory, right hand only ----
+     Each progression is written in triads and in 7th chords, starting from every right-hand inversion of its first
+     chord, two ways: moving to the nearest inversion of each next chord (smooth), and keeping the same inversion
+     throughout (staying near where it started). Each also comes with the right hand's lowest note doubled an octave up on top, where that still fits
+     in one hand (an octave, five keys at most).
+     Named the way the Carter created patterns page names a recorded progression: the group is the progression
+     ("triad ii V I"), the name is each chord's type and inversion ("minor triad 2nd, major triad 1st, major triad Root").
+     Codes are "exact": every number counts from the first chord's root along that root's own major scale, so the
+     chords keep the same types and inversions wherever the figure is placed. Ids are the codes, so never change them. */
+  const PROG_FAM="Chord progressions";
+  (()=>{
+    const PROGS=[["I IV V I",[0,3,4,0]],["ii V I",[1,4,0]],["I ii V I",[0,1,4,0]],["I V vi IV",[0,4,5,3]],["I vi IV V",[0,5,3,4]],
+      ["I vi ii V",[0,5,1,4]],["iii vi ii V",[2,5,1,4]],["vi IV I V",[5,3,0,4]],["I IV I V",[0,3,0,4]]];
+    const SC=[0,2,4,5,7,9,11],LET="CDEFGAB",pitch=d=>SC[((d%7)+7)%7]+12*Math.floor(d/7);
+    const KINDS={"4,7":"major triad","3,7":"minor triad","3,6":"diminished triad","4,7,11":"major 7th","4,7,10":"dom 7th","3,7,10":"minor 7th","3,6,10":"half-dim 7th"};
+    const INV=["Root","1st","2nd","3rd"],INVW=["root position","1st inversion","2nd inversion","3rd inversion"];
+    /* a chord on scale degree r (0 = I): its tones as scale indices (r, r+2, r+4, r+6), its type and Roman numeral */
+    const chord=(r,size)=>{const t=[0,2,4,6].slice(0,size).map(i=>r+i),iv=t.slice(1).map(d=>pitch(d)-pitch(r)).join(","),kind=KINDS[iv];
+      const n=["I","II","III","IV","V","VI","VII"][r];return{r,t,kind,num:/^(minor|diminished|half-dim)/.test(kind)?n.toLowerCase():n}};
+    /* a close-position voicing: inversion k with its lowest tone on or above scale index lo */
+    const voice=(c,k,lo)=>{let b=c.t[k];while(b<lo)b+=7;while(b-7>=lo)b-=7;const v=[b];for(let i=1;i<c.t.length;i++){let d=c.t[(k+i)%c.t.length];while(d<=v[i-1])d+=7;while(d-7>v[i-1])d-=7;v.push(d)}return{k,v}};
+    /* the voicing of chord c nearest the previous one (least total movement, then the lowest note moving least) */
+    const nearest=(c,prev)=>{let best=null,bc=Infinity;
+      for(let k=0;k<c.t.length;k++)for(const lo of[prev.v[0]-7,prev.v[0]-3,prev.v[0]]){const x=voice(c,k,lo),
+        cost=x.v.reduce((s,d,i)=>s+Math.abs(pitch(d)-pitch(prev.v[i])),0)*10+Math.abs(pitch(x.v[0])-pitch(prev.v[0]));if(cost<bc){bc=cost;best=x}}
+      return best};
+    /* a note as a code number counted from the first root's own major scale, spelled by its letter: e.g. from D, C is b7 */
+    const tok=(d,d0)=>{const s=d-d0,o=Math.floor(s/7),k=s-7*o,alt=pitch(d)-pitch(d0)-(SC[k]+12*o);
+      return(alt<0?"b".repeat(-alt):"#".repeat(alt))+(o<0?(k+1)+",".repeat(-o):String(s+1))};
+    const seen=new Set();
+    for(const[nm,degs]of PROGS)for(const size of[3,4]){const cs=degs.map(r=>chord(r,size)),d0=cs[0].r,sz=size===3?"triad":"7th";
+      const group=sz+" "+cs.map(c=>c.num).join(" ");
+      for(const way of["nearest","same"])for(let k=0;k<size;k++){
+        /* the same inversion stays within a few keys of where the first chord's lowest note was, so it doesn't climb away */
+        let v=voice(cs[0],k,d0);const vs=[v],b0=v.v[0];for(const c of cs.slice(1)){v=way==="nearest"?nearest(c,v):voice(c,k,b0-3);vs.push(v)}
+        for(const oct of[false,true]){
+          const notes=vs.map(x=>oct?[...x.v,x.v[0]+7]:x.v);
+          if(oct&&notes.some(n=>n.length>5||pitch(n[n.length-1])-pitch(n[0])>12))continue;
+          const code=notes.map(n=>"["+n.map(d=>tok(d,d0)).join(" ")+"]").join(" ");if(seen.has(code))continue;seen.add(code);
+          const name=cs.map((c,i)=>c.kind+" "+INV[vs[i].k]).join(", ")+(oct?" (octave on top)":"");
+          const desc="Chords: "+cs.map((c,i)=>LET[c.r]+" "+c.kind+", "+INVW[vs[i].k]).join("; ")+(oct?"; the lowest note doubled an octave up on top":"")+
+            " (shown in C major; "+(way==="nearest"?"each chord moves to its nearest inversion":"the same inversion throughout")+")";
+          NOTES.push({id:code,path:[PROG_FAM,group,name],code,hand:"right",exact:true,desc})}}}
+  })();
   const RHYTHMS=[
     {id:"q",level:1,path:["Even","Quarters"],code:"q"},
     {id:"e e",level:1,path:["Even","Eighths"],code:"e e"},

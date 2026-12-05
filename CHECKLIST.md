@@ -254,3 +254,9 @@ Menu → Carter created patterns, with the piano connected.
 ## 25. Rename all saved patterns
 - [ ] Carter created patterns → Your patterns → "Rename all in the progression style": the confirm box lists old → new names. Progressions get group "triad I IV V I" etc.; one chord gets group "major triad" and name like "1st arpeggio up" / "Root block".
 - [ ] Renaming also rewrites right-hand descriptions chord by chord ("Chords: D minor triad, 2nd inversion; G major triad, 1st inversion (arpeggio up)"). "Undo the rename" puts the old names and descriptions back. Patterns that aren't chords (scale runs) and measures saved from pieces keep their names.
+
+## 26. Chord progression patterns (worked out from theory, right hand)
+- [ ] Sight reading → Advanced → Category **Chord progressions** → Hands: right hand. The list has groups like "triad ii V I" and "7th I vi IV V", each named chord by chord ("minor triad 2nd, major triad 1st, major triad Root"); hovering shows the chords in C.
+- [ ] Tick a few and Practice: each chord is written as a block chord in the inversion its name says. "(octave on top)" versions double the lowest note an octave up and still fit in one hand.
+- [ ] Quick → Right hand practices → Pattern → Chord progressions works the same way.
+- [ ] Play one in Free play: it is spotted under Statistics → Patterns by its progression name.
