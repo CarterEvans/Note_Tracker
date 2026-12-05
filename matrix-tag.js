@@ -80,7 +80,9 @@ const matrixTag=(()=>{
         if(!best||s>best.s)best={root,type,iv,tpl,s}}}
     return best}
   /* groups of keys struck together (within 60 ms), from notes {t, midi, left, dur} */
-  function groupsOf(notes){const g=[];for(const n of[...notes].sort((a,b)=>a.t-b.t)){const x=g[g.length-1];if(x&&n.t-x.t<60)x.ns.push(n);else g.push({t:n.t,ns:[n]})}
+  /* keys struck together: each within 40 ms of the one before and the whole chord within 100 ms (a chord is often
+     played slightly rolled: Carter's P-225 chords spread over 50-70 ms) */
+  function groupsOf(notes){const g=[];for(const n of[...notes].sort((a,b)=>a.t-b.t)){const x=g[g.length-1];if(x&&n.t-x.last<40&&n.t-x.t<100){x.ns.push(n);x.last=n.t}else g.push({t:n.t,last:n.t,ns:[n]})}
     g.forEach(x=>x.ns.sort((a,b)=>a.midi-b.midi));return g}
   /* cuts the music where the harmony changes: a group joins the stretch while one chord still explains it all; a full
      chord with another root, or a long pause, starts a new one */
@@ -533,7 +535,9 @@ const matrixTag=(()=>{
   const INV=["root position","1st inversion","2nd inversion","3rd inversion"];
   const chordSym=c=>c.root+(SYM[c.type]??"");
   function chordName(c,short){if(!c)return"";const k=c.cell&&c.cell.inv!==undefined?+c.cell.inv:null,t=TONES[c.type],bass=k!==null&&t&&t[k]!==undefined?PCN[(PCN.indexOf(c.root)+t[k])%12]:null;
-    return chordSym(c)+(short?"":" ("+c.root+" "+TYPE[c.type]+")")+(k!==null?", "+INV[k]+(k&&bass?" ("+bass+" in the bass)":""):"")}
+    /* the inversion is the chord hand's (Carter's rule: the right hand's lowest note); with the other hand below it, say so */
+    const both=c.hands&&c.hands.R&&c.hands.L,where=both?" lowest in the "+(c.main==="L"?"left":"right")+" hand":" in the bass";
+    return chordSym(c)+(short?"":" ("+c.root+" "+TYPE[c.type]+")")+(k!==null?", "+INV[k]+(k&&bass?" ("+bass+where+")":""):"")}
   function chordText(c){if(!c)return"";const h=c.hands[c.main||(c.cell.hand==="L"?"L":"R")]||{};
     return[chordName(c)+(c.deg!==null?" · "+RN[c.deg]+" of the key":""),c.cell.space&&c.cell.space!=="close"?lab("space",c.cell.space):"",c.cell.fig?lab("fig",c.cell.fig):"",c.cell.move&&c.cell.move!=="stay"?lab("move",c.cell.move).replace(/ \(.*/,"")+(c.cell.step?" "+lab("step",c.cell.step):""):"",
       h.rhythm||(h.units?h.units.join(" "):""),figText(Object.assign({},...Object.values(c.hands).map(x=>x.figures||{}))),touchText(h.dynamics,h.articulation),c.balance&&c.balance!=="even"?c.balance:"",c.topOut?"top note brought out":"",c.implied?"(chord implied by the line)":""].filter(Boolean).join(" · ")}

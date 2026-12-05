@@ -93,8 +93,8 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   {const ns=[];[0,2,4,5,7,9].forEach((d,i)=>{ns.push(N(i*600,72+d));ns.push(N(i*600+2,48-d,1))});want("contrary motion",form(ns).between.motion,"contrary")}
   {const ns=[];[0,2,4,5,7,9].forEach((d,i)=>{ns.push(N(i*600,72+d));ns.push(N(i*600+2,48+d,1))});want("octaves",form(ns).between.motion,"octaves")}
   {const ns=[];for(let q=0;q<8;q++)[60,64,67].forEach(m2=>ns.push(N(q*600,m2)));want("one chord repeated is not a riff",form(ns).ostinato.length,0)}
-  {const y=T.read(notes,{src:"t",bpm:100,fifths:0});want("chord names",y.chords.map(c=>T.chordName(c,true)),["C, root position","F, 2nd inversion (C in the bass)","G, 1st inversion (B in the bass)","C, root position"]);
-    want("chord name long",T.chordName(y.chords[2]),"G (G major), 1st inversion (B in the bass)");
+  {const y=T.read(notes,{src:"t",bpm:100,fifths:0});want("chord names",y.chords.map(c=>T.chordName(c,true)),["C, root position","F, 2nd inversion (C lowest in the right hand)","G, 1st inversion (B lowest in the right hand)","C, root position"]);
+    want("chord name long",T.chordName(y.chords[2]),"G (G major), 1st inversion (B lowest in the right hand)");
     const g7=[];[[59,62,65,67]].forEach(ch=>{for(let q=0;q<4;q++)ch.forEach(m2=>g7.push(N(q*600,m2)))});want("G7 name",T.chordName(T.read(g7,{src:"t",bpm:100,fifths:0}).chords[0],true),"G7, 1st inversion (B in the bass)")}
   want("form text",/sequence/.test(T.formText(form(seqR([60,64,62,67, 62,66,64,69, 72,68,70,65, 60])))),true);
   /* 13. live playing in pieces: a chord change across a pause still makes a link, key from the whole passage */
@@ -102,6 +102,9 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     T.hear(ch(0,[60,64,67],48),{src:"free",bpm:100});const y=T.hear(ch(3000,[60,65,69],41),{src:"free",bpm:100});T.hear(ch(6000,[59,62,65,67],43),{src:"free",bpm:100});
     const L2=JSON.parse(localStorage.getItem("mxLinks")||"[]");want("links across pauses",L2.map(l=>l.from.deg+">"+l.to.deg),["0>3","3>4"]);
     want("F chord read as IV in C",y.chords.filter(c=>c.at>=B+3000).map(c=>c.deg),[3])}
+  /* 14. rolled chords as the P-225 sends them (keys 15-20 ms apart, 50-70 ms in all), from Carter's live test */
+  {const RAW=[[0,60,0],[19,64,0],[40,67,0],[54,48,1],[67,36,1],[1783,60,0],[1801,69,0],[1817,41,1],[1835,53,1],[1853,65,0],[3591,43,1],[3611,55,1],[3627,67,0],[3642,62,0],[3656,59,0],[5570,60,0],[5586,67,0],[5601,64,0],[5620,36,1],[5635,48,1]];
+    const y=T.read(RAW.map(([t,m2,l])=>({t,midi:m2,left:l,dur:null})),{src:"t",bpm:80});want("rolled I IV V I",y.chords.map(c=>T.chordName(c,true)),["C, root position","F, 2nd inversion (C lowest in the right hand)","G, 1st inversion (B lowest in the right hand)","C, root position"])}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}
