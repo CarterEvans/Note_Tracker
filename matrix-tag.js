@@ -364,7 +364,7 @@ const matrixTag=(()=>{
       /* same keys, and about the same length (within a third: live playing is never exact); the last key's length isn't known */
       const same=(a,b)=>seq[a].ms.join(",")===seq[b].ms.join(",")&&(b===N-1||Math.abs(seq[a].len-seq[b].len)<=Math.max(.35,seq[a].len*.35));
       while(i+(reps+1)*L<=N&&[...Array(L)].every((_,q)=>same(i+q,i+reps*L+q)))reps++;
-      const notes=seq.slice(i,i+L).reduce((t,x)=>t+x.size,0),distinct=new Set(seq.slice(i,i+L).map(x=>x.ms.join(","))).size,single=seq.slice(i,i+L).every(x=>x.size===1);if(reps>=3&&notes>=2&&distinct>=(single?3:2)&&(!best||reps*L>best.reps*best.L))best={i,L,reps,notes}}
+      const notes=seq.slice(i,i+L).reduce((t,x)=>t+x.size,0),distinct=new Set(seq.slice(i,i+L).map(x=>x.ms.join(","))).size,single=seq.slice(i,i+L).every(x=>x.size===1),blocks=seq.slice(i,i+L).every(x=>x.size>=3);if(reps>=3&&notes>=2&&!blocks&&distinct>=(single?3:2)&&(!best||reps*L>best.reps*best.L))best={i,L,reps,notes}}
     return best}
   function between(R,L,G,unit){if(!R.length||!L.length)return null;const out={};
     const both=G.filter(g=>g.ns.some(n=>n.left===0)&&g.ns.some(n=>n.left===1));
