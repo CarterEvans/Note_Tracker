@@ -574,18 +574,40 @@ const matrixTag=(()=>{
   /* live playing (Free play, Jazz improv): read, kept, and shown under the chord names */
   /* live playing arrives in pieces (after each pause); the last few seconds before a piece are read with it, so a chord
      change across a pause still makes a link and the key comes from the whole passage. Only what's new is kept. */
-  let before=[],keyNow;
+  /* ---- live: chords are settled after the fact (Carter, 2026-12-05) ----
+     While you play, the newest chord is only a guess ("so far"). A chord is settled once the next chord has started
+     (or after a pause): the whole stretch is read again with what came before and after it, and only then are the
+     chord, its link, its voicing and the melody over it recorded. The playing is kept from the last settled chord on. */
+  let buf=[],keyNow,settledAt=-Infinity,keepFrom=-Infinity,timer=null,lastCtx=null,settledList=[];
+  const PAUSE=2500;
+  function record(r,upTo,ctx){const ok=x=>x.at!==undefined&&x.at>settledAt&&x.at<upTo;
+    /* a line still going on (the newest one) waits too */
+    const lastLine=upTo===Infinity||!r.lines.length?Infinity:Math.max(...r.lines.map(l=>l.at));
+    const chords=r.chords.filter(ok),lines=r.lines.filter(l=>ok(l)&&l.at<lastLine),links=r.links.filter(ok);
+    if(chords.length||lines.length)store(PLAYED,[...chords,...lines],3000);if(links.length)store(LINKS,links,2000);
+    if(chords.length){settledAt=Math.max(...chords.map(c=>c.at));keepFrom=settledAt;settledList=[...settledList,...chords].slice(-8)}
+    else if(lines.length)settledAt=Math.max(settledAt,...lines.map(l=>l.at));
+    return chords}
+  /* settle everything heard so far (after a pause, or when asked) */
+  function settle(){clearTimeout(timer);timer=null;if(buf.length<3||!lastCtx)return null;let r;try{r=read(buf,lastCtx)}catch(e){return null}
+    const got=record(r,Infinity,lastCtx);if(got.length||last.chord){last={...last,chord:got[got.length-1]||last.chord,provisional:false,settled:settledList};show()}return r}
   function hear(notes,ctx){if(!notes.length)return null;const vs=notes.map(n=>n.v).filter(v=>v>0);if(vs.length)keepVel(vs);
-    const start=Math.min(...notes.map(n=>n.t)),prev=before.length&&start-before[before.length-1].t<8000?before.filter(n=>n.t<start):[],all=[...prev,...notes];
-    if(ctx.fifths===undefined||ctx.fifths===null){ctx={...ctx,fifths:guessFifths(all,prev.length?keyNow:undefined)}}keyNow=ctx.fifths;
-    let r;try{r=read(all,ctx)}catch(e){console.warn("matrix tag",e);return null}
-    before=all.slice(-30);
-    const fresh=x=>x.at===undefined||x.at>=start-30,newChords=r.chords.filter(fresh),newLines=r.lines.filter(fresh),newLinks=r.links.filter(fresh);
-    if(newChords.length||newLines.length)store(PLAYED,[...newChords,...newLines],3000);if(newLinks.length)store(LINKS,newLinks,2000);
-    let f=r.form;if(prev.length){try{f=read(notes,ctx).form}catch(e){f=null}}
+    const start=Math.min(...notes.map(n=>n.t));
+    /* a long pause: what came before is finished */
+    if(buf.length&&start-buf[buf.length-1].t>=8000){settle();buf=[];settledAt=-Infinity;keepFrom=-Infinity}
+    const prevN=buf.length;
+    if(ctx.fifths===undefined||ctx.fifths===null){ctx={...ctx,fifths:guessFifths([...buf,...notes],prevN?keyNow:undefined)}}keyNow=ctx.fifths;lastCtx=ctx;
+    buf=[...buf,...notes];
+    /* keep the playing from the last settled chord on (it is the context for the next link), at most 400 notes */
+    {const from=buf.findIndex(n=>n.t>=keepFrom-30);if(from>0)buf=buf.slice(from);if(buf.length>400)buf=buf.slice(-400)}
+    let r;try{r=read(buf,ctx)}catch(e){console.warn("matrix tag",e);return null}
+    /* every chord but the newest has passed: settle it */
+    const newest=r.chords.length?r.chords[r.chords.length-1].at:Infinity;record(r,newest,ctx);
+    clearTimeout(timer);timer=setTimeout(settle,PAUSE);
+    let f=r.form;if(prevN){try{f=read(notes,ctx).form}catch(e){f=null}}
     const anyForm=f&&(f.motifs.length||f.ostinato.length||f.progression||f.between&&(f.between.texture||f.between.imitation||f.between.motion));
     if(anyForm)store(PLAYED,[{k:"form",v:VERSION,d:Date.now(),s:ctx.src,key:r.key,...f}],3000);
-    last={roles:r.roles,chords:r.chords.length?r.chords:last.chords,chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:null,bpm:ctx.bpm,auto:ctx.auto};show();
+    last={roles:r.roles,chords:r.chords.length?r.chords:last.chords,chord:r.chords[r.chords.length-1]||last.chord,provisional:!!r.chords.length,settled:settledList,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:null,bpm:ctx.bpm,auto:ctx.auto};show();
     try{dispatchEvent(new CustomEvent("matrix-heard",{detail:{...r,form:f}}))}catch(e){}return{...r,form:f}}
   /* a saved recording: read for its summary (its notes were already counted live while it was played) */
   function take(tk){const on=new Map(),notes=[];let ped=false;
@@ -645,7 +667,7 @@ const matrixTag=(()=>{
   /* a line under Free play's chord names: the tempo heard, the last chord and the last line */
   function show(){const box=document.getElementById("mxRead");if(!box)return;
     box.querySelector(".t").textContent=last.bpm?"Tempo"+(last.auto?" heard":"")+": "+last.bpm+" BPM":"";
-    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";const vb=box.querySelector(".v");if(vb)vb.textContent=last.chord?voicingText(last.chord)+(last.roles&&(last.roles.melody||last.roles.orn)?" · not in the chord: "+[last.roles.melody?last.roles.melody+" melody/passing":"",last.roles.orn?last.roles.orn+" ornament":"",last.roles.cluster?last.roles.cluster+" cluster":""].filter(Boolean).join(", "):""):"";const pb=box.querySelector(".p");if(pb)pb.textContent=last.chords&&last.chords.length>1?"Chords: "+last.chords.map(c=>chordName(c,true)).join(" → "):"";box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):""}
+    box.querySelector(".c").textContent=last.chord?(last.provisional?"Chord (so far): ":"Chord: ")+chordText(last.chord):"";const vb=box.querySelector(".v");if(vb)vb.textContent=last.chord?voicingText(last.chord)+(last.roles&&(last.roles.melody||last.roles.orn)?" · not in the chord: "+[last.roles.melody?last.roles.melody+" melody/passing":"",last.roles.orn?last.roles.orn+" ornament":"",last.roles.cluster?last.roles.cluster+" cluster":""].filter(Boolean).join(", "):""):"";const pb=box.querySelector(".p");if(pb){const st=(last.settled||[]).map(c=>chordName(c,true)),now=last.provisional&&last.chord?[chordName(last.chord,true)+" (so far)"]:[];pb.textContent=st.length+now.length>1||st.length?"Chords: "+[...st,...now].join(" → "):""}box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):""}
   function mount(){const names=document.getElementById("names");if(!names||document.getElementById("mxRead"))return;
     names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="p"></div><div class="c"></div><div class="v"></div><div class="l"></div><div class="f"></div></div>`);
     document.getElementById("mxAuto").onchange=e=>{try{localStorage.setItem(AUTO,e.target.checked?"1":"0")}catch(x){}live.on=[];live.bpm=null}}
@@ -654,6 +676,6 @@ const matrixTag=(()=>{
   function mineHTML(p){const r=mineRead(p);if(!r||(!r.chords.length&&!r.lines.length))return"";const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
     return"<br><small>Matrix: "+esc(r.chords.map(chordText).join(" → "))+(r.lines.length?(r.chords.length?"<br>":"")+esc(r.lines.map(lineText).join("; ")):"")+(r.links.length?" · "+r.links.length+" chord link"+(r.links.length>1?"s":""):"")+(formText(r.form)?"<br>Form: "+esc(formText(r.form)):"")+"</small>"}
 
-  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
+  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,settle,reset:()=>{clearTimeout(timer);buf=[];settledAt=-Infinity;keepFrom=-Infinity;settledList=[]},take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
 })();
 window.matrixTag=matrixTag;
