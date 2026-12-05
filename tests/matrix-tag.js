@@ -142,6 +142,27 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     want("146 ms mordent",T.read(mo,{src:"t",bpm:0}).lines.some(l=>Object.keys(l.figures).includes("upperMordent")),true);
     const sc=[60,62,64,65,67,69,71,72,71,69,67,65,64,62,60,62,64,65,67,69,71,72,71,69].map((m2,i)=>({t:i*320,midi:m2,left:0,dur:null,v:[48,47,61,69,70,85,88,84,70,60,50,40][i%12]}));
     want("scale up and down is not a vamp",T.read(sc,{src:"t",bpm:0}).form.progression,null)}
+  /* 18. Carter's chord rules (2026-12-05): new chord = new set of chord notes; melody, ornaments, two-note intervals,
+     clusters and suspensions don't make one; the voicing keeps every key; movement follows the shapes in order */
+  {const B=(t,ms,dur=500,left=0,v=60)=>ms.map((m2,i)=>({t:t+i*8,midi:m2,left,dur,v})),rd=(ns,bpm=120)=>T.read(ns.flat(),{src:"t",bpm,fifths:0});
+    const nm=y=>y.chords.map(c=>T.chordName(c,true).split(",")[0]);
+    want("C E G then C E G B is a new chord",nm(rd([B(0,[60,64,67]),B(500,[60,64,67]),B(1000,[60,64,67,71]),B(1500,[60,64,67,71])])),["C","Cmaj7"]);
+    const inv=rd([B(0,[60,64,67]),B(500,[64,67,72]),B(1000,[67,72,76]),B(1500,[72,76,79])]);
+    want("same notes climbing inversions = one chord",nm(inv),["C"]);want("…that climbs",[inv.chords[0].voicing.move,inv.chords[0].voicing.shapes.map(x=>x.inv).join("")],["climb","0120"]);
+    const mel=rd([B(0,[48,55],2000,1),B(0,[64,67,72],2000),[74,76,77,79,77,76].map((m2,i)=>({t:300+i*250,midi:m2,left:0,dur:230,v:60}))]);
+    want("a stepwise melody over C stays C",nm(mel),["C"]);want("…its notes are melody",mel.roles.melody,6);
+    const leap=rd([B(0,[48,52,55],2000,1),[69,65,74,72].map((m2,i)=>({t:200+i*400,midi:m2,left:0,dur:380,v:60}))]);
+    want("a leaping melody over a held chord stays C",nm(leap),["C"]);
+    want("two notes alone aren't a chord",rd([B(0,[60,64]),B(500,[60,64]),B(1000,[60,64])]).chords.length,0);
+    const cl=rd([B(0,[60,62,64]),B(500,[60,62,64]),B(1000,[60,62,64])]);want("a cluster isn't a chord",[cl.chords.length,cl.roles.cluster],[0,9]);
+    want("a suspension resolves into its chord",nm(rd([B(0,[48],1000,1),B(0,[60,65,67],450),B(500,[60,64,67],500),B(1000,[60,64,67])])),["C"]);
+    const tr=rd([B(0,[48,55],2400,1),B(0,[64,67,72],2400),[74,76,74,76,74,76,74,76].map((m2,i)=>({t:400+i*70,midi:m2,left:0,dur:60,v:50}))]);
+    want("a trill over C stays C",[nm(tr),tr.roles.orn>=6],[["C"],true]);
+    const ar=rd([[48,52,55,52,52,55,60,55,55,60,64,60].map((m2,i)=>({t:i*250,midi:m2,left:1,dur:240,v:60}))]);
+    want("broken chord climbing through inversions",[nm(ar),ar.chords[0].voicing.move],[["C"],"climb"]);
+    const vo=rd([B(0,[48],1000,1),B(5,[64,67,72],1000)]).chords[0];
+    want("voicing keeps every key and the bass",[vo.voicing.keys.map(k=>k.n+":"+k.tone).join(" "),vo.voicing.bass,T.chordName(vo,true)],["C3:root E4:3rd G4:5th C5:root","C3","C, 1st inversion (E lowest in the right hand)"]);
+    want("voicing text",/^Voicing: E4 G4 C5 over C3/.test(T.voicingText(vo)),true)}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}
