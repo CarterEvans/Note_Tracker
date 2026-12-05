@@ -703,9 +703,14 @@ const sight=(()=>{
     {const effL=same&&o.hand==="both"?rr:lr,fr=o.hand!=="left"?fitBar("right",rpat,rr,want.right.v,diff):null,fl=o.hand!=="right"?fitBar("left",lpat,effL,want.left.v,o.hand==="left"?diff:Math.max(1,diff-1)):null;
       if(fr)rr=fr;if(fl)lr=fl;if(same&&(fr||fl)){if(fr&&fl&&fr[0]!==fl[0]||fl&&want.right.r||fr&&want.left.r)same=false;else if(fr)lr=rr;else rr=lr}var fitR=!!fr,fitL=!!fl}
     /* the pattern matrix plays the hand left to the app: the left hand under the melody, or a hand playing alone */
-    const mxSide=MX&&q("qmx")&&q("qmx").checked?(o.hand!=="right"&&!want.left.p?"left":o.hand==="right"&&!want.right.p?"right":null):null;
-    const mxRhy=mxSide?(()=>{const w=want[mxSide];if(w.r&&fit(w.r))return[w.r];const lv=mxSide==="left"&&o.hand==="both"?Math.max(1,diff-1):diff;
-      return rhythms(lv,w.v).map(r=>r.id).filter(id=>id!=="values"&&!(PL.rhythm(id)||{}).mine)})():null;
+    let mxSide=MX&&q("qmx")&&q("qmx").checked?(o.hand!=="right"&&!want.left.p?"left":o.hand==="right"&&!want.right.p?"right":null):null;
+    const mxRhy=mxSide?(()=>{const w=want[mxSide];
+      /* the same rhythm in both hands: the matrix hand plays the right hand's rhythm (when it is one the matrix knows) */
+      if(same&&o.hand==="both"){const ok=id=>id!=="values"&&PL.rhythm(id)&&!PL.rhythm(id).mine&&fit(id)&&fitsValues(PL.rhythm(id),want.right.v),sh=rr.filter(ok);if(sh.length)return sh;return rhythms(diff,want.right.v).map(r=>r.id).filter(ok)}
+      if(w.r&&fit(w.r))return[w.r];const lv=mxSide==="left"&&o.hand==="both"?Math.max(1,diff-1):diff;
+      return rhythms(lv,w.v).map(r=>r.id).filter(id=>id!=="values"&&!(PL.rhythm(id)||{}).mine&&fitsValues(PL.rhythm(id),w.v))})():null;
+    /* no matrix rhythm uses the ticked note values: that hand is written the usual way */
+    if(mxSide&&!mxRhy.length)mxSide=null;
     /* the B section of a 16-bar piece: another type from the same family, in its own rhythm, for contrast */
     const others=pool("right",rf).map(p=>p.id).filter(id=>!rpat.includes(id));
     const rpatB=exact("right")?rpat:others.length?[any(others)]:rpat;

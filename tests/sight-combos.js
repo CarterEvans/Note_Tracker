@@ -27,7 +27,7 @@ const r=await p.evaluate(async()=>{await library.ready();const out={repEx:[],stu
   const rpv=$('#sr-rPat').value,lpv=$('#sr-lPat').value;
   if(hand!=="left"&&!rpv&&!o.melody)out.bad.push(["no melody",t]);
   if(o.melody)out.feat.melody++;
-  const lb=hand!=="right"&&(lpv==="fam:Block chords"||["[1 3 5]","[3 5 8]","[5 8 10]","[1 b7]","[1 3]","[3 5 7 9]"].includes(lpv)||(hand==="both"&&!rpv&&!lpv)),rb=hand!=="left"&&(rpv==="fam:Block chords"||["[1 3 5]","[3 5 8]","[5 8 10]","[1 b7]","[1 3]","[3 5 7 9]"].includes(rpv));
+  const lb=hand!=="right"&&(lpv==="fam:Block chords"||["[1 3 5]","[3 5 8]","[5 8 10]","[1 b7]","[1 3]","[3 5 7 9]"].includes(lpv)||(hand==="both"&&!rpv&&!lpv&&!(o.mxQuick&&o.mxQuick.side==="left"))),rb=hand!=="left"&&(rpv==="fam:Block chords"||["[1 3 5]","[3 5 8]","[5 8 10]","[1 b7]","[1 3]","[3 5 7 9]"].includes(rpv));
   if(lb!==!!o.lblock&&!(lpv==="[1 b7]"))out.bad.push(["lblock flag",t,lpv,rpv,hand]);if(rb!==!!o.rblock&&rpv!=="[1 b7]")out.bad.push(["rblock flag",t,rpv]);
   const doc=new DOMParser().parseFromString(x.xml,"text/xml"),S={C:0,D:2,E:4,F:5,G:7,A:9,B:11},ms=[...doc.querySelectorAll("measure")];
   ms.forEach((m,i)=>{out.feat.bars=(out.feat.bars||0)+1;for(const st of["1","2"]){let tt=0;const v=st==="1"?vR:(o.sync?vR:vL);const grp=[];
