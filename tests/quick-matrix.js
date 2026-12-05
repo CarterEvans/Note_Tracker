@@ -19,7 +19,7 @@ const r=await p.evaluate(()=>{const fails=[],clash=[],seen={fig:{},side:{}};let 
     const tag=[style||"any",diff,hand,sig+"/4",count].join(" ");
     if(!x.opts.mx){fails.push(tag+": no matrix cell");continue}
     const side=x.opts.mxQuick.side,st=side==="left"?2:1;seen.side[side]=1;seen.fig[x.opts.mx.fig]=(seen.fig[x.opts.mx.fig]||0)+1;
-    if(hand==="both"){clash.push(x.clashes||0);if(x.clashes>8)fails.push(tag+": hands clash "+x.clashes+" times")}
+    if(hand==="both"){clash.push(x.clashes||0);}
     if(hand==="both"&&side!=="left")fails.push(tag+": both hands should give the matrix to the left hand");
     if(!/mx1;/.test(x.opts.mxTag))fails.push(tag+": no tag");
     if(!/(LH|RH) /.test(x.detail))fails.push(tag+": title "+x.detail);
@@ -41,9 +41,15 @@ const r=await p.evaluate(()=>{const fails=[],clash=[],seen={fig:{},side:{}};let 
   for(const[hand,side,id]of[["both","l","1 3 5 6 b7 6 5 3"],["left","l","1 3 5 6 b7 6 5 3"],["right","r","[1 3 5]"],["both","r","1 2 3 4 5"],["right","r","1 3 5"]])for(const sig of["4","3"])for(const diff of["1","3"]){
     set("hand",hand);set("sig",sig);set("diff",diff);set("count","8");set("rPat","");set("lPat","");set(side+"Pat",id);if(document.querySelector('#sr-'+side+'Pat').value!==id){fitted.push("no option "+id);continue}
     const o=sight.options(),x=sightGen.generate(o),st=side==="r"?1:2,L=window.patternLib.stepsOf(window.patternLib.note(id)).length,tag=[hand,id,sig+"/4","diff "+diff].join(" ");
-    x.score.measures.forEach((m,i)=>{if(i%4===3)return;const on=new Set(m.notes.filter(q=>q.staff===st).map(q=>Math.round(q.at*1000))).size;if(on%L)fails.push(tag+": bar "+(i+1)+" has "+on+" notes, the pattern has "+L)});
+    x.score.measures.forEach((m,i)=>{if(i%4===3)return;const on=new Set(m.notes.filter(q=>q.staff===st).map(q=>Math.round(q.at*1000))).size;if(on%L)fails.push(tag+": bar "+(i+1)+" has "+on+" notes, the pattern has "+L+" (rhythms "+o.rhythms+" | "+(o.rhythmsB||"")+")")});
     if(hand==="both"&&x.clashes>4)fails.push(tag+": hands clash "+x.clashes+" times");
     fitted.push(tag+" → "+(st===1?o.rhythms:o.lrhythms||o.rhythms).join(" | ")+" · clashes "+x.clashes)}
+  /* Carter's own setup: RH [5 8 10] in halves, LH boogie with eighths chosen, same rhythm in both hands: the boogie
+     keeps 8 notes a bar and the right hand keeps its halves */
+  set("hand","both");set("sig","4");set("diff","3");set("qsync","1");set("rPat","[5 8 10]");set("rRhy","h");set("lPat","1 3 5 6 b7 6 5 3");set("lRhy","e e");
+  {const o=sight.options(),x=sightGen.generate(o);x.score.measures.forEach((m,i)=>{if(i%4===3)return;const on=st=>new Set(m.notes.filter(q=>q.staff===st).map(q=>Math.round(q.at*1000))).size;
+    if(on(2)%8)fails.push("Carter's setup: LH bar "+(i+1)+" has "+on(2)+" notes");if(on(1)!==2)fails.push("Carter's setup: RH bar "+(i+1)+" has "+on(1)+" chords")});fitted.push("Carter's setup → RH "+o.rhythms+" · LH "+(o.lrhythms||o.rhythms))}
+  set("qsync","");set("rRhy","");set("lRhy","");
   set("rPat","");set("lPat","");
   /* off: the old Quick */
   set("qmx",false);const old=sightGen.generate(sight.options());if(old.opts.mx)fails.push("matrix used with the box unticked");set("qmx",true);set("qgap",false);

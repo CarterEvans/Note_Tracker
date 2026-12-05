@@ -497,8 +497,8 @@ const sightGen=(()=>{
             const t2=tries.find(([nd])=>nd.join(".")!==key2(ns[q-1])&&(!ns[q+1]||nd.join(".")!==key2(ns[q+1])))||tries[0];if(t2){e.d=[...t2[0]];e.alt=[...t2[1]]}}}
         done[key]={chord:o.chords[m],was,bar:bar.map(e=>({...e,d:e.d&&[...e.d],alt:e.alt&&[...e.alt]}))}}})};
     const mqSide=mq?(o.mxQuick.side==="left"?2:1):0;
-    if(plan&&parts[1]&&!o.melody&&!o.fixedRH&&mqSide!==1)vary(parts[1],o.right,o,o.sync);
-    if(plan&&parts[2]&&mqSide!==2)vary(parts[2],o.left,oL,o.sync);
+    if(plan&&parts[1]&&!o.melody&&!o.fixedRH&&mqSide!==1)vary(parts[1],o.right,o,o.sync||o.rFit);
+    if(plan&&parts[2]&&mqSide!==2)vary(parts[2],o.left,oL,o.sync||o.lFit);
     /* a clear bass: notes sounding together low down need room. Below these MIDI notes an interval of that many
        semitones turns muddy (the usual low interval limits), so the upper note moves up an octave or is left out */
     const LIL={1:52,2:51,3:48,4:46,5:46,6:46,7:34,8:43,9:41,10:41,11:41};
@@ -574,7 +574,7 @@ const sightGen=(()=>{
     const xml=`<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1">${out}</part></score-partwise>`;
     return{xml,opts:o,rh:plan&&rSong?rSong.bars:null,form:plan?plan.form:null,label:describe(o),detail:o.quick?picked(o):"",beats:o.beats,score:parseScore(xml),tags:pat||mx?tags:null};
   }
-  return{generate,aiBars,seedNotes,chordName,describe,CATS,PROGS,STYLE_PROGS,IVS,FIFTHS,dName};
+  return{generate,rhythmEvents,aiBars,seedNotes,chordName,describe,CATS,PROGS,STYLE_PROGS,IVS,FIFTHS,dName};
 })();
 
 window.sightGen=sightGen;
@@ -685,18 +685,21 @@ const sight=(()=>{
     /* a pattern you chose fits the bar (Carter, 2026-12-05): its notes fill one bar each time, lined up with the other
        hand. The hand's rhythm becomes one with that many notes in a bar (or twice as many), or, when none has, one made
        for it: even notes when they divide the bar, otherwise steady notes with the last one held (or a rest). */
-    const notesIn=id=>{try{return rhythmEvents({...o,measures:1,values:null},[id]).filter(e=>!e.rest).length}catch(e){return 0}};
-    const fitBar=(side,codes,cur,v,lv)=>{if(!want[side].p||want[side].r||!codes.length)return null;const Ls=[...new Set(codes.map(c=>PL.stepsOf(PL.note(c)||{code:c}).length))];if(Ls.length!==1||Ls[0]<2)return null;const L=Ls[0];
-      if(cur.length&&cur.every(id=>{const n=notesIn(id);return n&&n%L===0}))return null;
-      const ok=rhythms(3,v).filter(r=>r.id!=="values"&&!r.mine).map(r=>r.id).filter(id=>{const n=notesIn(id);return n===L||n===2*L});
+    /* notes in one bar of a rhythm (its cell repeated to fill the bar; 0 when it doesn't fill it exactly) */
+    const notesIn=(id,v)=>{try{const one=()=>G.rhythmEvents({...o,measures:1,values:v||null},[id]);const a=one();if(a.some(e=>e.r!==id))return 0;return a.filter(e=>!e.rest).length}catch(e){return 0}};
+    const fitBar=(side,codes,cur,v,lv)=>{if(!want[side].p||!codes.length)return null;const Ls=[...new Set(codes.map(c=>PL.stepsOf(PL.note(c)||{code:c}).length))];if(Ls.length!==1||Ls[0]<2)return null;const L=Ls[0];
+      const fitsL=id=>{const n=notesIn(id,v);return n&&n%L===0};if(cur.length&&cur.every(fitsL))return[cur[0]];
+      /* a rhythm you chose for this hand stays when it fits the pattern (even if "same rhythm" would give it the other hand's) */
+      if(want[side].r&&fitsL(want[side].r))return[want[side].r];if(want[side].r)return null;
+      const ok=rhythms(3,v).filter(r=>r.id!=="values"&&!r.mine).map(r=>r.id).filter(id=>{const n=notesIn(id,v);return n===L||n===2*L});
       const near=ok.filter(id=>(PL.rhythm(id).level||1)<=lv);if(near.length||ok.length)return[wany(near.length?near:ok,x=>x)];
       const F=o.beats*2,TOK=[[8,"w"],[6,"h."],[4,"h"],[3,"q."],[2,"q"],[1.5,"e."],[1,"e"],[.5,"s"],[4/3,"q3"],[2/3,"e3"]],tok=l=>{const t=TOK.find(([x])=>Math.abs(x-l)<1e-6);return t?t[1]:null};
       const even=tok(F/L);if(even&&!even.endsWith("3"))return[Array(L).fill(even).join(" ")];
       for(const u of[2,1,.5]){if(u*L>F+1e-6)continue;const R=F-u*L,last=tok(u+R);if(last&&!last.endsWith("3"))return[[...Array(L-1).fill(tok(u)),last].join(" ")];
         let rest=R;const rs=[];for(const[x,t]of TOK.filter(([,t])=>!t.endsWith("3")&&!t.endsWith(".")))while(rest>=x-1e-6){rs.push("r"+t);rest-=x}if(rest<1e-6)return[[...Array(L).fill(tok(u)),...rs].join(" ")]}
       return even?[Array(L).fill(even).join(" ")]:null};
-    {const fr=o.hand!=="left"?fitBar("right",rpat,rr,want.right.v,diff):null,fl=o.hand!=="right"?fitBar("left",lpat,lr,want.left.v,o.hand==="left"?diff:Math.max(1,diff-1)):null;
-      if(fr)rr=fr;if(fl)lr=fl;if(same&&(fr||fl)){if(fr&&fl&&fr[0]!==fl[0])same=false;else if(fr)lr=rr;else rr=lr}var fitted=!!(fr||fl),fitR=!!fr}
+    {const effL=same&&o.hand==="both"?rr:lr,fr=o.hand!=="left"?fitBar("right",rpat,rr,want.right.v,diff):null,fl=o.hand!=="right"?fitBar("left",lpat,effL,want.left.v,o.hand==="left"?diff:Math.max(1,diff-1)):null;
+      if(fr)rr=fr;if(fl)lr=fl;if(same&&(fr||fl)){if(fr&&fl&&fr[0]!==fl[0]||fl&&want.right.r||fr&&want.left.r)same=false;else if(fr)lr=rr;else rr=lr}var fitR=!!fr,fitL=!!fl}
     /* the pattern matrix plays the hand left to the app: the left hand under the melody, or a hand playing alone */
     const mxSide=MX&&q("qmx")&&q("qmx").checked?(o.hand!=="right"&&!want.left.p?"left":o.hand==="right"&&!want.right.p?"right":null):null;
     const mxRhy=mxSide?(()=>{const w=want[mxSide];if(w.r&&fit(w.r))return[w.r];const lv=mxSide==="left"&&o.hand==="both"?Math.max(1,diff-1):diff;
@@ -709,6 +712,7 @@ const sight=(()=>{
       /* the right hand plays a melody unless you chose a pattern for it */
       melody:o.hand!=="left"&&!want.right.p,mel:liking(),
       /* and with it, block chords in the left hand unless you chose a left-hand pattern */
+      rFit:fitR,lFit:fitL,
       mxQuick:mxSide?{side:mxSide,rhy:mxRhy,lean:!!(q("qgap")&&q("qgap").checked)}:null,
       lblock:!(mxSide==="left")&&o.hand!=="right"&&(want.left.p==="fam:Block chords"||isBlockPick(want.left.p)||o.hand==="both"&&!want.right.p&&!want.left.p),
       rblock:o.hand!=="left"&&(want.right.p==="fam:Block chords"||isBlockPick(want.right.p)),lrFixed:!!(want.left.r&&fit(want.left.r)),rrFixed:!!(want.right.r&&fit(want.right.r)),
