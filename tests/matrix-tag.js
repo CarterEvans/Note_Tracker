@@ -117,6 +117,9 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     want("walking bass when the tempo reads double",Object.keys(wb.lines[0].figures).includes("walking"),true);
     const jit=[0,18,-15,22,-9,12,-20,8,15,-12,5,-18,10,-6,20,-14];const rf=T.read([67,70,72,70,67,70,72,70,67,70,72,70,67,70,72,70].map((m2,i)=>({t:i*300+jit[i],midi:m2,left:0,dur:250,v:60})),{src:"t",bpm:100});
     want("uneven riff still a riff",rf.form.ostinato.map(o=>o.kind),["riff"])}
+  {const ns=[];[0,2,4,5,7,9,11,12,11,9,7,5,4,2].forEach((d,i)=>{ns.push({t:i*400,midi:72+d,left:0,dur:380,v:60});ns.push({t:i*400+8,midi:48-[0,1,3,5,7,8,10,12,10,8,7,5,3,1][i],left:1,dur:380,v:60})});
+    const y=T.read(ns,{src:"t",bpm:100});want("contrary scales: no sus/7th chords",y.chords.filter(c=>/sus|7|add/.test(c.type)).map(c=>T.chordName(c,true)),[]);
+    want("contrary scales: motion, no imitation",[y.form.between&&y.form.between.motion,!!(y.form.between&&y.form.between.imitation)],["contrary",false])}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}
