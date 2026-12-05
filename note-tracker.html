@@ -190,7 +190,7 @@ function stop(){if(!on_)return;const t=Math.max(0,rel());for(const x of rc.notes
 function noteOn(n,v){if(!on_)return;off(n);let t=rel();if(t<-e8/2)return;t=Math.max(0,t);const x={n,v,s:Math.round(t/e8),end:null};rc.notes.push(x);rc.ev.push([t,1,n,v])}
 function off(n){if(!on_)return;const t=Math.max(0,rel());for(const x of rc.notes)if(x.n===n&&x.end==null)close(x,t)}
 function pedalMark(v){if(!on_)return;const t=Math.max(0,rel());rc.ev.push([t,2,v?1:0]);rc.peds.push({k:Math.round(t/e8),s:v?"Ped.":"✱"})}
-$("saveYes").onclick=async()=>{count++;const tk={...pendingTake,id:Date.now()+"-"+count,name:$("saveName").value.trim()||"Recording "+count};takes.unshift(tk);pendingTake=null;$("saveBox").hidden=true;open=tk.id;list();
+$("saveYes").onclick=async()=>{count++;const tk={...pendingTake,id:Date.now()+"-"+count,name:$("saveName").value.trim()||"Recording "+count};try{if(window.matrixTag){const mx=matrixTag.take(tk);if(mx)tk.mx=mx}}catch(e){}takes.unshift(tk);pendingTake=null;$("saveBox").hidden=true;open=tk.id;list();
   const r=await keep(tk);$("beat").textContent=(r.ok?r.copied?"Saved, with a copy in your folder.":"Saved.":"Kept for now.")+" See ☰ → Saved recordings."};
 $("saveNo").onclick=()=>{pendingTake=null;$("saveBox").hidden=true;$("beat").textContent="Recording discarded."};
 /* Sheets are written on a grid of 12 steps per beat. A straight beat uses sixteenths (3 steps) and a triplet beat uses
@@ -522,6 +522,6 @@ render();drawScore();center();
 <script src="piano.js"></script><script src="learn.js"></script>
 <script src="practice.js"></script>
 <script src="music.js"></script>
-<script src="patternlib.js"></script><script src="matrix.js"></script><script src="phrases.js"></script><script src="shared-ratings.js"></script><script src="ai.js"></script><script src="sight.js"></script>
+<script src="patternlib.js"></script><script src="matrix.js"></script><script src="matrix-tag.js"></script><script src="phrases.js"></script><script src="shared-ratings.js"></script><script src="ai.js"></script><script src="sight.js"></script>
 <script src="improv.js"></script><script src="timing.js"></script><script src="pattern-sync.js"></script><script src="mypatterns.js"></script><script src="patternspage.js"></script>
 </body></html>

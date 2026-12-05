@@ -349,7 +349,7 @@ const myPatterns=(()=>{
     /* right hand and left hand patterns are listed apart (Carter); two hands saved from one take still show what they
        were played with, and 🔊 both plays them together */
     const withOf=p=>{if(!p.pair)return"";const o=m.notes.filter(x=>x.pair===p.pair&&x.id!==p.id);return o.length?"<br><small>Played together with: "+o.map(x=>"“"+esc(x.path[x.path.length-1])+"” ("+(hand[x.hand]||x.hand)+" hand)").join(", ")+"</small>":""};
-    const row=p=>`<tr><td>${name(p)}${withOf(p)}${p.played?"<br><small>Pressed: "+p.played.map(x=>nm(x[0])).join(" ")+"</small>":""}<br>${staffSVG(savedGroups(p),{h:80})}</td><td><code>${esc(p.code)}</code></td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td>${btns(p,"notes")}</td></tr>`;
+    const row=p=>`<tr><td>${name(p)}${withOf(p)}${p.played?"<br><small>Pressed: "+p.played.map(x=>nm(x[0])).join(" ")+"</small>":""}${window.matrixTag?matrixTag.mineHTML(p):""}<br>${staffSVG(savedGroups(p),{h:80})}</td><td><code>${esc(p.code)}</code></td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td>${btns(p,"notes")}</td></tr>`;
     if(log==="notes")h=m.notes.length?[["right","Right hand patterns"],["left","Left hand patterns"],["any","Either hand"]].map(([hd,t])=>{const l=m.notes.filter(p=>(p.hand||"any")===hd);return l.length?`<h4>${t}</h4><table><tr><th>Note pattern</th><th>Code</th><th>Hand</th><th></th></tr>${l.map(row).join("")}</table>`:""}).join(""):"<p><i>No note patterns saved yet.</i></p>";
     else if(log==="rhythms"){
       /* your own rhythms, and library rhythms your patterns were played in */

@@ -273,3 +273,10 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Try: A minor · rolled · octave on top: the V chord has a G♯; rolled chords show the wavy line.
 - [ ] Climb every beat on block triads: root, 1st, 2nd, then root an octave up.
 - [ ] Statistics → Sight reading → **Pattern matrix** lists the tries; Statistics → Patterns shows "Pattern matrix › <figure>".
+
+## 29. Pattern matrix reads your playing (part 2.1 + 2.2)
+- [ ] Free play: under the chord names, **Tempo from my playing** (ticked) shows "Tempo heard: N BPM" after a phrase; unticked, the BPM box is used.
+- [ ] Play block chords I IV V I with a left-hand bass: "Chord:" names each chord, its degree (I, IV, V), inversion, figure and rhythm (e.g. Quarters).
+- [ ] Play a melody over a left-hand chord: "Line:" gives the scale (modes named by the chord under them, e.g. D Dorian over D minor, with aliases like Kafi), contour, motion, size, pickup/on the beat, where it lands, and the non-chord tones (passing, neighbour, enclosure, suspension…).
+- [ ] Carter created patterns: each saved pattern shows a "Matrix:" line.
+- [ ] Sight reading → Pattern matrix → Chord to chord: **as players connect them**. After playing I IV V I in Free play, an I IV V I exercise says "3 of 3 chord changes from your playing"; changes you haven't played use the nearest inversion.
