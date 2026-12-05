@@ -265,3 +265,11 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] ☰ → ⚙ Settings → **🎼 Patterns** opens the Patterns page. Tab **Chord progressions** lists them by progression ("triad ii V I"), each with its chords on a staff in C, 🔊 to hear it and **Practice ›**.
 - [ ] Filters: triads/7ths, one progression, hide "octave on top". **Practice the whole group in Sight reading ›** opens Advanced sight reading with that group ticked.
 - [ ] Tab **Other library patterns** lists the rest of the built-in library by family, each with Practice ›.
+
+## 28. Pattern matrix (Sight reading → Pattern matrix tab)
+- [ ] Tab **Pattern matrix** shows one box per axis: chord type, starting inversion, spacing, chord to chord, figure, where broken figures start, inversion movement, movement step, how long each chord lasts, rhythm, time, feel, progression, key (12 major, 12 minor), hand, and the left hand's own figure and rhythm when both hands play.
+- [ ] One ticked value locks an axis; several (or **none**) let each exercise pick one. **Next ›** gives a new combination; the title names it.
+- [ ] Try: 7th chords · ii V I · arpeggio 1 octave up and back · climb every half bar · eighths · both hands with root and fifth. Each half bar the arpeggio starts again from the next inversion.
+- [ ] Try: A minor · rolled · octave on top: the V chord has a G♯; rolled chords show the wavy line.
+- [ ] Climb every beat on block triads: root, 1st, 2nd, then root an octave up.
+- [ ] Statistics → Sight reading → **Pattern matrix** lists the tries; Statistics → Patterns shows "Pattern matrix › <figure>".

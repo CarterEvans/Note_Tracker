@@ -380,7 +380,7 @@ const patternLib=(()=>{
   /* ---- scoring each pattern from saved first reads ---- */
   const ON=()=>typeof ONTIME!=="undefined"?ONTIME:100,pc=v=>Math.round(v)+"%";
   /* level 0 = family, 1 = group, 2 = the exact pattern */
-  const at=(code,level)=>{const p=byCode(NOTES,code);if(!p)return code;return level+1>=p.path.length?name(p):p.path.slice(0,level+1).join(" › ")};
+  const at=(code,level)=>{if(typeof code==="string"&&code.startsWith("mx:")&&window.patternMatrix)return patternMatrix.patName(code,level);const p=byCode(NOTES,code);if(!p)return code;return level+1>=p.path.length?name(p):p.path.slice(0,level+1).join(" › ")};
   const rName=c=>c==="fill"?"Filler":c;
   const pieces=()=>{try{return window.library?library.list():[]}catch(e){return[]}};
   const pieceTags=p=>{try{return tagScore(parseScore(p.xml),p.id+":"+p.xml.length)}catch(e){return{tags:{},found:[]}}};
@@ -388,7 +388,7 @@ const patternLib=(()=>{
   /* the note rows of one saved try (kind "sight" or "songs") or one spotted pattern (kind "plays") */
   function rowsOf(kind,a,out=[],ps){
     const note=(n,t,s,opts,key)=>out.push({p:t[0],r:t[1],v:t[3]||"",hand:n[2]?"left":"right",hit:n[3],on:n[3]&&n[4]!==null&&Math.abs(n[4])<=ON()?1:0,opts,src:s,key:key||""});
-    if(kind==="sight"){if(a.pat&&a.notes)a.notes.forEach((n,i)=>{const t=a.pat[i];if(t)note(n,t,"sight",a.opts,a.opts&&a.opts.key?a.opts.key+" major":"")})}
+    if(kind==="sight"){if(a.pat&&a.notes)a.notes.forEach((n,i)=>{const t=a.pat[i];if(t)note(n,t,"sight",a.opts,a.opts&&a.opts.keyName?a.opts.keyName:a.opts&&a.opts.key?a.opts.key+" major":"")})}
     else if(kind==="songs"){const p=a.notes&&(ps||pieces()).find(x=>x.id===a.piece);if(!p)return out;const tags=pieceTags(p).tags;
       for(const n of a.notes){if(n[6]===undefined)continue;const t=tags[n[0]+"|"+Math.round(n[6]*100)/100+"|"+n[1]+"|"+n[2]];if(t)note(n,t,"songs")}}
     else if(kind==="plays")for(let k=0;k<a.n;k++)out.push({p:a.p,r:a.r,v:"",hand:a.hand,hit:k<a.hit?1:0,on:k<a.on?1:0,src:a.src,key:a.key||""});
@@ -461,7 +461,8 @@ const patternLib=(()=>{
   /* the weakest exact pattern and rhythm pairs, for What to practice */
   function weakest(data){
     const all=rows(data).filter(x=>x.src==="sight");if(all.length<20)return[];const base=score(all).notes;
-    return[...group(all,x=>x.p+"|"+x.r+"|"+x.hand)].map(([k,l])=>({p:l[0].p,r:l[0].r,hand:l[0].hand,opts:l[l.length-1].opts,...score(l.slice(-40))}))
+    /* Pattern matrix figures aren't library patterns, so they aren't drilled from here */
+    return[...group(all.filter(x=>!String(x.p).startsWith("mx:")),x=>x.p+"|"+x.r+"|"+x.hand)].map(([k,l])=>({p:l[0].p,r:l[0].r,hand:l[0].hand,opts:l[l.length-1].opts,...score(l.slice(-40))}))
       .filter(x=>x.n>=12&&x.notes<75&&base-x.notes>=10).sort((a,b)=>a.notes-b.notes).slice(0,3)
       .map(x=>({severity:base-x.notes+15,kind:"Weak pattern",title:at(x.p,2)+" @ "+rName(x.r)+", "+x.hand+" hand",
         why:pc(x.notes)+" of notes right and "+pc(x.on)+" on time over "+x.n+" notes, against "+pc(base)+" across all patterns.",
