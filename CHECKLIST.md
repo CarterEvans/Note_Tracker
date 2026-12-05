@@ -280,3 +280,10 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Play a melody over a left-hand chord: "Line:" gives the scale (modes named by the chord under them, e.g. D Dorian over D minor, with aliases like Kafi), contour, motion, size, pickup/on the beat, where it lands, and the non-chord tones (passing, neighbour, enclosure, suspension…).
 - [ ] Carter created patterns: each saved pattern shows a "Matrix:" line.
 - [ ] Sight reading → Pattern matrix → Chord to chord: **as players connect them**. After playing I IV V I in Free play, an I IV V I exercise says "3 of 3 chord changes from your playing"; changes you haven't played use the nearest inversion.
+
+## 30. Pattern matrix: figures, dynamics and touch (part 2.3)
+- [ ] Free play: play a fast trill, a turn, a mordent or a scale run in the right hand. The "Line:" readout names it (trill, turn, upper mordent, scale run, ornamental run…).
+- [ ] Left hand: a walking bass in quarters, a boogie-woogie bass (root 5th 6th ♭7th) or a held/repeated bass under changing chords (pedal point) is named.
+- [ ] Play a line getting louder: the readout says e.g. "mp crescendo". Loud and soft are judged against your own playing (it learns your range after about 20 notes).
+- [ ] Play short detached notes: "staccato". Connected notes: "legato". Hold the pedal: "with pedal".
+- [ ] Chords with both hands: says "right hand louder" / "left hand louder" when one hand is clearly louder, and "top note brought out" when you voice the top of chords.

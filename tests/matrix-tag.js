@@ -53,6 +53,25 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   const s=T.take({ev,bpm:100,beats:4});want("recording summary",s&&s.chords.map(c=>c.deg),[0,3,4,0]);
   const mine=T.minePattern({id:"x",played:[[60,0,500,70,"r"],[64,0,500,70,"r"],[67,0,500,70,"r"],[60,600,500,70,"r"],[65,600,500,70,"r"],[69,600,500,70,"r"]]});
   want("mine pattern chords",mine&&mine.chords.map(c=>c.root+" "+c.type+" "+c.cell.inv),["C maj 0","F maj 2"]);
+  /* 11. part 2.3: figures, dynamics and articulation */
+  const S=150,figs=(ms,left=0,gap=S,extra=[])=>{const y=T.read([...extra,...ms.map((v,i)=>N(i*gap,v,left))],{src:"t",bpm:100,fifths:0});return Object.keys(Object.assign({},...y.lines.map(l=>l.figures),...y.chords.flatMap(c=>Object.values(c.hands).map(h=>h.figures||{}))))};
+  want("trill",figs([72,74,72,74,72,74,72,74,72]).includes("trill"),true);
+  want("turn",figs([74,72,71,72,76,79,77,76],0,S).includes("turn"),true);
+  {const y=T.read([N(0,72),N(75,74),N(150,72),N(750,76),N(1350,79),N(1950,77)],{src:"t",bpm:100,fifths:0});want("upper mordent",Object.keys(y.lines[0]?y.lines[0].figures:{}).includes("upperMordent"),true)}
+  want("walking bass",figs([36,38,40,41,43,41,40,38],1,600).includes("walking"),true);
+  want("scale run",figs([60,62,64,65,67,69,71,72]).includes("scaleRun"),true);
+  want("double 3rds",(()=>{const ns=[];[[60,64],[62,65],[64,67],[65,69]].forEach((d,i)=>d.forEach(m2=>ns.push(N(i*600,m2))));const y=T.read(ns,{src:"t",bpm:100,fifths:0});return y.chords.some(c=>c.hands.R&&c.hands.R.figures&&c.hands.R.figures.double3)})(),true);
+  const vel=(vs,dur,ped)=>T.read(vs.map((v,i)=>({t:i*600,midi:[60,62,64,65,67,69,71,72][i%8],left:0,dur:dur,v,ped:!!ped})),{src:"t",bpm:100,fifths:0}).lines[0];
+  const cr=vel([30,40,50,60,70,80,90,100],500);want("crescendo",cr&&cr.dynamics.shape,"crescendo");want("decrescendo",vel([100,90,80,70,60,50,40,30],500).dynamics.shape,"decrescendo");
+  want("steady mf",[vel([70,70,72,68,70,70,71,69],500).dynamics.shape,vel([70,70,72,68,70,70,71,69],500).dynamics.level],["steady","mf"]);
+  want("accents",vel([60,95,60,60,95,60,60,60],500).dynamics.accents,2);
+  want("staccato",vel([70,70,70,70,70,70,70,70],120).articulation.kind,"staccato");want("legato",vel([70,70,70,70,70,70,70,70],610).articulation.kind,"legato");
+  want("pedalled",vel([70,70,70,70,70,70,70,70],610,true).articulation.pedal,true);
+  want("line text shows touch",/crescendo/.test(T.lineText(cr))&&/legato|tenuto/.test(T.lineText(cr)),true);
+  {const ev2=[[0,2,1]];[30,45,60,75,90,100,110,120].forEach((v,i)=>{ev2.push([i*600,1,60+i,v]);ev2.push([i*600+550,0,60+i])});const s2=T.take({ev:ev2,bpm:100,beats:4});
+    want("recording dynamics",s2&&s2.lines[0]&&s2.lines[0].dynamics&&s2.lines[0].dynamics.shape,"crescendo");want("recording pedal",s2&&s2.lines[0]&&s2.lines[0].articulation&&s2.lines[0].articulation.pedal,true)}
+  {localStorage.removeItem("mxVel");patternLib.hear(60,"free",{bpm:100},64);patternLib.hear(64,"free",{bpm:100},70);patternLib.hear(67,"free",{bpm:100},76);patternLib.release(60);patternLib.flush(true);
+    want("live velocity kept",JSON.parse(localStorage.getItem("mxVel")||"[]").length,3)}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}

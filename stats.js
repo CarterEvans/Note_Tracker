@@ -137,7 +137,7 @@ const stats=(()=>{
   }
 
   /* backup: statistics, library, saved recordings and preferences */
-  const EXTRA=["pianoLearn","pianoSpots","ivPrefs","prPrefs","srPrefs","statViews","myPatterns","myPatternsSync","mxPlayed","mxLinks","mxAutoTempo","srMatrix"];
+  const EXTRA=["pianoLearn","pianoSpots","ivPrefs","prPrefs","srPrefs","statViews","myPatterns","myPatternsSync","mxPlayed","mxLinks","mxAutoTempo","srMatrix","mxVel"];
   /* recordings are in their own database (recordings.js) but go into the backup under their old name, so old and new backups match */
   async function backupFile(name){
     const local={};for(const k of EXTRA){try{local[k]=localStorage.getItem(k)}catch(e){}}
