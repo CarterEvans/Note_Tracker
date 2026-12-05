@@ -501,8 +501,16 @@ const matrixTag=(()=>{
   /* every link known: from playing (kept) and from Carter created patterns (read fresh, so edits count) */
   function links(){const out=load(LINKS);if(PL&&PL.mine)for(const p of PL.mine.list().notes){const r=mineRead(p);if(r)out.push(...r.links)}return out}
   /* links from one degree of the key to another, the more often played the more likely to be picked */
-  function linksFor(from,to,size){const l=links().filter(x=>x.from.deg===from&&x.to.deg===to&&!x.implied);
-    const four=t=>["dom7","maj7","min7","hdim7","dim7","six","add9"].includes(t),same=l.filter(x=>four(x.from.type)===(size>3));return same.length?same:l}
+  const four=t=>["dom7","maj7","min7","hdim7","dim7","six","add9"].includes(t);
+  function linksFor(from,to,size,opt={}){const l=links().filter(x=>x.from.deg===from&&x.to.deg===to&&!x.implied);
+    const same=l.filter(x=>four(x.from.type)===(size>3)),mine=same.length?same:l;if(mine.length||opt.corpus===false)return mine;return corpusFor(from,to,size)}
+  /* links from openly available music (corpus-links.js), when you haven't played one yet: each row stands for as many
+     links as times it was seen (up to 20), labelled with its source */
+  const corpusCache=new Map();
+  function corpusFor(from,to,size){const C=window.corpusLinks;if(!C)return[];const key=from+">"+to+":"+(size>3);if(corpusCache.has(key))return corpusCache.get(key);
+    const all=[];for(const[src,rows]of Object.entries(C.rows))for(const[fd,ft,fi,td,tt,ti,bass,top,low,common,hand,n]of rows){if(fd!==from||td!==to)continue;
+      const x={src,from:{deg:fd,type:ft,inv:fi===""?null:fi},to:{deg:td,type:tt,inv:ti===""?null:ti},bass,top,low,common,hand};for(let k=0;k<Math.min(20,n);k++)all.push(x)}
+    const same=all.filter(x=>four(x.from.type)===(size>3)),out=same.length?same:all;corpusCache.set(key,out);return out}
 
   /* ---------------- showing it ---------------- */
   const TYPE={maj:"major",min:"minor",dim:"diminished",aug:"augmented",dom7:"dom 7th",maj7:"major 7th",min7:"minor 7th",hdim7:"half-dim 7th",dim7:"diminished 7th",six:"6th",sus4:"sus4",sus2:"sus2",add9:"add9"};
@@ -528,6 +536,6 @@ const matrixTag=(()=>{
   function mineHTML(p){const r=mineRead(p);if(!r||(!r.chords.length&&!r.lines.length))return"";const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
     return"<br><small>Matrix: "+esc(r.chords.map(chordText).join(" → "))+(r.lines.length?(r.chords.length?"<br>":"")+esc(r.lines.map(lineText).join("; ")):"")+(r.links.length?" · "+r.links.length+" chord link"+(r.links.length>1?"s":""):"")+(formText(r.form)?"<br>Form: "+esc(formText(r.form)):"")+"</small>"}
 
-  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,take,minePattern,mineHTML,links,linksFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
+  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
 })();
 window.matrixTag=matrixTag;

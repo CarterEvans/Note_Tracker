@@ -115,13 +115,13 @@ const patternMatrix=(()=>{
     return out}
 
   /* the chord changes made from players' links in the last exercise */
-  let use={used:0,total:0};
+  let use={used:0,total:0,corpus:{}};
   function fromPlayer(prev,c,set,startV,space,Z){
     if(!window.matrixTag||set!==c.tones)return null;const l=matrixTag.linksFor(prev.r,c.r,c.tones.length);if(!l.length)return null;
     /* links leaving the chord in the inversion it's in now come first */
     const cur=String(startV.k),same=l.filter(x=>x.from.inv===cur),pool=same.length?same:l,x=pool[Math.random()*pool.length|0];
     const k=x.to.inv===null||x.to.inv===undefined?0:+x.to.inv;if(k>=set.length)return null;
-    const v=voicing(c,set,k,startV.notes[0].m+(x.bass||0),space);
+    const v=voicing(c,set,k,startV.notes[0].m+(x.bass||0),space);v.src=x.src||"you";
     if(v.notes[0].m<Z.soft[0]-3||v.notes[v.notes.length-1].m>Z.soft[1]+3)return null;return v}
   class Bad extends Error{}
   const bad=m=>{throw new Bad(m)};
@@ -141,7 +141,7 @@ const patternMatrix=(()=>{
         else if(cell.lead==="same")v=voicing(c,set,inv,firstBass,space);
         /* as players connect them: a link played from this chord (by degree) to the next sets the next chord's inversion
            and how far its bass moves; with none played yet, the nearest inversion */
-        else if(cell.lead==="player"&&(v=fromPlayer(chords[s-1],c,set,startV,space,Z)))use.used++;
+        else if(cell.lead==="player"&&(v=fromPlayer(chords[s-1],c,set,startV,space,Z))){if(v.src==="you")use.used++;else use.corpus[v.src]=(use.corpus[v.src]||0)+1}
         else{let best=null,bc=Infinity;for(let k=0;k<n;k++)for(const b of[-12,0,12]){const x=voicing(c,set,k,startV.notes[0].m+b,space);
           const out=x.notes.reduce((t,y)=>t+Math.max(0,Z.soft[0]-y.m)+Math.max(0,y.m-Z.soft[1]),0),cc=cost(x,startV)*10+Math.abs(x.notes[0].m-startV.notes[0].m)+out*40;if(cc<bc){bc=cc;best=x}}v=best}
         if(startV&&cell.lead==="player")use.total++;
@@ -234,7 +234,7 @@ const patternMatrix=(()=>{
     for(let t=0;t<tries;t++){if(!o.mx)cell=draw(o.mxAllowed);
       try{return make(o,cell)}catch(e){if(!(e instanceof Bad))throw e;why=why||e.message}}
     throw Error(why?why+" (no ticked combination worked)":"No ticked combination worked.")}
-  function make(o,cell){use={used:0,total:0};
+  function make(o,cell){use={used:0,total:0,corpus:{}};
     const K=keyOf(cell.key),beats=+cell.time||4,measures=o.measures||8,harm=+cell.harm||1,degs=PROGS[cell.prog]||PROGS.one;
     const chords=[];for(let s=0;s*harm<measures;s++)chords.push(chordOn(K,degs[s%degs.length],cell.chord));
     const main=cell.hand==="L"?"L":"R";
@@ -247,7 +247,7 @@ const patternMatrix=(()=>{
     const parts={1:hands.R?toBars(hands.R,main==="R"):null,2:hands.L?toBars(hands.L,main==="L"):null};
     const hand=cell.hand==="R"?"right":cell.hand==="L"?"left":"both";
     const opts={...o,cat:"matrix",family:"Pattern matrix",hand,key:K.sig,fifths:K.fifths,beats,measures,right:[28,42],left:[14,28],mx:cell,mxTag:tag(cell),swing:cell.feel==="swing",
-      chords:chords.map(c=>c.r),keyName:K.name,linkUse:cell.lead==="player"?{...use}:undefined};
+      chords:chords.map(c=>c.r),keyName:K.name,linkUse:cell.lead==="player"?{...use,corpus:{...use.corpus}}:undefined};
     return{parts,opts}}
 
   /* a short description: the label groups tries with the same cell in Statistics */
