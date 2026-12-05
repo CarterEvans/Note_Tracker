@@ -693,10 +693,12 @@ const sight=(()=>{
       if(want[side].r&&fitsL(want[side].r))return[want[side].r];if(want[side].r)return null;
       const ok=rhythms(3,v).filter(r=>r.id!=="values"&&!r.mine).map(r=>r.id).filter(id=>{const n=notesIn(id,v);return n===L||n===2*L});
       const near=ok.filter(id=>(PL.rhythm(id).level||1)<=lv);if(near.length||ok.length)return[wany(near.length?near:ok,x=>x)];
-      const F=o.beats*2,TOK=[[8,"w"],[6,"h."],[4,"h"],[3,"q."],[2,"q"],[1.5,"e."],[1,"e"],[.5,"s"],[4/3,"q3"],[2/3,"e3"]],tok=l=>{const t=TOK.find(([x])=>Math.abs(x-l)<1e-6);return t?t[1]:null};
+      /* made for it, only from the note values ticked for this hand */
+      const F=o.beats*2,TOK=[[8,"w"],[6,"h."],[4,"h"],[3,"q."],[2,"q"],[1.5,"e."],[1,"e"],[.5,"s"],[4/3,"q3"],[2/3,"e3"]],okL=l=>!v||v.lens.some(x=>Math.abs(x-l)<1e-6),
+        tok=l=>{const t=TOK.find(([x])=>Math.abs(x-l)<1e-6);return t&&okL(l)?t[1]:null};
       const even=tok(F/L);if(even&&!even.endsWith("3"))return[Array(L).fill(even).join(" ")];
-      for(const u of[2,1,.5]){if(u*L>F+1e-6)continue;const R=F-u*L,last=tok(u+R);if(last&&!last.endsWith("3"))return[[...Array(L-1).fill(tok(u)),last].join(" ")];
-        let rest=R;const rs=[];for(const[x,t]of TOK.filter(([,t])=>!t.endsWith("3")&&!t.endsWith(".")))while(rest>=x-1e-6){rs.push("r"+t);rest-=x}if(rest<1e-6)return[[...Array(L).fill(tok(u)),...rs].join(" ")]}
+      for(const u of[2,1,.5]){if(u*L>F+1e-6||!tok(u))continue;const R=F-u*L,last=tok(u+R);if(last&&!last.endsWith("3"))return[[...Array(L-1).fill(tok(u)),last].join(" ")];
+        if(v&&!v.rests)continue;let rest=R;const rs=[];for(const[x,t]of TOK.filter(([x,t])=>!t.endsWith("3")&&!t.endsWith(".")&&okL(x)))while(rest>=x-1e-6){rs.push("r"+t);rest-=x}if(rest<1e-6)return[[...Array(L).fill(tok(u)),...rs].join(" ")]}
       return even?[Array(L).fill(even).join(" ")]:null};
     {const effL=same&&o.hand==="both"?rr:lr,fr=o.hand!=="left"?fitBar("right",rpat,rr,want.right.v,diff):null,fl=o.hand!=="right"?fitBar("left",lpat,effL,want.left.v,o.hand==="left"?diff:Math.max(1,diff-1)):null;
       if(fr)rr=fr;if(fl)lr=fl;if(same&&(fr||fl)){if(fr&&fl&&fr[0]!==fl[0]||fl&&want.right.r||fr&&want.left.r)same=false;else if(fr)lr=rr;else rr=lr}var fitR=!!fr,fitL=!!fl}
