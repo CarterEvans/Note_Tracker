@@ -409,6 +409,8 @@ const learn=(()=>{
   function stop(){stopListen();if(sp){spotStop();return}if(!f)return;const g=f;g.stop();f=null;clearNotes();ctx.beat("");if(!runs)last=null;report()}
   function clear(){stopListen();f=null;sp=null;if(ctx&&ctx.view){clearNotes();paintMeasures(ctx.view,[])}last=null}
   function summary(piece){const l=learned(load(),piece);return l.length?"Learned: "+l.map(x=>"measures "+x.from+"–"+x.to+" ("+x.hand+")").join(", "):""}
-  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,lit:()=>listening?[...litKeys]:[],setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(sp)sp.note(m);else if(f)f.note(m)},pedal(d){if(sp)sp.pedal(d)},bgStart,bgStop,bgNote(m){if(bg)bg.s.note(m)},bgSeek(m,to){if(bg)bg.s.seek(m,to)},bgPedal(d){if(bg)bg.s.pedal(d)},spots,active:()=>!!(f||sp),spot:spotBegin,spotter,problems,lateMoves,summary,follower,judge,advise,streak,load};
+  return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,lit:()=>listening?[...litKeys]:[],setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(sp)sp.note(m);else if(f)f.note(m)},pedal(d){if(sp)sp.pedal(d)},bgStart,bgStop,bgNote(m){if(bg)bg.s.note(m)},bgSeek(m,to){if(bg)bg.s.seek(m,to)},bgPedal(d){if(bg)bg.s.pedal(d)},spots,active:()=>!!(f||sp),spot:spotBegin,spotter,problems,lateMoves,
+    /* the step you're due to play next (for falling notes): {at, m} in the running timeline */
+    where:()=>{const s=sp?sp.at():f?f.current():null;return s?{at:s.at,m:s.m}:null},summary,follower,judge,advise,streak,load};
 })();
 window.learn=learn;

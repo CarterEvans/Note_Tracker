@@ -86,6 +86,8 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
     const idle=idleBars(tl.bars,exp,played,msq),here=ms=>idle.some(b=>ms>=b.a-1&&ms<b.z-1),dur=Math.min(el,tl.length*msq);
     const r=grade(exp.filter(e=>!here(e.ms)),played);r.partial=stopped;r.pedal=pedals;r.away=Math.round(idle.reduce((s,b)=>s+Math.max(0,Math.min(b.z,dur)-b.a),0)/1000);r.seconds=Math.max(0,Math.round(dur/1000)-r.away);onEnd(r)}
   return{stop(){finish(true)},
+    /* where the music is now, in quarter beats from the section start (negative during the count-in) */
+    pos(){return(performance.now()-t0-(adjust||0))/msq},
     off(midiNote){if(over)return;const ms=noteTime()-t0-adjust;for(let i=played.length-1;i>=0;i--)if(played[i].midi===midiNote){if(played[i].end==null)played[i].end=ms;break}},
     pedal(down){if(over)return;pedals.push([Math.round(noteTime()-t0-adjust),down?1:0])},
     cancel(){if(over)return;over=true;clearInterval(timer);silence();if(ac)ac.close()},
@@ -213,9 +215,20 @@ const practice=(()=>{
     if(!l)return;q("listen").textContent="■ Stop listening";q("beat").textContent="Listening: "+what;
     q("live-msg").textContent="Play along if you like. Nothing is scored."+(l.usesPiano?"":" Sound is coming from the computer.")}
   function mode_(){learning=!q("metro").checked;syncLoop();q("mspeed").hidden=learning;$("prRun").classList.toggle("learning",learning)}
-  function enter(){mode_();plain();screen(true);showReview(false);q("live-msg").textContent=midi?(learning?"Metronome off: the app follows your pace. "+(settings().whole&&q("spot2").checked?"Play anywhere in the piece.":"Drag on the sheet to choose measures."):"Metronome on: press Start for a count-in.")+" Press Start.":"Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";center();
+  /* ---- falling notes instead of the sheet (Carter, 2026-12-05) ---- */
+  let fallKey="",fallTl=null,fallAt=null;
+  const fallingOn=()=>localStorage.getItem("prView")==="falling";
+  function fallLine(){const s=settings(),own=learn.active(),key=[piece&&piece.id,s.from,s.to,own?spotting:"t",s.repeats,q("tempos").checked].join();
+    if(key!==fallKey){fallKey=key;fallTl=own&&spotting?buildTimeline(score,{hand:"both"}):own?buildTimeline(score,{from:s.from-1,to:s.to-1,hand:"both"}):buildTimeline(score,{from:s.from-1,to:s.to-1,repeats:s.repeats,tempos:q("tempos").checked,hand:"both"})}return fallTl}
+  function fallPos(){if(next&&next.pos()>=0)return next.pos();if(run)return run.pos();if(learn.active()){const w=learn.where();if(w)fallAt=w.at;return fallAt}fallAt=null;return null}
+  function viewMode(){const on=fallingOn()&&onStage();$("prView").textContent=fallingOn()?"🎼 Sheet music":"▼ Falling notes";$("sheetBox").style.visibility=on?"hidden":"";
+    if(on)falling.show({box:$("sheetBox"),keys:()=>document.querySelector("#musicPiano #piano"),notes:()=>fallLine().notes,bars:()=>fallLine().bars,hand:()=>q("hand").value,pos:fallPos,smooth:true,
+      beats:()=>({fit:8,"0.7":11,"0.9":8,"1.2":6,"1.5":5})[q("size").value]||8,plain:()=>!q("live").checked,tap:m=>tapMeasure(m),
+      idle:()=>"Notes fall onto the keys: play each one as it reaches the line. Tap a bar to loop it. Press Start."});else falling.hide()}
+  $("prView").onclick=()=>{localStorage.setItem("prView",fallingOn()?"sheet":"falling");viewMode()};
+  function enter(){mode_();plain();screen(true);viewMode();showReview(false);q("live-msg").textContent=midi?(learning?"Metronome off: the app follows your pace. "+(settings().whole&&q("spot2").checked?"Play anywhere in the piece.":"Drag on the sheet to choose measures."):"Metronome on: press Start for a count-in.")+" Press Start.":"Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";center();
     if(view){refit();return}const t=++token;make().then(x=>{if(t===token){view=x;refit()}})}
-  function back(){stop();learn.clear();leaveFull();showReview(false);screen(false)}
+  function back(){falling.hide();$("sheetBox").style.visibility="";stop();learn.clear();leaveFull();showReview(false);screen(false)}
   function showReview(on){$("prPanel").hidden=!on||!$("prReview").innerHTML;q("res")&&(q("res").hidden=!$("prReview").innerHTML)}
   function refit(){if(!view||!q("size")||!onStage())return;painted=[];sizeSheet(view,q("size").value);shade()}
   /* the loop editor on the practice screen shows the same measures and hand as setup */
@@ -235,7 +248,9 @@ const practice=(()=>{
     if(e.shiftKey){const a=(+q("from").value||1)-1;drag=null;select(a,m);anchor=null;picked();}});
   box.addEventListener("pointermove",e=>{if(!drag)return;const m=measureAt(view,e);if(m!==null&&m!==drag.to){drag.to=m;dragged=true;anchor=null;select(drag.from,m)}});
   addEventListener("pointerup",()=>{if(!drag)return;const d=drag;drag=null;if(dragged){picked();return}
-    if(anchor===null){anchor=d.from;select(d.from,d.from);picked();q("live-msg").textContent+=" Tap another measure to end the loop there, ✕ for the whole piece."}else{select(anchor,d.from);anchor=null;picked()}});
+    tapMeasure(d.from)});
+  /* one tap loops that measure, a second tap ends the loop there (Carter, 2026-12-05) */
+  function tapMeasure(m){if(anchor===null){anchor=m;select(m,m);picked();q("live-msg").textContent+=" Tap another measure to end the loop there, ✕ for the whole piece."}else{select(anchor,m);anchor=null;picked()}}
   /* measures picked on the sheet: while practicing, carry on with them straight away */
   function picked(){const keep=anchor;if(busy())editLoop();else{save();syncLoop()}anchor=keep}
   function settings(){const n=score.measures.length,clamp=v=>Math.min(n,Math.max(1,Math.round(+v)||1));let a=clamp(q("from").value),b=clamp(q("to").value);if(a>b)[a,b]=[b,a];q("from").value=a;q("to").value=b;
