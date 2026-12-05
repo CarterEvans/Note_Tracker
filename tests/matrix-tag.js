@@ -162,6 +162,12 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     want("broken chord climbing through inversions",[nm(ar),ar.chords[0].voicing.move],[["C"],"climb"]);
     const vo=rd([B(0,[48],1000,1),B(5,[64,67,72],1000)]).chords[0];
     want("voicing keeps every key and the bass",[vo.voicing.keys.map(k=>k.n+":"+k.tone).join(" "),vo.voicing.bass,T.chordName(vo,true)],["C3:root E4:3rd G4:5th C5:root","C3","C, 1st inversion (E lowest in the right hand)"]);
+    /* Carter's live check: a C major scale over a held Cmaj7, its low notes given to the left hand by the hand split */
+    const sc=rd([B(0,[48,52,55,59],5000,1),[60,62,64,65,67,69,71,72,71,69,67,65,64,62,60].map((m2,i)=>({t:300+i*250,midi:m2,left:m2<65?1:0,dur:270,v:65}))],0);
+    want("scale over Cmaj7 stays Cmaj7",nm(sc),["Cmaj7"]);
+    {const L0=6e6,seen=new Set();T.hear([48,52,55,59].map((m2,i)=>({t:L0+i*15,midi:m2,left:1,dur:null,v:55})),{src:"free",bpm:100});
+      [60,62,64,65,67,69,71,72].forEach((m2,i)=>{const y=T.hear([{t:L0+400+i*250,midi:m2,left:m2<65?1:0,dur:null,v:65}],{src:"free",bpm:100});if(y&&y.chords.length)seen.add(T.chordName(y.chords[y.chords.length-1],true).split(",")[0])});
+      want("live: scale over Cmaj7 keeps the chord name",[...seen],["Cmaj7"])}
     want("voicing text",/^Voicing: E4 G4 C5 over C3/.test(T.voicingText(vo)),true)}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
