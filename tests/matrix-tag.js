@@ -105,6 +105,8 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   /* 14. rolled chords as the P-225 sends them (keys 15-20 ms apart, 50-70 ms in all), from Carter's live test */
   {const RAW=[[0,60,0],[19,64,0],[40,67,0],[54,48,1],[67,36,1],[1783,60,0],[1801,69,0],[1817,41,1],[1835,53,1],[1853,65,0],[3591,43,1],[3611,55,1],[3627,67,0],[3642,62,0],[3656,59,0],[5570,60,0],[5586,67,0],[5601,64,0],[5620,36,1],[5635,48,1]];
     const y=T.read(RAW.map(([t,m2,l])=>({t,midi:m2,left:l,dur:null})),{src:"t",bpm:80});want("rolled I IV V I",y.chords.map(c=>T.chordName(c,true)),["C, root position","F, 2nd inversion (C lowest in the right hand)","G, 1st inversion (B lowest in the right hand)","C, root position"])}
+  {const RAW=[[0,48,1],[27,67,0],[43,36,1],[65,60,0],[82,64,0],[101,71,0],[2292,69,0],[2314,41,1],[2329,60,0],[2346,53,1],[2360,65,0],[2380,64,0],[4700,65,0],[4725,67,0],[4740,62,0],[4756,71,0],[4775,43,1],[4793,55,1],[7276,64,0],[7297,36,1],[7317,60,0],[7339,71,0],[7362,67,0],[7389,48,1]];
+    const y=T.read(RAW.map(([t,m2,l])=>({t,midi:m2,left:l,dur:null})),{src:"t",bpm:100});want("rolled 7ths (live)",y.chords.map(c=>T.chordName(c,true)),["Cmaj7, root position","Fmaj7, 2nd inversion (C lowest in the right hand)","G7, 2nd inversion (D lowest in the right hand)","Cmaj7, root position"])}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}
