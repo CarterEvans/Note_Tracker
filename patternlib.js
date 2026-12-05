@@ -346,11 +346,14 @@ const patternLib=(()=>{
       if(h==="l")lastL=mid;else lastR=mid;return g.map(()=>h)});
   }
   /* live playing in Free play and Jazz improv: notes are grouped, split into hands (hands() above), and checked after a pause */
-  const live={notes:[],timer:null,ctx:null};
-  function hear(midi,src,ctx){
-    const t=performance.now();live.ctx={src,...ctx};live.notes.push({t,midi});clearTimeout(live.timer);
+  const live={notes:[],timer:null,ctx:null,ped:false};
+  function hear(midi,src,ctx,vel){
+    const t=performance.now();live.ctx={src,...ctx};live.notes.push({t,midi,v:vel||null,ped:live.ped,dur:null});clearTimeout(live.timer);
     live.timer=setTimeout(()=>flush(true),1500);if(live.notes.length>60)flush(false);
   }
+  /* key releases and the sustain pedal, for how long each note was held (articulation in the pattern matrix) */
+  function release(midi){for(let i=live.notes.length-1;i>=0;i--){const n=live.notes[i];if(n.midi===midi){if(n.dur===null)n.dur=performance.now()-n.t;return}}}
+  function pedal(v){live.ped=!!v}
   /* key names for statistics split by key */
   const PCN=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],keyName=f=>["Gb","Db","Ab","Eb","Bb","F","C","G","D","A","E","B","F#"][Math.max(-6,Math.min(6,f))+6]+" major";
   /* the major key the notes fit best; among keys that fit equally, the one whose tonic is the lowest or first note
@@ -378,7 +381,7 @@ const patternLib=(()=>{
         plays.push({date:Date.now(),src:ctx.src,p:x.p,r,hand:left?"left":"right",n:x.L,hit:x.hits.filter(Boolean).length,on,key:keyName(fifths),root:PCN[((x.R%12)+12)%12]})}}
     if(plays.length&&window.stats&&stats.addPlays)stats.addPlays(plays);
     /* and the pattern matrix's reading: chords, links and melody lines */
-    if(window.matrixTag)matrixTag.hear(use.map(n=>({t:n.t,midi:n.midi,left:n.left,dur:null})),{src:ctx.src,bpm,auto:!!heard,fifths:ctx.fifths,beats:ctx.beats});
+    if(window.matrixTag)matrixTag.hear(use.map(n=>({t:n.t,midi:n.midi,left:n.left,dur:n.dur,v:n.v,ped:n.ped})),{src:ctx.src,bpm,auto:!!heard,fifths:ctx.fifths,beats:ctx.beats});
   }
 
   /* ---- scoring each pattern from saved first reads ---- */
@@ -508,7 +511,7 @@ const patternLib=(()=>{
   /* a pattern's notes as MIDI numbers from root R in a key (fifths), one list per step: used to play a pattern back */
   const midisOf=(code,R,fifths=0,exact=false)=>{const sc=scaleOf(fifths);return stepsOf({code,exact}).map(g=>g.map(t=>R+semis(R,t,sc)))};
   loadMine();
-  return{mine,midisOf,stepsOf,hands,rhythmSVG,GENRES,inStyle:(p,style)=>!style||!p.genres||p.genres.includes(style),NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
+  return{mine,midisOf,stepsOf,hands,rhythmSVG,GENRES,inStyle:(p,style)=>!style||!p.genres||p.genres.includes(style),NOTES,RHYTHMS,parseNotes,parseRhythm,name,fitsTime,reach,statsHTML,weakest,recognize,tally,untally,tagScore,scaleOf,fifthsOf,hear,release,pedal,flush,rhythmOf,note:c=>byCode(NOTES,c),rhythm:c=>byCode(RHYTHMS,c),
     noteName:c=>{const p=byCode(NOTES,c);return p?name(p):c},rhythmName:c=>{const p=byCode(RHYTHMS,c);return p?name(p):c}};
 })();
 window.patternLib=patternLib;
