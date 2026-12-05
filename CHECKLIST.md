@@ -318,3 +318,4 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] **Lean toward my gaps** (off by default): about one exercise in three uses a gap from Matrix coverage, and the title says "gap: …".
 - [ ] Unticking **Build from the pattern matrix** brings back the old Quick.
 - [ ] Pick a long pattern in a hand box, e.g. left hand Bass › Boogie-woogie 1 3 5 6 b7 6 5 3. Each bar plays the whole pattern (eighths in 4/4, sixteenths then a quarter rest in 3/4), lined up with the other hand on the same chord.
+- [ ] Tick **🎲 App writes the whole piece**. Each Next gives a new genre, key, time signature (mostly 4/4), length (8 or 16 bars) and both hands' parts, at your difficulty. The title starts "🎲 E♭ major, 3/4, 16 bars". Untick it and your own Quick settings are still there.
