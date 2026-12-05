@@ -294,3 +294,7 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Go back and forth between two chords (e.g. ii V ii V): "vamp (ii V) ×2".
 - [ ] Hands: the left hand copying the right a little later says "imitation" ("canon" when it keeps going); taking turns says "call and response"; one tune split note by note between hands says "hocket"; melody over left-hand chords says "melody and accompaniment"; right-hand chords over a moving bass say "bass line under chords"; scales in both hands say "contrary motion", "parallel motion" or "hands in octaves".
 - [ ] Carter created patterns show the same "Form:" reading under "Matrix:".
+
+## 32. Chord links from Bach chorales
+- [ ] Sight reading → Pattern matrix → Chord to chord: **as players connect them**, with a progression you haven't played in Free play (e.g. ii V I). The title says e.g. "0 of 2 chord changes from your playing, 2 from Bach chorales". The chords should move the way a chorale's do (bass by step or 4th/5th, common tones kept).
+- [ ] After you play that progression in Free play, your own connection is used instead ("2 of 2 chord changes from your playing").

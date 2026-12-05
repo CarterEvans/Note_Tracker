@@ -43,8 +43,11 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   /* 7. sight reading uses the played links: feed the I IV V I playing, then ask for "as players connect them" */
   T.hear(notes,{src:"test",bpm:100,fifths:0});
   const base={chord:"dia3",inv:"0",space:"close",lead:"player",fig:"block",start:"bottom",move:"stay",step:"beat",harm:"1",rhy:"q",time:"4",feel:"straight",prog:"I-IV-V-I",key:"G",hand:"R"};
-  const g=sightGen.generate({cat:"matrix",measures:4,mx:base});want("player links used",g.opts.linkUse,{used:3,total:3});
+  const g=sightGen.generate({cat:"matrix",measures:4,mx:base});want("player links used",g.opts.linkUse,{used:3,total:3,corpus:{}});
   const g2=sightGen.generate({cat:"matrix",measures:4,mx:{...base,prog:"ii-V-I"}});want("no link for ii to V yet: nearest",g2.opts.linkUse.used<g2.opts.linkUse.total,true);
+  want("corpus links loaded",!!window.corpusLinks&&corpusLinks.rows.bach.length>100,true);
+  want("ii to V from Bach chorales",(g2.opts.linkUse.corpus.bach||0)>0,true);want("own links only",T.linksFor(1,4,3,{corpus:false}).length,0);
+  want("own links first",T.linksFor(0,3,3).every(l=>!l.src),true);
   want("kept",T.played().length>0&&JSON.parse(localStorage.getItem("mxLinks")).length===3,true);
   /* 8. Free play shows the reading */
   document.querySelector('#goFree').click();const box=document.getElementById("mxRead");want("free play readout",!!box&&/Chord:/.test(box.textContent),true);
