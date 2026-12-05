@@ -50,7 +50,7 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   want("own links first",T.linksFor(0,3,3).every(l=>!l.src),true);
   want("kept",T.played().length>0&&JSON.parse(localStorage.getItem("mxLinks")).length===3,true);
   /* 8. Free play shows the reading */
-  document.querySelector('#goFree').click();const box=document.getElementById("mxRead");want("free play readout",!!box&&/Chord:/.test(box.textContent),true);
+  document.querySelector('#goFree').click();const box=document.getElementById("mxRead");want("free play readout",!!box&&/Chord:/.test(box.textContent),true);want("free play chord list",!!box&&/Chords: C, root position → F, 2nd inversion/.test(box.textContent),true);
   /* 9. a recording's summary and a Carter created pattern */
   const ev=[];notes.forEach(n=>{ev.push([n.t,1,n.midi,70]);ev.push([n.t+500,0,n.midi])});ev.sort((a,b)=>a[0]-b[0]);
   const s=T.take({ev,bpm:100,beats:4});want("recording summary",s&&s.chords.map(c=>c.deg),[0,3,4,0]);
@@ -93,6 +93,9 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   {const ns=[];[0,2,4,5,7,9].forEach((d,i)=>{ns.push(N(i*600,72+d));ns.push(N(i*600+2,48-d,1))});want("contrary motion",form(ns).between.motion,"contrary")}
   {const ns=[];[0,2,4,5,7,9].forEach((d,i)=>{ns.push(N(i*600,72+d));ns.push(N(i*600+2,48+d,1))});want("octaves",form(ns).between.motion,"octaves")}
   {const ns=[];for(let q=0;q<8;q++)[60,64,67].forEach(m2=>ns.push(N(q*600,m2)));want("one chord repeated is not a riff",form(ns).ostinato.length,0)}
+  {const y=T.read(notes,{src:"t",bpm:100,fifths:0});want("chord names",y.chords.map(c=>T.chordName(c,true)),["C, root position","F, 2nd inversion (C in the bass)","G, 1st inversion (B in the bass)","C, root position"]);
+    want("chord name long",T.chordName(y.chords[2]),"G (G major), 1st inversion (B in the bass)");
+    const g7=[];[[59,62,65,67]].forEach(ch=>{for(let q=0;q<4;q++)ch.forEach(m2=>g7.push(N(q*600,m2)))});want("G7 name",T.chordName(T.read(g7,{src:"t",bpm:100,fifths:0}).chords[0],true),"G7, 1st inversion (B in the bass)")}
   want("form text",/sequence/.test(T.formText(form(seqR([60,64,62,67, 62,66,64,69, 72,68,70,65, 60])))),true);
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
