@@ -97,6 +97,11 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     want("chord name long",T.chordName(y.chords[2]),"G (G major), 1st inversion (B in the bass)");
     const g7=[];[[59,62,65,67]].forEach(ch=>{for(let q=0;q<4;q++)ch.forEach(m2=>g7.push(N(q*600,m2)))});want("G7 name",T.chordName(T.read(g7,{src:"t",bpm:100,fifths:0}).chords[0],true),"G7, 1st inversion (B in the bass)")}
   want("form text",/sequence/.test(T.formText(form(seqR([60,64,62,67, 62,66,64,69, 72,68,70,65, 60])))),true);
+  /* 13. live playing in pieces: a chord change across a pause still makes a link, key from the whole passage */
+  {localStorage.removeItem("mxLinks");const B=1e7,ch=(t,ms,lh)=>[...ms.map(m2=>N(B+t,m2)),N(B+t+5,lh,1),...ms.map(m2=>N(B+t+600,m2)),N(B+t+605,lh,1)];
+    T.hear(ch(0,[60,64,67],48),{src:"free",bpm:100});const y=T.hear(ch(3000,[60,65,69],41),{src:"free",bpm:100});T.hear(ch(6000,[59,62,65,67],43),{src:"free",bpm:100});
+    const L2=JSON.parse(localStorage.getItem("mxLinks")||"[]");want("links across pauses",L2.map(l=>l.from.deg+">"+l.to.deg),["0>3","3>4"]);
+    want("F chord read as IV in C",y.chords.filter(c=>c.at>=B+3000).map(c=>c.deg),[3])}
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
     try{const y=T.read(ns,{src:"t",bpm:0});for(const c of y.chords)if(!c.tag)fails.push("chord without tag")}catch(e){fails.push("random: "+e.message);break}}
