@@ -298,3 +298,9 @@ Menu → Carter created patterns, with the piano connected.
 ## 32. Chord links from Bach chorales
 - [ ] Sight reading → Pattern matrix → Chord to chord: **as players connect them**, with a progression you haven't played in Free play (e.g. ii V I). The title says e.g. "0 of 2 chord changes from your playing, 2 from Bach chorales". The chords should move the way a chorale's do (bass by step or 4th/5th, common tones kept).
 - [ ] After you play that progression in Free play, your own connection is used instead ("2 of 2 chord changes from your playing").
+
+## 33. Pattern matrix coverage map (part 3)
+- [ ] 📊 Statistics → **🗺 Matrix coverage**. After some Pattern matrix sight reading and Free play, the grid shows chord type × starting inversion. Each box is coloured green (90%+), amber (70-89%) or red (under 70%) for sight reading, blue for played only, and dark for not yet.
+- [ ] Change the two dropdowns (e.g. Figure × Rhythm): the grid and "N of M combinations met" update.
+- [ ] Everything / Sight reading / My playing switches what is counted.
+- [ ] "Each axis" lists every value with how often it came up. "Also heard in your playing" lists scales, figures, dynamics, touch and form.

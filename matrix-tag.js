@@ -357,7 +357,7 @@ const matrixTag=(()=>{
     for(let L=1;L<=8;L++)for(let i=0;i+L*3<=N;i++){const k=j=>seq[j].ms.join(",")+(j===N-1?"":"/"+q2(seq[j].len));let reps=1;
       /* the last key's length isn't known (nothing follows), so only its keys count */
       while(i+(reps+1)*L<=N&&[...Array(L)].every((_,q)=>{const a=i+q,b=i+reps*L+q;return b===N-1?seq[a].ms.join(",")===seq[b].ms.join(","):k(a)===k(b)}))reps++;
-      const notes=seq.slice(i,i+L).reduce((t,x)=>t+x.size,0);if(reps>=3&&notes>=2&&(!best||reps*L>best.reps*best.L))best={i,L,reps,notes}}
+      const notes=seq.slice(i,i+L).reduce((t,x)=>t+x.size,0),distinct=new Set(seq.slice(i,i+L).map(x=>x.ms.join(","))).size;if(reps>=3&&notes>=2&&distinct>=2&&(!best||reps*L>best.reps*best.L))best={i,L,reps,notes}}
     return best}
   function between(R,L,G,unit){if(!R.length||!L.length)return null;const out={};
     const both=G.filter(g=>g.ns.some(n=>n.left===0)&&g.ns.some(n=>n.left===1));

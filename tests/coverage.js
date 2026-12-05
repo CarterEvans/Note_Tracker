@@ -1,0 +1,28 @@
+/* Checks the pattern matrix coverage map (coverage.js, Statistics → 🗺 Matrix coverage). Run with: node tests/coverage.js */
+const {chromium}=require('playwright');const path=require('path');const ROOT=path.join(__dirname,'..');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1100,height:1400}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.route('https://cdn.jsdelivr.net/**',rt=>rt.fulfill({status:404,body:''}));
+await p.route('http://app.test/**',async rt=>{const f=path.join(ROOT,decodeURIComponent(new URL(rt.request().url()).pathname));try{await rt.fulfill({path:f})}catch(e){await rt.fulfill({status:404,body:''})}});
+await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1200);
+const fails=[];const want=(n,got,exp)=>{if(JSON.stringify(got)!==JSON.stringify(exp))fails.push(n+": got "+JSON.stringify(got)+", expected "+JSON.stringify(exp))};
+await p.evaluate(()=>{localStorage.removeItem("mxPlayed");
+  const Q=600,notes=[],N=(t,midi,left=0)=>({t,midi,left,dur:null});
+  [[[60,64,67],48],[[60,65,69],41],[[59,62,67],43],[[60,64,67],48]].forEach(([rh,lh],bar)=>{for(let q=0;q<4;q++)for(const m of rh)notes.push(N((bar*4+q)*Q,m));notes.push(N(bar*4*Q+5,lh,1))});
+  matrixTag.hear(notes,{src:"free",bpm:100,fifths:0,beats:4});
+  const cell={chord:"dia3",inv:"1",space:"close",lead:"near",fig:"block",start:"bottom",move:"stay",step:"beat",harm:"1",rhy:"q",time:"4",feel:"straight",prog:"I-IV-V-I",key:"G",hand:"R"};
+  stats.addSight({opts:{cat:"matrix",mx:cell},cat:"matrix",label:"t1"},{correct:9,wrong:1,extra:0,accuracy:90});
+  stats.addSight({opts:{cat:"matrix",mx:{...cell,inv:"2"}},cat:"matrix",label:"t2"},{correct:6,wrong:4,extra:0,accuracy:60})});
+await p.evaluate(()=>document.getElementById('goStats').click());await p.waitForTimeout(200);await p.click('[data-tab="cover"]');await p.waitForTimeout(200);
+let t=await p.textContent('#covBox');
+want("grid shown",await p.$$eval('.covGrid td',x=>x.length>0),true);
+want("chord axis summary",/Chord type: \d+ of \d+ met/.test(t),true);
+want("sight cell 90%",await p.$$eval('.covGrid td',x=>x.some(td=>td.textContent==="90%")),true);
+want("weak cell red",await p.$$eval('.covGrid td',x=>x.some(td=>td.textContent==="60%"&&/122, 42, 42/.test(getComputedStyle(td).backgroundColor))),true);
+want("played chords counted",/major: \d+ played/.test(t),true);
+want("also heard",/Also heard in your playing/.test(t),true);
+await p.selectOption('#covB','fig');await p.waitForTimeout(150);t=await p.textContent('#covBox');want("pair changes",/combinations met/.test(t),true);
+await p.click('[data-covsrc="play"]');await p.waitForTimeout(150);want("my playing only: no sight %",await p.$$eval('.covGrid td',x=>x.some(td=>/%/.test(td.textContent))),false);
+await p.click('[data-covsrc="sight"]');await p.waitForTimeout(150);t=await p.textContent('#covBox');want("sight only: no played",/\d+ played/.test(t),false);
+await p.click('[data-covsrc="all"]');await p.selectOption('#covB','inv');await p.waitForTimeout(150);
+await p.screenshot({path:'/tmp/coverage.png',fullPage:false});
+console.log(JSON.stringify({fails,errs},null,1));await b.close();process.exit(fails.length||errs.length?1:0)})();
