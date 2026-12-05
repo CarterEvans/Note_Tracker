@@ -537,6 +537,6 @@ const myPatterns=(()=>{
 
   function enter(){syncView();const b=document.getElementById("bpm");if(b&&+b.value)$$("bpm").value=b.value;list();draw()}
   function leave(){stopHear();held.clear()}
-  return{play,off,enter,leave,reset,codeFor,degree,fromMeasure};
+  return{play,off,enter,leave,reset,codeFor,degree,fromMeasure,staffSVG};
 })();
 window.myPatterns=myPatterns;
