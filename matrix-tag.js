@@ -429,7 +429,7 @@ const matrixTag=(()=>{
       if(hand==="both"){const l=hands.L;cell.lfig=LFIG[l.fig]||undefined;cell.lrhy=l.rhythm&&l.rhythm.id||undefined}
       for(const k in cell)if(cell[k]===undefined||cell[k]===null)delete cell[k];
       const bassNote=r.groups[0].ns[0].midi,lastG=r.groups[r.groups.length-1].ns;
-      return{k:"chord",v:VERSION,d:Date.now(),s:ctx.src,main,root:PCN[r.root],type:r.type,deg:d.deg,rel:d.rel,implied,cell,tag:window.patternMatrix?patternMatrix.tag(cell):"",
+      return{k:"chord",at:r.start,v:VERSION,d:Date.now(),s:ctx.src,main,root:PCN[r.root],type:r.type,deg:d.deg,rel:d.rel,implied,cell,tag:window.patternMatrix?patternMatrix.tag(cell):"",
         hands:Object.fromEntries(Object.entries(hands).map(([h,x])=>[h,{fig:x.fig,inv:x.inv,space:x.space,move:x.move,step:x.step,units:x.rhythm&&x.rhythm.units,rhythm:x.rhythm&&x.rhythm.name,figures:x.figures,dynamics:x.dynamics,articulation:x.articulation}])),
         /* balance between the hands: is one louder? the top note of chords brought out? */
         balance:hands.R&&hands.L&&hands.R.dynamics&&hands.L.dynamics?(hands.R.dynamics.mean-hands.L.dynamics.mean>=8?"right hand louder":hands.L.dynamics.mean-hands.R.dynamics.mean>=8?"left hand louder":"even"):null,
@@ -439,7 +439,7 @@ const matrixTag=(()=>{
     const links=[];for(let i=1;i<chords.length;i++){const a=chords[i-1],b=chords[i];if(b._r.start-a._r.end>Math.max(1800,unit*8))continue;
       const mainA=a.main==="L"?1:0,lastA=a._r.groups.slice().reverse().find(g=>g.ns.some(n=>n.left===mainA)),firstB=b._r.groups.find(g=>g.ns.some(n=>n.left===mainA));
       const pa=new Set(a._r.groups[a._r.groups.length-1].ns.map(n=>n.midi%12)),pb=new Set(b._r.groups[0].ns.map(n=>n.midi%12));
-      links.push({k:"link",v:VERSION,d:Date.now(),s:ctx.src,key,hand:a.main,
+      links.push({k:"link",at:b._r.start,v:VERSION,d:Date.now(),s:ctx.src,key,hand:a.main,
         from:{deg:a.deg,rel:a.rel,type:a.type,inv:a.cell.inv??null,fig:a.cell.fig||null},to:{deg:b.deg,rel:b.rel,type:b.type,inv:b.cell.inv??null,fig:b.cell.fig||null},
         /* bass and top: the playing hand's lowest and highest notes, from the end of one chord to the start of the next;
            low: the lowest note of all (the bass line) */
@@ -466,14 +466,15 @@ const matrixTag=(()=>{
       const sc=scaleOf(line.map(n=>n.midi%12),{chordRoot:firstR?firstR.root:null,tonic:keyPc,last:last.midi%12,first:line[0].midi%12});
       const rh=rhythm(pos,lens),ns=gs.map((g,i)=>({...g.ns[0],pos:line[i].pos})),t1=gs[0].t,t2=gs[gs.length-1].t;
       const fg={};for(const f of figs[left])if(f.t>=t1-1&&f.t<=t2+1)fg[f.fig]=(fg[f.fig]||0)+1;
-      return{k:"line",figures:fg,dynamics:dynamics(ns),articulation:articulation(ns),v:VERSION,d:Date.now(),s:ctx.src,hand:left?"L":"R",key,notes:line.length,roles:count,roleSeq:ro,...sh,
+      return{k:"line",at:t1,figures:fg,dynamics:dynamics(ns),articulation:articulation(ns),v:VERSION,d:Date.now(),s:ctx.src,hand:left?"L":"R",key,notes:line.length,roles:count,roleSeq:ro,...sh,
         landing:{tone,carries:new Set(rs.filter(Boolean)).size>1},scale:sc,units:rh.units,rhythm:rh.name,implied}});
     const clean=c=>{const x={...c};for(const k of Object.keys(x))if(k[0]==="_")delete x[k];return x};
     const form=formOf(HG,unit,keyPc,chords);form.between=between(lineOf(HG[0],0,unit),lineOf(HG[1],1,unit),G,unit);
     return{bpm,key,chords:chords.map(clean),lines:lineRecs,links,form}}
   const LFIG={root:"root",octave:"octave",rootFifth:"rootFifth",broken:"broken",block:"block",split:"split",stride:"split",brUp:"broken",arp1Up:"broken"};
-  function guessFifths(notes){let best=0,bs=-Infinity;const first=notes[0].midi%12,lo=Math.min(...notes.map(n=>n.midi))%12;
-    for(let f=-6;f<=6;f++){const t=KEYPC(f),s=notes.filter(n=>MAJ.includes(((n.midi-t)%12+12)%12)).length*10+(t===lo?3:0)+(t===first?2:0)-Math.abs(f)*.1;if(s>bs){bs=s;best=f}}return best}
+  /* the major key the notes fit best; ties go to the key already in use (live playing), then the first bass note as tonic */
+  function guessFifths(notes,prefer){let best=0,bs=-Infinity;const t0=notes[0].t,firstBass=Math.min(...notes.filter(n=>n.t-t0<60).map(n=>n.midi))%12,first=notes[0].midi%12,lo=Math.min(...notes.map(n=>n.midi))%12;
+    for(let f=-6;f<=6;f++){const t=KEYPC(f),s=notes.filter(n=>MAJ.includes(((n.midi-t)%12+12)%12)).length*10+(f===prefer?4:0)+(t===firstBass?3:0)+(t===lo?1:0)+(t===first?1:0)-Math.abs(f)*.1;if(s>bs){bs=s;best=f}}return best}
 
   /* ---------------- keeping records ---------------- */
   const PLAYED="mxPlayed",LINKS="mxLinks";
@@ -481,8 +482,16 @@ const matrixTag=(()=>{
   const store=(k,list,cap)=>{const all=load(k).concat(list);if(all.length>cap)all.splice(0,all.length-cap);try{localStorage.setItem(k,JSON.stringify(all))}catch(e){}};
   let last={chord:null,line:null,bpm:null};
   /* live playing (Free play, Jazz improv): read, kept, and shown under the chord names */
-  function hear(notes,ctx){const vs=notes.map(n=>n.v).filter(v=>v>0);if(vs.length)keepVel(vs);let r;try{r=read(notes,ctx)}catch(e){console.warn("matrix tag",e);return null}
-    if(r.chords.length||r.lines.length)store(PLAYED,[...r.chords,...r.lines],3000);if(r.links.length)store(LINKS,r.links,2000);
+  /* live playing arrives in pieces (after each pause); the last few seconds before a piece are read with it, so a chord
+     change across a pause still makes a link and the key comes from the whole passage. Only what's new is kept. */
+  let before=[],keyNow;
+  function hear(notes,ctx){if(!notes.length)return null;const vs=notes.map(n=>n.v).filter(v=>v>0);if(vs.length)keepVel(vs);
+    const start=Math.min(...notes.map(n=>n.t)),prev=before.length&&start-before[before.length-1].t<8000?before.filter(n=>n.t<start):[],all=[...prev,...notes];
+    if(ctx.fifths===undefined||ctx.fifths===null){ctx={...ctx,fifths:guessFifths(all,prev.length?keyNow:undefined)}}keyNow=ctx.fifths;
+    let r;try{r=read(all,ctx)}catch(e){console.warn("matrix tag",e);return null}
+    before=all.slice(-30);
+    const fresh=x=>x.at===undefined||x.at>=start-30,newChords=r.chords.filter(fresh),newLines=r.lines.filter(fresh),newLinks=r.links.filter(fresh);
+    if(newChords.length||newLines.length)store(PLAYED,[...newChords,...newLines],3000);if(newLinks.length)store(LINKS,newLinks,2000);
     const f=r.form,anyForm=f&&(f.motifs.length||f.ostinato.length||f.progression||f.between&&(f.between.texture||f.between.imitation||f.between.motion));
     if(anyForm)store(PLAYED,[{k:"form",v:VERSION,d:Date.now(),s:ctx.src,key:r.key,...f}],3000);
     last={chords:r.chords.length?r.chords:last.chords,chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:last.form,bpm:ctx.bpm,auto:ctx.auto};show();
