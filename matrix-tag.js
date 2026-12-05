@@ -579,13 +579,37 @@ const matrixTag=(()=>{
      (or after a pause): the whole stretch is read again with what came before and after it, and only then are the
      chord, its link, its voicing and the melody over it recorded. The playing is kept from the last settled chord on. */
   let buf=[],keyNow,settledAt=-Infinity,keepFrom=-Infinity,timer=null,lastCtx=null,settledList=[];
+  /* ---- passages: the raw playing is kept so any passage can be re-read later (Carter, 2026-12-05), with hindsight
+     or with newer rules. A passage runs until an 8 s break. localStorage "mxPassages": newest 40, ≤15000 notes in all.
+     Each note [ms from the passage start, midi, ms held, velocity, left hand 1/0, pedal 1/0]. Records made from a
+     passage carry its id (ps), so a re-read replaces them. */
+  const PASS="mxPassages";let passage=null;
+  const passes=()=>load(PASS);
+  function savePass(p){const all=passes().filter(x=>x.id!==p.id);all.push(p);while(all.length>40||all.length>1&&all.reduce((a,x)=>a+x.notes.length,0)>15000)all.shift();try{localStorage.setItem(PASS,JSON.stringify(all))}catch(e){}}
+  function passAdd(notes,ctx){const t0=passage?passage.t0:notes[0].t;
+    if(!passage)passage={id:"ps"+Date.now().toString(36)+Math.floor(Math.random()*1e3),d:Date.now(),s:ctx.src,bpm:ctx.bpm||null,auto:!!ctx.auto,beats:ctx.beats||null,fifths:ctx.fifths??null,t0,notes:[],chords:""};
+    if(passage.notes.length<3000)passage.notes.push(...notes.slice(0,3000-passage.notes.length).map(n=>[Math.round(n.t-t0),n.midi,n.dur==null?null:Math.round(n.dur),n.v||0,n.left?1:0,n.ped?1:0]));
+    if(ctx.bpm)passage.bpm=ctx.bpm;savePass(passage)}
+  const passNotes=p=>p.notes.map(([t,midi,dur,v,left,ped])=>({t,midi,dur,v:v||null,left,ped:!!ped}));
+  /* read a kept passage again with the current rules and the whole passage in view; its old records are replaced */
+  function reread(id){const p=passes().find(x=>x.id===id);if(!p||p.notes.length<3)return null;
+    let r;try{r=read(passNotes(p),{src:p.s,bpm:p.auto?null:p.bpm,beats:p.beats,fifths:p.fifths??undefined})}catch(e){console.warn("matrix re-read",e);return null}
+    const tag=x=>({...x,ps:id,re:Date.now()}),f=r.form,anyForm=f&&(f.motifs.length||f.ostinato.length||f.progression||f.between&&(f.between.texture||f.between.imitation||f.between.motion));
+    const put=(k,list,cap)=>{const all=load(k).filter(x=>x.ps!==id).concat(list.map(tag));if(all.length>cap)all.splice(0,all.length-cap);try{localStorage.setItem(k,JSON.stringify(all))}catch(e){}};
+    put(PLAYED,[...r.chords,...r.lines,...(anyForm?[{k:"form",v:VERSION,d:p.d,s:p.s,key:r.key,...f}]:[])],3000);put(LINKS,r.links,2000);
+    p.chords=passSummary(r);p.v=VERSION;p.re=Date.now();savePass(p);if(passage&&passage.id===id)passage.chords=p.chords;
+    try{dispatchEvent(new CustomEvent("matrix-reread",{detail:{id,...r}}))}catch(e){}return r}
+  function rereadAll(){return passes().map(p=>reread(p.id)).filter(Boolean).length}
+  const passSummary=r=>r.chords.length?r.chords.map(chordSym).join(" → "):r.lines.length?r.lines.length+" line"+(r.lines.length>1?"s":"")+", no chords":"nothing found";
   const PAUSE=2500;
   function record(r,upTo,ctx){const ok=x=>x.at!==undefined&&x.at>settledAt&&x.at<upTo;
     /* a line still going on (the newest one) waits too */
     const lastLine=upTo===Infinity||!r.lines.length?Infinity:Math.max(...r.lines.map(l=>l.at));
     const chords=r.chords.filter(ok),lines=r.lines.filter(l=>ok(l)&&l.at<lastLine),links=r.links.filter(ok);
-    if(chords.length||lines.length)store(PLAYED,[...chords,...lines],3000);if(links.length)store(LINKS,links,2000);
-    if(chords.length){settledAt=Math.max(...chords.map(c=>c.at));keepFrom=settledAt;settledList=[...settledList,...chords].slice(-8)}
+    const ps=passage?{ps:passage.id}:{};
+    if(chords.length||lines.length)store(PLAYED,[...chords,...lines].map(x=>({...x,...ps})),3000);if(links.length)store(LINKS,links.map(x=>({...x,...ps})),2000);
+    if(chords.length){settledAt=Math.max(...chords.map(c=>c.at));keepFrom=settledAt;settledList=[...settledList,...chords].slice(-8);
+      if(passage){passage.chords=(passage.chords?passage.chords+" → ":"")+chords.map(chordSym).join(" → ");if(passage.chords.length>300)passage.chords="… "+passage.chords.slice(-298);savePass(passage)}}
     else if(lines.length)settledAt=Math.max(settledAt,...lines.map(l=>l.at));
     return chords}
   /* settle everything heard so far (after a pause, or when asked) */
@@ -594,7 +618,8 @@ const matrixTag=(()=>{
   function hear(notes,ctx){if(!notes.length)return null;const vs=notes.map(n=>n.v).filter(v=>v>0);if(vs.length)keepVel(vs);
     const start=Math.min(...notes.map(n=>n.t));
     /* a long pause: what came before is finished */
-    if(buf.length&&start-buf[buf.length-1].t>=8000){settle();buf=[];settledAt=-Infinity;keepFrom=-Infinity}
+    if(buf.length&&start-buf[buf.length-1].t>=8000){settle();buf=[];settledAt=-Infinity;keepFrom=-Infinity;passage=null}
+    passAdd(notes,ctx);
     const prevN=buf.length;
     if(ctx.fifths===undefined||ctx.fifths===null){ctx={...ctx,fifths:guessFifths([...buf,...notes],prevN?keyNow:undefined)}}keyNow=ctx.fifths;lastCtx=ctx;
     buf=[...buf,...notes];
@@ -606,7 +631,7 @@ const matrixTag=(()=>{
     clearTimeout(timer);timer=setTimeout(settle,PAUSE);
     let f=r.form;if(prevN){try{f=read(notes,ctx).form}catch(e){f=null}}
     const anyForm=f&&(f.motifs.length||f.ostinato.length||f.progression||f.between&&(f.between.texture||f.between.imitation||f.between.motion));
-    if(anyForm)store(PLAYED,[{k:"form",v:VERSION,d:Date.now(),s:ctx.src,key:r.key,...f}],3000);
+    if(anyForm)store(PLAYED,[{k:"form",v:VERSION,d:Date.now(),s:ctx.src,key:r.key,...f,...(passage?{ps:passage.id}:{})}],3000);
     last={roles:r.roles,chords:r.chords.length?r.chords:last.chords,chord:r.chords[r.chords.length-1]||last.chord,provisional:!!r.chords.length,settled:settledList,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:null,bpm:ctx.bpm,auto:ctx.auto};show();
     try{dispatchEvent(new CustomEvent("matrix-heard",{detail:{...r,form:f}}))}catch(e){}return{...r,form:f}}
   /* a saved recording: read for its summary (its notes were already counted live while it was played) */
@@ -669,13 +694,20 @@ const matrixTag=(()=>{
     box.querySelector(".t").textContent=last.bpm?"Tempo"+(last.auto?" heard":"")+": "+last.bpm+" BPM":"";
     box.querySelector(".c").textContent=last.chord?(last.provisional?"Chord (so far): ":"Chord: ")+chordText(last.chord):"";const vb=box.querySelector(".v");if(vb)vb.textContent=last.chord?voicingText(last.chord)+(last.roles&&(last.roles.melody||last.roles.orn)?" · not in the chord: "+[last.roles.melody?last.roles.melody+" melody/passing":"",last.roles.orn?last.roles.orn+" ornament":"",last.roles.cluster?last.roles.cluster+" cluster":""].filter(Boolean).join(", "):""):"";const pb=box.querySelector(".p");if(pb){const st=(last.settled||[]).map(c=>chordName(c,true)),now=last.provisional&&last.chord?[chordName(last.chord,true)+" (so far)"]:[];pb.textContent=st.length+now.length>1||st.length?"Chords: "+[...st,...now].join(" → "):""}box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):""}
   function mount(){const names=document.getElementById("names");if(!names||document.getElementById("mxRead"))return;
-    names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="p"></div><div class="c"></div><div class="v"></div><div class="l"></div><div class="f"></div></div>`);
+    names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="p"></div><div class="c"></div><div class="v"></div><div class="l"></div><div class="f"></div><div class="ps"><a href="#" class="psT" style="color:#8ab">↻ Re-read past playing</a><div class="psL" style="display:none"></div></div></div>`);
+    const box=document.getElementById("mxRead");box.querySelector(".psT").onclick=e=>{e.preventDefault();const l=box.querySelector(".psL");l.style.display=l.style.display==="none"?"":"none";if(l.style.display==="")passList()};
     document.getElementById("mxAuto").onchange=e=>{try{localStorage.setItem(AUTO,e.target.checked?"1":"0")}catch(x){}live.on=[];live.bpm=null}}
   if(document.readyState==="loading")addEventListener("DOMContentLoaded",mount);else mount();
+  /* past playing: the newest passages, each with a Re-read button; a re-read shows the passage in the readout above */
+  function passList(){const l=document.querySelector("#mxRead .psL");if(!l)return;const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+    const all=passes().slice(-10).reverse();
+    l.innerHTML=all.length?all.map(p=>`<div style="margin:2px 0">${new Date(p.d).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})} · ${p.notes.length} notes · <span class="pc">${esc(p.chords||"not settled yet")}</span>${p.re?' <small>(re-read)</small>':''} <button data-ps="${p.id}" style="font-size:11px">↻ Re-read</button></div>`).join("")+`<button class="psAll" style="font-size:11px;margin-top:2px">↻ Re-read all ${passes().length}</button>`:"<i>Nothing kept yet. Play something in Free play; each stretch up to an 8 s break is kept.</i>";
+    l.querySelectorAll("[data-ps]").forEach(b=>b.onclick=()=>{const r=reread(b.dataset.ps);if(r){last={...last,roles:r.roles,chords:r.chords,chord:r.chords[r.chords.length-1]||null,provisional:false,settled:r.chords.slice(-8),line:r.lines[r.lines.length-1]||null,form:r.form&&formText(r.form)?r.form:null,bpm:r.bpm,auto:false};show()}passList()});
+    const a=l.querySelector(".psAll");if(a)a.onclick=()=>{rereadAll();passList()}}
   /* the matrix reading of a Carter created pattern, for its row on that page */
   function mineHTML(p){const r=mineRead(p);if(!r||(!r.chords.length&&!r.lines.length))return"";const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
     return"<br><small>Matrix: "+esc(r.chords.map(chordText).join(" → "))+(r.lines.length?(r.chords.length?"<br>":"")+esc(r.lines.map(lineText).join("; ")):"")+(r.links.length?" · "+r.links.length+" chord link"+(r.links.length>1?"s":""):"")+(formText(r.form)?"<br>Form: "+esc(formText(r.form)):"")+"</small>"}
 
-  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,settle,reset:()=>{clearTimeout(timer);buf=[];settledAt=-Infinity;keepFrom=-Infinity;settledList=[]},take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
+  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,settle,reset:()=>{clearTimeout(timer);buf=[];settledAt=-Infinity;keepFrom=-Infinity;settledList=[];passage=null},passages:passes,reread,rereadAll,passNotes,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
 })();
 window.matrixTag=matrixTag;
