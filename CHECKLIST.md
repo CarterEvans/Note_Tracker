@@ -329,3 +329,8 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Two keys alone (C+E) or a cluster (C D E together) are not named as a chord.
 - [ ] C F G then C E G (a suspension) reads as one C chord.
 - [ ] A left-hand broken chord climbing (C E G, E G C, G C E) says climb.
+
+## 37. Chords read after they've passed
+- [ ] Free play: hold C E G B and play a C major scale over it. While you play, the readout says **Chord (so far):**. Once you move to the next chord (or pause about 2.5 s) the chord is settled: the **Chords:** line shows it without "(so far)", and it stays Cmaj7 with the scale counted as melody.
+- [ ] Play C → F → G → C slowly. Each chord shows "(so far)" until the next one starts, then the Chords line lists the settled ones: "C → F → G → C (so far)".
+- [ ] After an 8 s break, a new passage starts (the Chords line starts over).

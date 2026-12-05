@@ -41,7 +41,7 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   const cl=[[60,64,67],[64,67,72],[67,72,76],[72,76,79]].flatMap((ch,i)=>ch.map(m2=>N(i*Q,m2)));
   x=T.read(cl,{src:"t",bpm:100,fifths:0});want("climb",[x.chords[0].cell.move,x.chords[0].cell.step],["climb","beat"]);
   /* 7. sight reading uses the played links: feed the I IV V I playing, then ask for "as players connect them" */
-  T.hear(notes,{src:"test",bpm:100,fifths:0});
+  T.reset();T.hear(notes,{src:"test",bpm:100,fifths:0});T.settle();
   const base={chord:"dia3",inv:"0",space:"close",lead:"player",fig:"block",start:"bottom",move:"stay",step:"beat",harm:"1",rhy:"q",time:"4",feel:"straight",prog:"I-IV-V-I",key:"G",hand:"R"};
   const g=sightGen.generate({cat:"matrix",measures:4,mx:base});want("player links used",g.opts.linkUse,{used:3,total:3,corpus:{}});
   const g2=sightGen.generate({cat:"matrix",measures:4,mx:{...base,prog:"ii-V-I"}});want("no link for ii to V yet: nearest",g2.opts.linkUse.used<g2.opts.linkUse.total,true);
@@ -99,9 +99,9 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     const g7=[];[[59,62,65,67]].forEach(ch=>{for(let q=0;q<4;q++)ch.forEach(m2=>g7.push(N(q*600,m2)))});want("G7 name",T.chordName(T.read(g7,{src:"t",bpm:100,fifths:0}).chords[0],true),"G7, 1st inversion (B in the bass)")}
   want("form text",/sequence/.test(T.formText(form(seqR([60,64,62,67, 62,66,64,69, 72,68,70,65, 60])))),true);
   /* 13. live playing in pieces: a chord change across a pause still makes a link, key from the whole passage */
-  {localStorage.removeItem("mxLinks");const B=1e7,ch=(t,ms,lh)=>[...ms.map(m2=>N(B+t,m2)),N(B+t+5,lh,1),...ms.map(m2=>N(B+t+600,m2)),N(B+t+605,lh,1)];
+  {T.reset();localStorage.removeItem("mxLinks");const B=1e7,ch=(t,ms,lh)=>[...ms.map(m2=>N(B+t,m2)),N(B+t+5,lh,1),...ms.map(m2=>N(B+t+600,m2)),N(B+t+605,lh,1)];
     T.hear(ch(0,[60,64,67],48),{src:"free",bpm:100});const y=T.hear(ch(3000,[60,65,69],41),{src:"free",bpm:100});T.hear(ch(6000,[59,62,65,67],43),{src:"free",bpm:100});
-    const L2=JSON.parse(localStorage.getItem("mxLinks")||"[]");want("links across pauses",L2.map(l=>l.from.deg+">"+l.to.deg),["0>3","3>4"]);
+    T.settle();const L2=JSON.parse(localStorage.getItem("mxLinks")||"[]");want("links across pauses",L2.map(l=>l.from.deg+">"+l.to.deg),["0>3","3>4"]);
     want("F chord read as IV in C",y.chords.filter(c=>c.at>=B+3000).map(c=>c.deg),[3])}
   /* 14. rolled chords as the P-225 sends them (keys 15-20 ms apart, 50-70 ms in all), from Carter's live test */
   {const RAW=[[0,60,0],[19,64,0],[40,67,0],[54,48,1],[67,36,1],[1783,60,0],[1801,69,0],[1817,41,1],[1835,53,1],[1853,65,0],[3591,43,1],[3611,55,1],[3627,67,0],[3642,62,0],[3656,59,0],[5570,60,0],[5586,67,0],[5601,64,0],[5620,36,1],[5635,48,1]];
@@ -130,7 +130,7 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     want("swells",T.read(sw,{src:"t",bpm:120}).lines[0].dynamics.shape,"swells");
     const mo=[];[0,2000,4000].forEach(b0=>{mo.push({t:b0,midi:62,left:0,dur:75,v:60},{t:b0+82,midi:64,left:0,dur:100,v:60},{t:b0+194,midi:62,left:0,dur:600,v:60})});
     const ml=T.read(mo,{src:"t",bpm:100}).lines;want("mordent read",ml.some(l=>Object.keys(l.figures).includes("upperMordent")),true);
-    localStorage.removeItem("mxPlayed");const B=2e7;
+    T.reset();localStorage.removeItem("mxPlayed");const B=2e7;
     T.hear([...Array(12)].map((_,i)=>({t:B+i*250,midi:60+(i%4),left:i%2,dur:200,v:60})),{src:"free",bpm:100});
     const ma=[];[72,74,76,77,79,77,76,74].forEach((m2,i)=>{ma.push({t:B+5000+i*500,midi:m2,left:0,dur:450,v:60});if(i%2===0)[48,52,55].forEach(x=>ma.push({t:B+5004+i*500,midi:x,left:1,dur:900,v:50}))});
     const h=T.hear(ma,{src:"free",bpm:100});want("melody+acc after a hocket",h.form&&h.form.between&&h.form.between.texture,"melodyAcc")}
@@ -165,7 +165,7 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     /* Carter's live check: a C major scale over a held Cmaj7, its low notes given to the left hand by the hand split */
     const sc=rd([B(0,[48,52,55,59],5000,1),[60,62,64,65,67,69,71,72,71,69,67,65,64,62,60].map((m2,i)=>({t:300+i*250,midi:m2,left:m2<65?1:0,dur:270,v:65}))],0);
     want("scale over Cmaj7 stays Cmaj7",nm(sc),["Cmaj7"]);
-    {const L0=6e6,seen=new Set();T.hear([48,52,55,59].map((m2,i)=>({t:L0+i*15,midi:m2,left:1,dur:null,v:55})),{src:"free",bpm:100});
+    {T.reset();const L0=6e6,seen=new Set();T.hear([48,52,55,59].map((m2,i)=>({t:L0+i*15,midi:m2,left:1,dur:null,v:55})),{src:"free",bpm:100});
       [60,62,64,65,67,69,71,72].forEach((m2,i)=>{const y=T.hear([{t:L0+400+i*250,midi:m2,left:m2<65?1:0,dur:null,v:65}],{src:"free",bpm:100});if(y&&y.chords.length)seen.add(T.chordName(y.chords[y.chords.length-1],true).split(",")[0])});
       want("live: scale over Cmaj7 keeps the chord name",[...seen],["Cmaj7"])}
     want("voicing text",/^Voicing: E4 G4 C5 over C3/.test(T.voicingText(vo)),true)}
