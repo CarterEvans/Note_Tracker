@@ -660,7 +660,7 @@ const sight=(()=>{
     /* 🎲 the app writes the whole piece: a random genre, key, time and length, both hands, every choice left to the app */
     const all=!!(q("qall")&&q("qall").checked);
     if(all)o={...o,hand:"both",key:any(Object.keys(G.FIFTHS)),beats:Math.random()<.7?4:3,measures:Math.random()<.5?8:16};
-    const OV=all?{style:any(["",...PL.GENRES.map(g=>g.id)]),rPat:"",rRhy:"",lPat:"",lRhy:"",qsync:Math.random()<.25?"1":""}:{},V=id=>id in OV?OV[id]:q(id).value,NVv=g=>all?null:noteValues(g);
+    const OV=all?{style:any(["",...PL.GENRES.map(g=>g.id)]),rPat:"",rRhy:"",lPat:"",lRhy:"",qsync:Math.random()<.25?"1":""}:{},V=id=>id in OV?OV[id]:q(id).value,NVv=g=>all?{lens:[8,6,4,3,2,1.5,1,.5,2/3],rests:true}:noteValues(g);
     const style=V("style"),diff=+q("diff").value||2;
     const pool=(side,fam)=>{const l=PL.NOTES.filter(p=>suits(side)(p)&&(!fam||p.path[0]===fam)),st=l.filter(p=>PL.inStyle(p,style));return st.length?st:l};
     const famsFor=side=>[...new Set(pool(side).map(p=>p.path[0]))];

@@ -53,7 +53,7 @@ const r=await p.evaluate(()=>{const fails=[],clash=[],seen={fig:{},side:{}};let 
   set("rPat","");set("lPat","");
   /* 🎲 the app writes the whole piece: genre, key, time and length vary, both hands play, your settings stay */
   set("style","jazz");set("hand","right");set("count","8");set("rPat","1 3 5");set("qall",true);const keys=new Set(),styles=new Set(),sigs=new Set();
-  for(let i=0;i<40;i++){let x;try{x=sightGen.generate(sight.options())}catch(e){fails.push("whole piece: "+e.message);continue}const o=x.opts;keys.add(o.key);styles.add(o.style);sigs.add(o.beats);
+  for(let i=0;i<40;i++){let x;try{x=sightGen.generate(sight.options())}catch(e){fails.push("whole piece: "+e.message);continue}const o=x.opts;keys.add(o.key);styles.add(o.style);sigs.add(o.beats);if(/Quarter-note triplet/i.test(x.detail))fails.push("whole piece used quarter-note triplets (opt-in only)");
     if(o.hand!=="both"||![8,16].includes(o.measures)||!/^🎲/.test(x.detail)||o.rpat.includes("1 3 5")&&!o.melody)fails.push("whole piece: "+[o.hand,o.measures,x.detail].join(" "))}
   if(keys.size<4||styles.size<3||sigs.size<2)fails.push("whole piece doesn't vary: "+[...keys]+" / "+[...styles]+" / "+[...sigs]);
   if(document.querySelector('#sr-style').value!=="jazz"||document.querySelector('#sr-hand').value!=="right")fails.push("whole piece changed your settings");
