@@ -391,12 +391,12 @@ const matrixTag=(()=>{
         f.ostinato.push({hand:h,kind:left&&o.notes>=4&&under>=2&&span>=8?"groundBass":!left&&o.notes>=3?"riff":"ostinato",notes:o.notes,reps:o.reps})}}
     /* chords: two going back and forth (vamp), or a longer progression played again */
     const ks=chords.map(c=>c.root+c.type);for(const L of[2,3,4]){if(f.progression)break;for(let i=0;i+2*L<=ks.length;i++){let r=1;while(i+(r+1)*L<=ks.length&&eqA(ks.slice(i,i+L),ks.slice(i+r*L,i+(r+1)*L)))r++;
-      if(r>=2&&new Set(ks.slice(i,i+L)).size===L){f.progression={kind:L===2?"vamp":"progRepeat",chords:L,reps:r,degrees:chords.slice(i,i+L).map(c=>c.deg)};break}}}
+      if(r>=2&&new Set(ks.slice(i,i+L)).size===L){f.progression={kind:L===2?"vamp":"progRepeat",chords:L,reps:r,degrees:chords.slice(i,i+L).map(c=>c.deg),names:chords.slice(i,i+L).map(c=>chordSym(c))};break}}}
     return f}
   const formText=f=>{if(!f)return"";const parts=[];
     for(const m of f.motifs){const u=Object.entries(m.uses).map(([k,n])=>FORM_NAMES[k]+(n>1?" ×"+n:"")).join(", ");parts.push((m.hand==="L"?"LH":"RH")+" motif ("+m.notes+" notes) ×"+m.count+(u?": "+u:""))}
     for(const o of f.ostinato)parts.push((o.hand==="L"?"LH ":"RH ")+FORM_NAMES[o.kind]+" ×"+o.reps);
-    if(f.progression)parts.push(FORM_NAMES[f.progression.kind]+" ("+f.progression.degrees.map(d=>d===null?"?":RN[d]).join(" ")+") ×"+f.progression.reps);
+    if(f.progression)parts.push(FORM_NAMES[f.progression.kind]+" ("+(f.progression.names||f.progression.degrees.map(d=>d===null?"?":RN[d])).join(" ")+") ×"+f.progression.reps);
     const b=f.between;if(b){if(b.texture)parts.push(FORM_NAMES[b.texture]);if(b.imitation)parts.push(FORM_NAMES[b.imitation.kind]+" ("+(b.imitation.lead==="R"?"LH":"RH")+" follows "+b.imitation.delay/2+" beats later)");if(b.motion)parts.push(FORM_NAMES[b.motion])}
     return parts.join(" · ")};
 
@@ -485,7 +485,7 @@ const matrixTag=(()=>{
     if(r.chords.length||r.lines.length)store(PLAYED,[...r.chords,...r.lines],3000);if(r.links.length)store(LINKS,r.links,2000);
     const f=r.form,anyForm=f&&(f.motifs.length||f.ostinato.length||f.progression||f.between&&(f.between.texture||f.between.imitation||f.between.motion));
     if(anyForm)store(PLAYED,[{k:"form",v:VERSION,d:Date.now(),s:ctx.src,key:r.key,...f}],3000);
-    last={chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:last.form,bpm:ctx.bpm,auto:ctx.auto};show();
+    last={chords:r.chords.length?r.chords:last.chords,chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyForm?f:last.form,bpm:ctx.bpm,auto:ctx.auto};show();
     try{dispatchEvent(new CustomEvent("matrix-heard",{detail:r}))}catch(e){}return r}
   /* a saved recording: read for its summary (its notes were already counted live while it was played) */
   function take(tk){const on=new Map(),notes=[];let ped=false;
@@ -518,8 +518,15 @@ const matrixTag=(()=>{
   const lab=(axis,v)=>window.patternMatrix?patternMatrix.label(axis,v):v;
   const figText=fg=>{const e=Object.entries(fg||{});return e.length?e.map(([k,n])=>(FIG_NAMES[k]||k)+(n>1?" ×"+n:"")).join(", "):""};
   const touchText=(d,a)=>[d?d.level+(d.shape!=="steady"?" "+d.shape:"")+(d.accents?", "+d.accents+" accent"+(d.accents>1?"s":"")+(d.accentsWhere?" "+d.accentsWhere:""):"")+(d.ghost?", "+d.ghost+" ghost":""):"",a?a.kind+(a.pedal&&a.kind!=="pedalled"?" with pedal":""):""].filter(Boolean).join(", ");
-  function chordText(c){if(!c)return"";const h=c.hands[c.main||(c.cell.hand==="L"?"L":"R")]||{},inv=c.cell.inv!==undefined?["root position","1st inversion","2nd inversion","3rd inversion"][+c.cell.inv]:"";
-    return[c.root+" "+TYPE[c.type]+(c.deg!==null?" ("+RN[c.deg]+")":""),inv,c.cell.space&&c.cell.space!=="close"?lab("space",c.cell.space):"",c.cell.fig?lab("fig",c.cell.fig):"",c.cell.move&&c.cell.move!=="stay"?lab("move",c.cell.move).replace(/ \(.*/,"")+(c.cell.step?" "+lab("step",c.cell.step):""):"",
+  /* chord names as Free play shows them: symbol, type in words, inversion and the bass note, e.g. "G7 (G dom 7th), 1st inversion (B in the bass)" */
+  const SYM={maj:"",min:"m",dim:"dim",aug:"+",dom7:"7",maj7:"maj7",min7:"m7",hdim7:"m7♭5",dim7:"dim7",six:"6",sus4:"sus4",sus2:"sus2",add9:"add9"};
+  const TONES={maj:[0,4,7],min:[0,3,7],dim:[0,3,6],aug:[0,4,8],dom7:[0,4,7,10],maj7:[0,4,7,11],min7:[0,3,7,10],hdim7:[0,3,6,10],dim7:[0,3,6,9],six:[0,4,7,9],sus4:[0,5,7],sus2:[0,2,7],add9:[0,4,7,2]};
+  const INV=["root position","1st inversion","2nd inversion","3rd inversion"];
+  const chordSym=c=>c.root+(SYM[c.type]??"");
+  function chordName(c,short){if(!c)return"";const k=c.cell&&c.cell.inv!==undefined?+c.cell.inv:null,t=TONES[c.type],bass=k!==null&&t&&t[k]!==undefined?PCN[(PCN.indexOf(c.root)+t[k])%12]:null;
+    return chordSym(c)+(short?"":" ("+c.root+" "+TYPE[c.type]+")")+(k!==null?", "+INV[k]+(k&&bass?" ("+bass+" in the bass)":""):"")}
+  function chordText(c){if(!c)return"";const h=c.hands[c.main||(c.cell.hand==="L"?"L":"R")]||{};
+    return[chordName(c)+(c.deg!==null?" · "+RN[c.deg]+" of the key":""),c.cell.space&&c.cell.space!=="close"?lab("space",c.cell.space):"",c.cell.fig?lab("fig",c.cell.fig):"",c.cell.move&&c.cell.move!=="stay"?lab("move",c.cell.move).replace(/ \(.*/,"")+(c.cell.step?" "+lab("step",c.cell.step):""):"",
       h.rhythm||(h.units?h.units.join(" "):""),figText(Object.assign({},...Object.values(c.hands).map(x=>x.figures||{}))),touchText(h.dynamics,h.articulation),c.balance&&c.balance!=="even"?c.balance:"",c.topOut?"top note brought out":"",c.implied?"(chord implied by the line)":""].filter(Boolean).join(" · ")}
   function lineText(l){if(!l)return"";const sc=l.scale;const roles=Object.entries(l.roles).filter(([k])=>k!=="chord").map(([k,n])=>ROLE_NAMES[k]+" "+n).join(", ");
     return[(l.hand==="L"?"LH":"RH")+" line, "+l.notes+" notes",sc?sc.name+(sc.aliases.length?" (also "+sc.aliases.join(", ")+")":"")+(sc.sameNotesAs?" [same notes as "+sc.sameNotesAs+"]":"")+(sc.alsoFits.length?" — also fits "+sc.alsoFits.join(", "):""):"",
@@ -527,15 +534,15 @@ const matrixTag=(()=>{
   /* a line under Free play's chord names: the tempo heard, the last chord and the last line */
   function show(){const box=document.getElementById("mxRead");if(!box)return;
     box.querySelector(".t").textContent=last.bpm?"Tempo"+(last.auto?" heard":"")+": "+last.bpm+" BPM":"";
-    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):""}
+    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";const pb=box.querySelector(".p");if(pb)pb.textContent=last.chords&&last.chords.length>1?"Chords: "+last.chords.map(c=>chordName(c,true)).join(" → "):"";box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):""}
   function mount(){const names=document.getElementById("names");if(!names||document.getElementById("mxRead"))return;
-    names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="c"></div><div class="l"></div><div class="f"></div></div>`);
+    names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="p"></div><div class="c"></div><div class="l"></div><div class="f"></div></div>`);
     document.getElementById("mxAuto").onchange=e=>{try{localStorage.setItem(AUTO,e.target.checked?"1":"0")}catch(x){}live.on=[];live.bpm=null}}
   if(document.readyState==="loading")addEventListener("DOMContentLoaded",mount);else mount();
   /* the matrix reading of a Carter created pattern, for its row on that page */
   function mineHTML(p){const r=mineRead(p);if(!r||(!r.chords.length&&!r.lines.length))return"";const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
     return"<br><small>Matrix: "+esc(r.chords.map(chordText).join(" → "))+(r.lines.length?(r.chords.length?"<br>":"")+esc(r.lines.map(lineText).join("; ")):"")+(r.links.length?" · "+r.links.length+" chord link"+(r.links.length>1?"s":""):"")+(formText(r.form)?"<br>Form: "+esc(formText(r.form)):"")+"</small>"}
 
-  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
+  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
 })();
 window.matrixTag=matrixTag;
