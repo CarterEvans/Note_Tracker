@@ -844,11 +844,13 @@ const sight=(()=>{
     refresh();save();q("warn").textContent="Filled in from your practice suggestion."}
   /* one of Carter's patterns (such as a problem measure marked "needs practice") set up to drill in Advanced sight reading:
      its own family and hand, just that pattern ticked, and its rhythm when it has one; everything else stays as it was */
+  /* id can also be a list of ids from one family (the Patterns page's "Practice the whole group") */
   function drill(id){
-    const p=PL.NOTES.find(x=>x.id===id);if(!p)return;const h=p.hand==="left"?"left":"right",o=advanced();
+    const ids=[].concat(id).filter(i=>PL.NOTES.some(x=>x.id===i));id=ids.length>1?ids:ids[0];
+    const p=PL.NOTES.find(x=>x.id===ids[0]);if(!p)return;const h=p.hand==="left"?"left":"right",o=advanced();
     const r=p.rhythmId&&PL.RHYTHMS.some(x=>x.id===p.rhythmId)?[p.rhythmId]:p.rhythm&&PL.RHYTHMS.find(x=>x.code===p.rhythm)?[PL.RHYTHMS.find(x=>x.code===p.rhythm).id]:o.rhythms;
-    preset({opts:{...o,cat:"patterns",family:p.path[0],style:"",hand:h,[h==="left"?"lpat":"rpat"]:[id],rhythms:r,blend:false}});
-    q("warn").textContent="Set up to practice “"+p.path[p.path.length-1]+"”. Press Practice."}
+    preset({opts:{...o,cat:"patterns",family:p.path[0],style:"",hand:h,[h==="left"?"lpat":"rpat"]:ids,rhythms:r,blend:false}});
+    q("warn").textContent="Set up to practice “"+(ids.length>1?p.path.slice(1,-1).join(" › ")+"” ("+ids.length+" patterns)":p.path[p.path.length-1]+"”")+". Press Practice."}
   return{preset,drill,enter(){if(onStage()&&ex)draw()},
     leave(){if(learn.listening())learn.stopListen();stop();leaveFull();marks.clear();screen(false);showReview(false)},play(n){run&&run.note(n)},color:n=>marks.get(n),generate:G.generate};
 })();

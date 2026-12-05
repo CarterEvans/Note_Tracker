@@ -260,3 +260,8 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Tick a few and Practice: each chord is written as a block chord in the inversion its name says. "(octave on top)" versions double the lowest note an octave up and still fit in one hand.
 - [ ] Quick → Right hand practices → Pattern → Chord progressions works the same way.
 - [ ] Play one in Free play: it is spotted under Statistics → Patterns by its progression name.
+
+## 27. Patterns page (from Settings)
+- [ ] ☰ → ⚙ Settings → **🎼 Patterns** opens the Patterns page. Tab **Chord progressions** lists them by progression ("triad ii V I"), each with its chords on a staff in C, 🔊 to hear it and **Practice ›**.
+- [ ] Filters: triads/7ths, one progression, hide "octave on top". **Practice the whole group in Sight reading ›** opens Advanced sight reading with that group ticked.
+- [ ] Tab **Other library patterns** lists the rest of the built-in library by family, each with Practice ›.

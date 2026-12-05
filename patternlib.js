@@ -165,7 +165,8 @@ const patternLib=(()=>{
           const name=cs.map((c,i)=>c.kind+" "+INV[vs[i].k]).join(", ")+(oct?" (octave on top)":"");
           const desc="Chords: "+cs.map((c,i)=>LET[c.r]+" "+c.kind+", "+INVW[vs[i].k]).join("; ")+(oct?"; the lowest note doubled an octave up on top":"")+
             " (shown in C major; "+(way==="nearest"?"each chord moves to its nearest inversion":"the same inversion throughout")+")";
-          NOTES.push({id:code,path:[PROG_FAM,group,name],code,hand:"right",exact:true,desc})}}}
+          /* root: the first chord's root as a pitch class in C major (2 = D for ii V I), so a page can show it in C */
+          NOTES.push({id:code,path:[PROG_FAM,group,name],code,hand:"right",exact:true,desc,root:pitch(d0)})}}}
   })();
   const RHYTHMS=[
     {id:"q",level:1,path:["Even","Quarters"],code:"q"},
