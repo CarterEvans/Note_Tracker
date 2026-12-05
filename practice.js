@@ -235,9 +235,9 @@ const practice=(()=>{
     if(e.shiftKey){const a=(+q("from").value||1)-1;drag=null;select(a,m);anchor=null;picked();}});
   box.addEventListener("pointermove",e=>{if(!drag)return;const m=measureAt(view,e);if(m!==null&&m!==drag.to){drag.to=m;dragged=true;anchor=null;select(drag.from,m)}});
   addEventListener("pointerup",()=>{if(!drag)return;const d=drag;drag=null;if(dragged){picked();return}
-    if(anchor===null){anchor=d.from;select(d.from,d.from);picked();q("live-msg").textContent+=" Click another measure to loop a range, ✕ for the whole piece."}else{select(anchor,d.from);anchor=null;picked()}});
+    if(anchor===null){anchor=d.from;select(d.from,d.from);picked();q("live-msg").textContent+=" Tap another measure to end the loop there, ✕ for the whole piece."}else{select(anchor,d.from);anchor=null;picked()}});
   /* measures picked on the sheet: while practicing, carry on with them straight away */
-  function picked(){if(busy())editLoop();else{save();syncLoop()}}
+  function picked(){const keep=anchor;if(busy())editLoop();else{save();syncLoop()}anchor=keep}
   function settings(){const n=score.measures.length,clamp=v=>Math.min(n,Math.max(1,Math.round(+v)||1));let a=clamp(q("from").value),b=clamp(q("to").value);if(a>b)[a,b]=[b,a];q("from").value=a;q("to").value=b;
     return{mode:"tempo",hand:q("hand").value,from:a,to:b,speed:+q("speed").value,repeats:q("rep").checked,metronome:q("metro").checked,whole:a===1&&b===n}}
   function clearMarks(){for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();misses=[];clearGhosts(view);paint([...held.keys()])}
