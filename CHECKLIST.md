@@ -304,3 +304,8 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Change the two dropdowns (e.g. Figure × Rhythm): the grid and "N of M combinations met" update.
 - [ ] Everything / Sight reading / My playing switches what is counted.
 - [ ] "Each axis" lists every value with how often it came up. "Also heard in your playing" lists scales, figures, dynamics, touch and form.
+
+## 34. Pattern matrix gap finder (part 4)
+- [ ] 📊 Statistics → 🗺 Matrix coverage: **🎯 Gaps to work on** lists up to 6 combinations. There are three kinds: Weak (sight read twice or more, under 75%), Next step (never together, but each part going well alone) and New. **Drill it ›** opens Sight reading → Pattern matrix with those two values ticked. Your other ticks stay as they were.
+- [ ] Sight reading → Pattern matrix: **🎯 Pick a gap for me** ticks a gap and says why. Press it again for a different one.
+- [ ] 📊 Statistics → 🎯 What to practice also shows the top matrix gaps ("Pattern matrix: weak / next step / new"), and **Set it up ›** works.

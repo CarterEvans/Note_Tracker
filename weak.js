@@ -67,7 +67,7 @@ const weak=(()=>{
   }
   async function mount(box,data){
     await library.ready();if(!box.isConnected)return;
-    const pat=patterns.results(data,library.list()),list=[...find(data),...patterns.suggestions(data,library.list()),...(window.patternLib?patternLib.weakest(data):[]),...needsPractice()].sort((a,b)=>b.severity-a.severity).slice(0,10);
+    const pat=patterns.results(data,library.list()),list=[...find(data),...patterns.suggestions(data,library.list()),...(window.patternLib?patternLib.weakest(data):[]),...needsPractice(),...(window.mxCoverage?mxCoverage.gaps(data,2).map(g=>({severity:g.kind==="Weak"?g.severity:g.severity/2,kind:"Pattern matrix: "+g.kind.toLowerCase(),title:g.title,why:g.why,action:{type:"sightPattern",opts:{cat:"matrix",mx:g.mx}}})):[])].sort((a,b)=>b.severity-a.severity).slice(0,10);
     box.innerHTML=list.length?list.map((r,i)=>`<div class="card"><small>${r.kind}</small><br><b>${esc(r.title)}</b><br>${esc(r.why)}${r.action?`<br><button data-i="${i}">Set it up ›</button>`:""}</div>`).join("")+"<p><small>Based on recent tries. A suggestion disappears once your results improve.</small></p>":"<p>Nothing stands out yet. A weak point needs at least three tries (five for an interval). Note and measure detail comes from tries made after today's update.</p>";
     const seen=pat.list.filter(x=>x.n>=4);if(seen.length)box.insertAdjacentHTML("beforeend","<h4>Playing patterns in your pieces</h4><div class='tw'><table><tr><th>Pattern</th><th>Notes played</th><th>Correct</th></tr>"+seen.map(x=>"<tr><td>"+x.name+"</td><td>"+x.n+"</td><td>"+pct(x.score)+"</td></tr>").join("")+"</table></div>");
     box.querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>run(list[b.dataset.i].action,data));
