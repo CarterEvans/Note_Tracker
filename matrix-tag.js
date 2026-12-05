@@ -257,7 +257,7 @@ const matrixTag=(()=>{
         if(quick&&b===d&&step(a-b)&&step(c-b)&&Math.sign(a-b)!==Math.sign(c-b)){add(a>b?"turn":"invTurn",i,4);i+=4;continue}
         if(quick&&one(i+4)&&a===c&&c===m(i+4)&&step(b-a)&&step(d-a)&&Math.sign(b-a)!==Math.sign(d-a)){add(b>a?"turn":"invTurn",i,5);i+=5;continue}}
       /* mordent: main, the note above (upper) or below (lower), main again, the first two quick */
-      if(one(i)&&one(i+1)&&one(i+2)&&m(i)===m(i+2)&&step(m(i+1)-m(i))&&len(i)<=.5&&len(i+1)<=.5&&len(i+2)>=1.5*len(i)){add(m(i+1)>m(i)?"upperMordent":"lowerMordent",i,3);i+=3;continue}
+      if(one(i)&&one(i+1)&&one(i+2)&&m(i)===m(i+2)&&step(m(i+1)-m(i))&&(len(i)<=.5&&len(i+1)<=.5||gs[i+1].t-gs[i].t<=200&&gs[i+2].t-gs[i+1].t<=200)&&len(i+2)>=1.5*len(i)){add(m(i+1)>m(i)?"upperMordent":"lowerMordent",i,3);i+=3;continue}
       /* Schleifer: two or three quick notes sliding by step into a longer one */
       for(const k of[3,2]){if([...Array(k+1)].every((_,q)=>one(i+q))&&[...Array(k)].every((_,q)=>len(i+q)<=.4&&step(m(i+q+1)-m(i+q))&&Math.sign(m(i+q+1)-m(i+q))===Math.sign(m(i+1)-m(i)))&&len(i+k)>=1.5*len(i)){n=k+1;break}n=0}
       if(n){add("schleifer",i,n);i+=n;continue}
@@ -283,7 +283,8 @@ const matrixTag=(()=>{
         /* boogie-woogie: root, 3rd, 5th, 6th, flat 7th of one root (taken from the notes themselves: the line may be all there is) */
         const pcs=S.map(g=>g.ms[0]%12),pset=new Set(pcs);let boogieRoot=null;
         if(S.length>=6)for(const r of[S[0].ms[0]%12,...pset]){const rel2=new Set(pcs.map(p=>(p-r+12)%12));if([...rel2].every(x=>[0,4,7,9,10].includes(x))&&rel2.has(9)&&rel2.has(10)&&rel2.has(0)){boogieRoot=r;break}}
-        if(boogieRoot!==null){add("boogie",gs.indexOf(S[0]),S.length);out[out.length-1].root=boogieRoot}
+        if(boogieRoot===null&&S.length>=8){const rr=S.map(rel).filter(x=>x!==null);if(rr.length>=S.length*.8&&rr.filter(x=>[0,4,7,9,10].includes(x)).length>=rr.length*.85&&rr.includes(9)&&rr.includes(10))boogieRoot=-1}
+        if(boogieRoot!==null){add("boogie",gs.indexOf(S[0]),S.length);if(boogieRoot>=0)out[out.length-1].root=boogieRoot}
         else if(beat&&varied)add("walking",gs.indexOf(S[0]),S.length);
         const and=S.filter(g=>{const x=((g.t-gs[0].t)/unit)%2;return Math.abs(x-1)<.25}).length;
         if(and>=S.length*.5&&S.map(rel).every(x=>x===0||x===7))add("tumbao",gs.indexOf(S[0]),S.length)}
@@ -404,8 +405,8 @@ const matrixTag=(()=>{
         const under=new Set(chords.filter(c=>c._r.end>=t1&&c._r.start<=t2).map(c=>c.root+c.type)).size;
         f.ostinato.push({hand:h,kind:left&&o.notes>=4&&under>=2&&span>=8?"groundBass":!left&&o.notes>=3?"riff":"ostinato",notes:o.notes,reps:o.reps})}}
     /* chords: two going back and forth (vamp), or a longer progression played again */
-    const ks=chords.map(c=>c.root+c.type);for(const L of[2,3,4]){if(f.progression)break;for(let i=0;i+2*L<=ks.length;i++){let r=1;while(i+(r+1)*L<=ks.length&&eqA(ks.slice(i,i+L),ks.slice(i+r*L,i+(r+1)*L)))r++;
-      if(r>=2&&new Set(ks.slice(i,i+L)).size===L){f.progression={kind:L===2?"vamp":"progRepeat",chords:L,reps:r,degrees:chords.slice(i,i+L).map(c=>c.deg),names:chords.slice(i,i+L).map(c=>chordSym(c))};break}}}
+    const played=chords.filter(c=>!c.implied),ks=played.map(c=>c.root+c.type);for(const L of[2,3,4]){if(f.progression)break;for(let i=0;i+2*L<=ks.length;i++){let r=1;while(i+(r+1)*L<=ks.length&&eqA(ks.slice(i,i+L),ks.slice(i+r*L,i+(r+1)*L)))r++;
+      if(r>=2&&new Set(ks.slice(i,i+L)).size===L){f.progression={kind:L===2?"vamp":"progRepeat",chords:L,reps:r,degrees:played.slice(i,i+L).map(c=>c.deg),names:played.slice(i,i+L).map(c=>chordSym(c))};break}}}
     return f}
   const formText=f=>{if(!f)return"";const parts=[];
     for(const m of f.motifs){const u=Object.entries(m.uses).map(([k,n])=>FORM_NAMES[k]+(n>1?" ×"+n:"")).join(", ");parts.push((m.hand==="L"?"LH":"RH")+" motif ("+m.notes+" notes) ×"+m.count+(u?": "+u:""))}
