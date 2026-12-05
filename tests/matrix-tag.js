@@ -92,6 +92,7 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   {const ns=[];[[60,64,67],[60,65,69],[59,62,67],[60,64,67],[57,60,64],[60,65,69]].forEach((ch,i)=>{ch.forEach(m2=>ns.push(N(i*600,m2+12)));ns.push(N(i*600+3,[48,45,43,48,45,41][i],1))});want("continuo",form(ns).between.texture,"continuo")}
   {const ns=[];[0,2,4,5,7,9].forEach((d,i)=>{ns.push(N(i*600,72+d));ns.push(N(i*600+2,48-d,1))});want("contrary motion",form(ns).between.motion,"contrary")}
   {const ns=[];[0,2,4,5,7,9].forEach((d,i)=>{ns.push(N(i*600,72+d));ns.push(N(i*600+2,48+d,1))});want("octaves",form(ns).between.motion,"octaves")}
+  {const ns=[];for(let q=0;q<8;q++)[60,64,67].forEach(m2=>ns.push(N(q*600,m2)));want("one chord repeated is not a riff",form(ns).ostinato.length,0)}
   want("form text",/sequence/.test(T.formText(form(seqR([60,64,62,67, 62,66,64,69, 72,68,70,65, 60])))),true);
   /* 10. random playing never throws */
   for(let k=0;k<300;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[150,300,600,900][Math.random()*4|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*5,36+(Math.random()*50|0),Math.random()<.4?1:0))}
