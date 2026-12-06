@@ -20,13 +20,25 @@ const learn=(()=>{
      step or the one before is a doubling, not a mistake, and is left out. other: the other hand's notes of the measure */
   const octaveOf=(m,near)=>m<60&&near.some(n=>n.staff>1&&n.midi!==m&&(n.midi-m)%12===0&&Math.abs(n.midi-m)<=24);
   function follower(notes,{wait=()=>true,now=()=>noteTime(),on=()=>{},done=()=>{}}={}){
-    const st=steps(notes);let i,got,log,back,jump,rs=null;
-    function reset(){i=0;got=new Map();jump=null;back={};log=st.map(()=>({time:null,first:null,wrong:[],missed:false,hands:{}}))}
+    const st=steps(notes);let i,got,log,back,jump,rs=null,fwd=[];
+    function reset(){i=0;got=new Map();jump=null;back={};fwd=[];log=st.map(()=>({time:null,first:null,wrong:[],missed:false,hands:{}}))}
     reset();
     const has=(k,m)=>st[k]&&st[k].notes.some(n=>n.midi===m);
-    function accept(m,t){const s=st[i],l=log[i];for(const n of s.notes)if(n.midi===m){got.set(n,t);const h=n.staff>1?"L":"R";if(l.hands[h]===undefined)l.hands[h]=t;on("ok",n)}
+    function accept(m,t){fwd=[];const s=st[i],l=log[i];for(const n of s.notes)if(n.midi===m){got.set(n,t);const h=n.staff>1?"L":"R";if(l.hands[h]===undefined)l.hands[h]=t;on("ok",n)}
       if(l.first===null){l.first=t;on("onset",{s,t,k:i})}if(s.notes.every(n=>got.has(n))){l.time=t;i++;got=new Map();on("step",st[i])}}
     const finish=complete=>{const r={steps:st,log,back,reached:i,complete};reset();done(r)};
+    function moveOn(m,t){fwd.push({m,t});if(fwd.length>6)fwd.shift();
+      const hit=ahead();if(!hit)return false;const old=i;for(const b of hit.use.slice(0,-1)){const w=log[old].wrong,x=w.lastIndexOf(b.m);if(x>=0)w.splice(x,1)}
+      for(let j=old;j<hit.k;j++)log[j].missed=true;i=hit.k;got=new Map();const B=hit.use;fwd=[];on("ahead",{to:st[i],from:st[old],midis:B.map(b=>b.m)});
+      for(const b of B){if(i>=st.length)break;if(!st[i].notes.some(n=>n.midi===b.m&&!got.has(n))){log[i].missed=true;i++;got=new Map();on("step",st[i]);if(!st[i])break}accept(b.m,b.t)}
+      if(i>=st.length)finish(true);return true}
+    /* the latest notes (newest last) read in order as steps k, k+1… a step may be partial before moving on */
+    function ahead(){for(let n=Math.min(fwd.length,4);n>=2;n--){const B=fwd.slice(-n);
+        for(let k=i+1;k<=i+2&&k<st.length;k++){let j=k,g=new Set(),ok=true,steps=1;
+          for(const b of B){if(st[j]&&st[j].notes.some(x=>x.midi===b.m&&!g.has(x.midi))){g.add(b.m);continue}
+            if(g.size&&st[j+1]&&st[j+1].notes.some(x=>x.midi===b.m)){j++;steps++;g=new Set([b.m]);continue}ok=false;break}
+          if(ok)return{k,use:B}}}
+      return null}
     return{steps:st,reset,
       current:()=>st[i],
       note(m){const t=now();let s=st[i];if(!s)return;
@@ -39,9 +51,14 @@ const learn=(()=>{
         if(jump&&(has(jump.to,m)&&!jump.whole||jump.whole&&has(jump.to+1,m))){const k=jump.whole?jump.to+1:jump.to,left=st[i].m;back[left]=(back[left]||0)+1;
           for(const e of jump.marks)e.splice(e.indexOf(jump.note),1);i=k;got=new Map();on("back",st[k],left);if(jump.whole)log[jump.to].time=jump.t;else got.set(st[k].notes.find(n=>n.midi===jump.note),jump.t);jump=null;accept(m,t);if(i>=st.length)finish(true);return}
         if(s.notes.some(n=>n.midi===m&&!got.has(n))){jump=null;accept(m,t);if(i>=st.length)finish(true);return}
-        if(s.notes.some(n=>n.midi===m))return;
+        if(s.notes.some(n=>n.midi===m)){moveOn(m,t);return}
         if(octaveOf(m,[...s.notes,...(st[i-1]?st[i-1].notes:[])]))return;
         if(i>1&&has(0,m)){rs={m,t};return}
+        /* you moved on without every written note (Carter, 2026-12-06: playing your own version of a song, a chord with a
+           note left out or changed, kept the app waiting and every later chord counted wrong). When the notes played since
+           it got stuck read as the next steps (at least 2 of them, in order, chords allowed to be partial), it moves there:
+           the notes left out are marked missed and those 2 notes are not wrong. A single stray note never moves it. */
+        if(moveOn(m,t))return;
         const l=log[i];l.wrong.push(m);on("wrong",{midi:m,m:s.m,at:s.notes[0].rel});
         jump=null;for(let k=i;k>=0;k--)if((k===0||st[k-1].m!==st[k].m)&&k<i&&has(k,m)){jump={to:k,note:m,t,whole:st[k].notes.length===1,marks:[l.wrong]};break}
         if(!wait()){let k=-1;for(let j=i+1;j<=i+3;j++)if(has(j,m)){k=j;break}
@@ -339,6 +356,8 @@ const learn=(()=>{
     f=follower(tl.notes,{wait:c.wait,
       on:(kind,x,from)=>{if(kind==="onset"){if(ctx.onset)ctx.onset(x);return}const live=!ctx.live||ctx.live();if(kind==="ok"){accompany(x);if(live){colorNote(ctx.view,x,"#1a9c58");painted.push(x)}}else if(kind==="wrong"){if(live){ghost(ctx.view,{...x,rel:x.at},s.hand);ctx.msg("✗ "+noteName(x.midi))}}
         /* went back to an earlier spot: clear the marks so only the new try shows (Carter, 2026-12-04) */
+        /* moved on past notes you left out: take back the wrong-note marks of the notes that turned out right */
+        else if(kind==="ahead"){if(ctx.view&&ctx.view.ghosts){ctx.view.ghosts=ctx.view.ghosts.filter(g=>!(x.midis.includes(g.midi)&&(g.m===x.from.m||g.m===x.to.m)));redrawGhosts(ctx.view)}point(x.to)}
         else if(kind==="back"){paintMeasures(ctx.view,[]);if(from-x.m<=SMALL)clearFrom(x);else clearNotes();ctx.msg("Going again from measure "+(x.m+1)+".")}else{ctx.msg("");point(x)}},
       done:r=>{if(!r)return;const run=judge(r),list=load();list.push({date:Date.now(),...s,...run});keep(list);runs++;last={run,s,base:tl.base};
         /* started over part way: wipe the old run's marks so the sheet shows only the new try (Carter, 2026-12-04) */
