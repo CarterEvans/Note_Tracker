@@ -49,6 +49,53 @@ const timingPlace=(()=>{
   function picker(src,bpm,onPick){const L=bpms(src);if(!L.length)return"<span>No timing logged for this yet. Play it with the metronome and live placement on.</span>";
     const cur=L.some(x=>Math.abs(x.bpm-bpm)<.05)?bpm:L[L.length-1].bpm;
     return`<label>Average at <select class="tp-bpm">${L.map(x=>`<option value="${x.bpm}"${Math.abs(x.bpm-cur)<.05?" selected":""}>${x.bpm} BPM (${x.tries} tr${x.tries>1?"ies":"y"})</option>`).join("")}</select></label>`}
-  return{smallest,grid,place,noteKey,log,bpms,averages,marks,liveMark,picker,load,KEY};
+  /* ---- own pace (no metronome; Carter, 2026-12-06): your tempo from a line fitted through your notes ----
+     Each step you start (a note or chord) is a point: where it is written (beats) against when you played it (ms). Over
+     the last 8 points the best straight line's slope is your tempo (ms per beat) and each point's distance off the line
+     is how early or late it was. Points more than 80 ms off are set aside and the line fitted again, so notes played off
+     proportion are marked without bending the tempo. A point's verdict is final once 3 newer points exist (only they
+     tell one late note from the start of a slow-down). A jump in the piece or a long pause starts a new fit. When the
+     tempo of a stretch played in proportion differs from the stretch before by 5% or more, that is a tempo change. */
+  const WIN=8,AFTER=3,OUT=80,MINPTS=4,CHANGE=.05;
+  function fit(P){const n=P.length;if(n<2)return null;const mx=P.reduce((t,p)=>t+p.at,0)/n,my=P.reduce((t,p)=>t+p.t,0)/n;let sxx=0,sxy=0;
+    for(const p of P){sxx+=(p.at-mx)**2;sxy+=(p.at-mx)*(p.t-my)}if(sxx<1e-9)return null;const b=sxy/sxx;return b>0?{b,a:my-b*mx}:null}
+  /* fit, then set aside the note furthest off (when it is over 80 ms off, or well off compared with the rest) and fit again */
+  function robust(P){let f=fit(P),Q=P;if(!f)return null;
+    for(let pass=0;pass<2&&Q.length>3;pass++){const r=Q.map(p=>Math.abs(p.t-(f.a+f.b*p.at))),i=r.indexOf(Math.max(...r)),o=r.filter((_,j)=>j!==i).sort((a,b)=>a-b),med=o[o.length>>1]||0;
+      if(!(r[i]>OUT||(r[i]>30&&r[i]>3*med+10)))break;Q=Q.filter((_,j)=>j!==i);const g=fit(Q);if(!g)break;f=g}
+    return f}
+  function ownPace(tl){let pts=[],last=null,prevB=null,stretch=null;const finals=[],changes=[];
+    const res=(f,p)=>p.t-(f.a+f.b*p.at);
+    /* returns the updates to draw: [{notes, ms, msq, final}] */
+    function add(step,t,k){const out=[];
+      if(last){const want=prevB?prevB*Math.max(0,step.at-last.at):0;
+        if(k!==last.k+1||t-last.t>30000||(prevB&&t-last.t>Math.max(2*want,want+700))){pts=[];stretch=null}}
+      const p={at:step.at,t,k,m:step.m,notes:step.notes,done:false};pts.push(p);last=p;
+      const W=pts.slice(-WIN);if(W.length<MINPTS)return out;const f=robust(W);if(!f)return out;prevB=f.b;
+      out.push({notes:p.notes,ms:res(f,p),msq:f.b,final:false});
+      /* the point 3 back is now settled, judged with notes on both sides of it */
+      const q=pts[pts.length-1-AFTER];if(q&&!q.done){const i=pts.indexOf(q),W2=pts.slice(Math.max(0,i-(WIN-AFTER-1)),i+AFTER+1),g=robust(W2)||f;q.done=true;
+        /* judged against the notes before it and the notes after it as well: where the tempo turns (a slow-down starting),
+           one side still fits it, so it reads as a tempo change, not a late note */
+        const L=pts.slice(Math.max(0,i-(WIN-1)),i),Rt=pts.slice(i+1,i+AFTER+1),gl=L.length>=3?robust(L):null,gr=Rt.length>=3?robust(Rt):null;
+        let ms=res(g,q),best=g;for(const h of[gl,gr])if(h&&Math.abs(res(h,q))<Math.abs(ms)){ms=res(h,q);best=h}finals.push({notes:q.notes,ms,msq:best.b,m:q.m});out.push({notes:q.notes,ms,msq:best.b,final:true});
+        /* tempo change: a stretch played in proportion (every point near the line) whose tempo moved from the last one */
+        /* it is logged once the new tempo has settled (two stretches in a row within 2%), from where it started moving */
+        if(W2.every(x=>Math.abs(res(g,x))<=OUT)){
+          if(!stretch)stretch={b:g.b};
+          else if(Math.abs(g.b/stretch.b-1)>=CHANGE){if(!stretch.pend)stretch.pend={m:q.m};
+            if(stretch.lastB&&Math.abs(g.b/stretch.lastB-1)<.02){changes.push({m:stretch.pend.m,from:Math.round(60000/stretch.b),to:Math.round(60000/g.b)});stretch={b:g.b}}}
+          else stretch.pend=null;
+          if(stretch)stretch.lastB=g.b}}
+      return out}
+    /* where the music is: at your last note, gliding toward the next at your current tempo, never past the next note */
+    function pos(){if(!last)return null;if(!prevB)return last.at;const nx=tl.notes.find(n=>n.at>last.at+1e-6),cap=nx?nx.at:last.at;return Math.min(cap,last.at+(performance.now()-last.t)/prevB)}
+    /* the try's average tempo, rounded to 5 BPM (exact BPM can't repeat at your own pace) */
+    function bpm(){const L=finals.map(x=>x.msq).sort((a,b)=>a-b);if(!L.length)return null;return Math.round(60000/L[L.length>>1]/5)*5}
+    return{add,pos,bpm,finals,changes,tl,get msq(){return prevB}}}
+  function logOwn(src,o,g){const b=o.bpm();if(!b||!o.finals.length)return null;const list=[];for(const f of o.finals)for(const n of f.notes)list.push({n,ms:f.ms});log(src,b,list,g);
+    if(o.changes.length){const d=load();if(d[src]){d[src].chg=(d[src].chg||[]).concat(o.changes.map(c=>({...c,t:Date.now(),bpm:b}))).slice(-100);store(d)}}
+    return b}
+  return{smallest,grid,place,noteKey,log,bpms,averages,marks,liveMark,picker,load,KEY,ownPace,logOwn,fit,robust};
 })();
 window.timingPlace=timingPlace;

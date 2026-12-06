@@ -1,0 +1,31 @@
+/* Checks own-pace timing (Carter, 2026-12-06): with no metronome the tempo comes from a line fitted through your notes,
+   a note played off proportion is marked early/late without bending the tempo, a slow-down played in proportion is a
+   tempo change (not late notes), and on the practice screen Placement copies, the playhead and the log work at your
+   own pace. Run with: OSMD=<path to opensheetmusicdisplay.min.js 1.8.9> node tests/own-pace.js (needs Playwright). */
+const fs=require('fs'),path=require('path'),{chromium}=require('playwright');const ROOT=path.join(__dirname,'..');const bad=[];
+{const sb={window:{},localStorage:{_:{},getItem(k){return this._[k]||null},setItem(k,v){this._[k]=v}},performance:{now:()=>0}};
+ const TP=new Function('window','localStorage','performance',fs.readFileSync(path.join(ROOT,'timing-place.js'),'utf8')+';return timingPlace')(sb.window,sb.localStorage,sb.performance);
+ const tl={notes:Array.from({length:40},(_,i)=>({at:i*.5}))};
+ const run=times=>{const o=TP.ownPace(tl),fin=[];times.forEach((t,i)=>{for(const u of o.add({at:i*.5,m:Math.floor(i/6),notes:[{i}]},t,i))if(u.final)fin.push([u.notes[0].i,Math.round(u.ms),60000/u.msq])});return{fin,chg:o.changes,bpm:o.bpm()}};
+ let t=[];for(let i=0;i<20;i++)t.push(1000+i*300+(i===8?90:0));const a=run(t),n8=a.fin.find(x=>x[0]===8);
+ if(!n8||Math.abs(n8[1]-90)>15)bad.push("a note 90 ms late should read about 90 ms late: "+JSON.stringify(n8));
+ if(a.fin.some(x=>x[0]!==8&&Math.abs(x[1])>15))bad.push("its neighbours should read on time: "+JSON.stringify(a.fin));
+ if(a.bpm!==100||a.chg.length)bad.push("steady 100 BPM: "+a.bpm+" "+JSON.stringify(a.chg));
+ t=[];let c=1000;for(let i=0;i<30;i++){t.push(c);c+=i<12?300:353}const b=run(t);
+ if(b.fin.some(x=>Math.abs(x[1])>20))bad.push("a slow-down in proportion shouldn't read as late notes: "+JSON.stringify(b.fin));
+ if(b.chg.length!==1||b.chg[0].from!==100||Math.abs(b.chg[0].to-85)>1)bad.push("slow-down 100→85 should be one tempo change: "+JSON.stringify(b.chg))}
+(async()=>{const br=await chromium.launch();const p=await br.newPage({viewport:{width:1300,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.route('https://cdn.jsdelivr.net/**',rt=>/opensheetmusicdisplay/.test(rt.request().url())&&process.env.OSMD?rt.fulfill({path:process.env.OSMD}):rt.fulfill({status:404,body:''}));
+await p.route('http://app.test/**',async rt=>{const f=path.join(ROOT,decodeURIComponent(new URL(rt.request().url()).pathname));try{await rt.fulfill({path:f})}catch(e){await rt.fulfill({status:404,body:''})}});
+await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1500);
+await p.evaluate(async()=>{localStorage.removeItem("pianoTimingLog");localStorage.removeItem("prPrefs");await music.goTo("minuet",{hand:"right",from:1,to:4,speed:100})});
+await p.click('#pr-open');await p.waitForTimeout(2500);
+const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id),out={bad:[]},w=ms=>new Promise(r=>setTimeout(r,ms)),ch=(id,v)=>{q(id).checked=v;q(id).dispatchEvent(new Event("change"))};
+  ch("metro2",false);ch("spot2",false);ch("tpl",true);q("go").click();await w(100);
+  const score=parseScore(library.get("minuet").xml),st=learn.follower(buildTimeline(score,{from:0,to:3,hand:"right"}).notes).steps;
+  let seen=false;for(let k=0;k<st.length;k++){for(const n of st[k].notes)practice.play(n.midi,60);await w(Math.round((st[k+1]?st[k+1].at-st[k].at:1)*600));const ph=document.querySelector("#songStage .playhead");if(ph&&!ph.hidden)seen=true}
+  out.heads=document.querySelectorAll("#songStage .tmHead").length;out.playhead=seen;q("go").click();await w(200);out.msg=q("live-msg").textContent;
+  const d=JSON.parse(localStorage.getItem("pianoTimingLog")||"{}");out.keys=Object.keys(d);out.bpms=d["own:piece:minuet"]?Object.keys(d["own:piece:minuet"].b):[];
+  if(!out.heads)out.bad.push("no placement copies at own pace");if(!seen)out.bad.push("no playhead at own pace");if(!out.bpms.length)out.bad.push("nothing logged at own pace");else if(Math.abs(+out.bpms[0]-100)>10)out.bad.push("played at 100 BPM, logged "+out.bpms[0]);
+  return out});
+console.log(JSON.stringify({unit:bad,r,errs}));await br.close();process.exit(bad.length||r.bad.length||errs.length?1:0)})();
