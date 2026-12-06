@@ -267,7 +267,7 @@ function drawTiming(view,t){
     /* snapped to the grid (1/8 of the piece's smallest division) and stopped at the edge (timing-place.js) */
     const pl=t.grid&&window.timingPlace?timingPlace.place(t.q,t.grid):{q:t.q,past:false};
     const X1=X0+pl.q*ppq,kind=Math.abs(t.off)<=30?"ok":t.off<0?"early":"late";
-    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+(t.live?" (this try)":" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":""))+(pl.past?" · past the edge, shown at the edge":"")+(t.pastN?" · "+t.pastN+" tr"+(t.pastN>1?"ies":"y")+" past the edge":"")+(t.desc&&!t.live?"\n"+t.desc:"");
+    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+(t.live?" (this try)":" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":""))+(pl.past?" · past the edge, shown at the edge":"")+(t.pastN?" · "+t.pastN+" tr"+(t.pastN>1?"ies":"y")+" past the edge":"")+(t.slips&&!t.live?" · "+t.slips+" slip"+(t.slips>1?"s":"")+" (one-offs, counted only a little)":"")+(t.desc&&!t.live?"\n"+t.desc:"");
     /* a copy of the note, on its own line or space, moved sideways in proportion to how early or late it was (Carter) */
     /* on the line or space the score writes it (a written A♭ sits on A, not G♯; Carter, 2026-12-06) */
     const bar=view.score.measures[t.m],sp=t.sp?{d:t.sp.o*7+"CDEFGAB".indexOf(t.sp.l)}:spell(t.midi,bar.fifths||0),clef=(bar.clefs||[]).filter(c=>c.staff===staff&&c.at<=t.rel+.01).pop(),tl=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
