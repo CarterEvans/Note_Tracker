@@ -1,0 +1,34 @@
+/* Checks Free play sheet music (Carter, 2026-12-06): time signature guessed from the playing (incl. 6/8), the metronome's
+   tempo and time signature used as they are, a one-tap fix that redraws and is kept, and the sheet drawn after a piece.
+   Run with: node tests/free-sheet.js */
+const {chromium}=require('playwright');const path=require('path');const ROOT=path.join(__dirname,'..');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.route('https://cdn.jsdelivr.net/**',rt=>rt.fulfill({status:404,body:''}));
+await p.route('http://app.test/**',async rt=>{const f=path.join(ROOT,decodeURIComponent(new URL(rt.request().url()).pathname));try{await rt.fulfill({path:f})}catch(e){await rt.fulfill({status:404,body:''})}});
+await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1500);
+const r=await p.evaluate(async()=>{const A=timeRead.analyse,bad=[],out={},N=(t,midi,dur,v=60,left=0)=>({t,midi,dur,v,left});
+  /* 6/8: dotted-quarter beats at 80 BPM (750 ms), eighths in threes, first of each bar louder */
+  {const ns=[];for(let i=0;i<36;i++)ns.push(N(i*250,60+(i%3)*4,230,i%6===0?90:i%3===0?70:50));const a=A(ns,[]);out.c68=[a.sig,a.bpm,a.meter];
+    if(a.sig!=="6/8")bad.push("6/8 not found: "+JSON.stringify(out.c68));else if(Math.abs(a.bpm-80)>4)bad.push("6/8 tempo should be the dotted quarter (80): "+a.bpm)}
+  /* 3/4 stays 3/4; forcing 4/4 and 6/8 */
+  {const ns=[];for(let i=0;i<24;i++)ns.push(N(i*600,60,550,i%3?50:85));const a=A(ns,[]);out.c34=a.sig;if(a.sig!=="3/4")bad.push("3/4: "+a.sig);
+    const f=A(ns,[],{meter:4});if(f.sig!=="4/4"||!f.forced)bad.push("forcing 4/4: "+f.sig);
+    const g=A(ns,[],{meter:"6/8"});if(g.sig!=="6/8")bad.push("forcing 6/8: "+g.sig);
+    const sh=timeRead.sheet(ns,[],a);out.sh=[sh.beats,sh.den,sh.ev.length];if(sh.beats!==3||sh.den!==4||sh.ev.length!==48)bad.push("sheet events for 3/4: "+out.sh)}
+  /* metronome on: its tempo and time signature as they are, even with no accents and a little rushing */
+  {const ns=[];for(let i=0;i<16;i++)ns.push(N(100+i*500-(i%2?20:0),62,450,60));const a=A(ns,[],{metro:true,bpm:120,beats:3,t0:100});out.metro=[a.sig,a.bpm,a.metro];
+    if(a.sig!=="3/4"||a.bpm!==120||!a.metro)bad.push("metronome on should use its 120 BPM 3/4: "+out.metro)}
+  /* through Free play: a piece played, then 8 s of silence ends it and the sheet shows */
+  go("free");await new Promise(r=>setTimeout(r,300));const t0=performance.now();
+  const notes=[];for(let i=0;i<24;i++)notes.push({t:t0+i*600,midi:60+(i%3?4:0),left:0,dur:550,v:i%3?50:85});
+  matrixTag.hear(notes,{src:"free",bpm:100,auto:true});matrixTag.end();await new Promise(r=>setTimeout(r,200));
+  const el=document.querySelector("#mxRead .sh");out.head=el&&el.querySelector(".fpSheetHead")?el.querySelector(".fpSheetHead").innerText:"";
+  out.svg=el?el.querySelectorAll(".fpSheet svg ellipse").length:0;if(!/3\/4/.test(out.head)||!out.svg)bad.push("no sheet after the piece: "+out.head+" "+out.svg);
+  /* one tap to correct: 6/8 */
+  const b68=el&&el.querySelector('[data-sig="6/8"]');if(b68){b68.click();await new Promise(r=>setTimeout(r,100))}
+  out.head2=(document.querySelector("#mxRead .fpSheetHead")||{}).innerText||document.querySelector("#mxRead .sh").innerHTML.slice(0,200);if(!/6\/8/.test(out.head2)||!/your choice/.test(out.head2))bad.push("tapping 6/8 didn't redraw: "+out.head2);
+  const kept=JSON.parse(localStorage.getItem("mxPassages")||"[]").pop();out.kept=kept&&kept.meterFix;if(out.kept!=="6/8")bad.push("the choice wasn't kept with the piece: "+out.kept);
+  const auto_=document.querySelector('#mxRead [data-sig=""]');if(auto_){auto_.click();await new Promise(r=>setTimeout(r,100))}
+  out.head3=(document.querySelector("#mxRead .fpSheetHead")||{}).innerText||"";if(!/3\/4/.test(out.head3))bad.push("back to the app's guess: "+out.head3);
+  return{bad,out}});
+console.log(JSON.stringify({...r,errs}));await b.close();process.exit(r.bad.length||errs.length?1:0)})();

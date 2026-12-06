@@ -35,6 +35,8 @@ const timeRead=(()=>{
       if(best!==null)P=Math.max(P0*.5,Math.min(P0*2,P*.5+(b-last)*.5));
       beats.push(b);last=b}
     return beats}
+  /* the time at a position in beats (the inverse of posOf) */
+  function timeAt(beats,p){const n=beats.length;if(p<=0)return beats[0]+p*(beats[1]-beats[0]);if(p>=n-1)return beats[n-1]+(p-n+1)*(beats[n-1]-beats[n-2]);const k=Math.floor(p);return beats[k]+(p-k)*(beats[k+1]-beats[k])}
   /* a time in beats from the first beat (between beats by straight line; past the end at the last beat length) */
   function posOf(beats){const n=beats.length,lastP=n>1?beats[n-1]-beats[n-2]:500;
     return t=>{if(t<=beats[0])return(t-beats[0])/(n>1?beats[1]-beats[0]:lastP);if(t>=beats[n-1])return n-1+(t-beats[n-1])/lastP;
@@ -67,8 +69,18 @@ const timeRead=(()=>{
     const endT=Math.max(...notes.map(n=>n.t+(n.dur||0)));
     let P0=opt.bpm?60000/opt.bpm:null;
     if(!P0){const b=window.matrixTag&&matrixTag.detectBpm?matrixTag.detectBpm(on):null;P0=b?60000/b:Math.max(250,Math.min(1500,median(on.slice(1).map((t,i)=>t-on[i]).filter(g=>g>80))*2||600))}
-    const beats=beatsOf(on,P0,endT),pos=posOf(beats);
-    const tempo=beats.slice(1).map((b,i)=>Math.round(60000/(b-beats[i])*10)/10);
+    /* the metronome was on: its tempo and time signature as they are, beats on its grid (Carter, 2026-12-06) */
+    const force=opt.meter||(opt.metro&&opt.beats?(opt.beats===6?"6/8":opt.beats):null);
+    let beats;if(opt.metro&&opt.bpm&&opt.t0!=null){const Pm=60000/opt.bpm*(force==="6/8"?1.5:1);beats=[];for(let b=opt.t0;b<=endT+Pm;b+=Pm)if(b>=on[0]-Pm)beats.push(b);if(beats.length<2)beats=beatsOf(on,P0,endT)}
+    else beats=beatsOf(on,P0,endT);
+    /* compound time (6/8): presses between beats fall on thirds rather than halves */
+    const thirds=bs=>{const ps=posOf(bs);let t3=0,t2=0;for(const t of on){const f=ps(t)%1;if(Math.abs(f-1/3)<.07||Math.abs(f-2/3)<.07)t3++;else if(Math.abs(f-.5)<.07)t2++}return{t3,t2}};
+    if(force==="6/8"&&!opt.metro){/* a fast beat is the eighth note: follow the dotted quarter instead */
+      const P=median(beats.slice(1).map((b,i)=>b-beats[i]));if(P&&60000/P>140)beats=beatsOf(on,P*3,endT)}
+    /* 6/8 picked by hand over a beat that is the quarter (no threes between beats): the dotted quarter is 1.5 of them */
+    if(force==="6/8"&&!opt.metro){const c=thirds(beats);if(c.t3<Math.max(2,c.t2)){const nb=[];for(let p=0;p<=beats.length-1+1e-9;p+=1.5)nb.push(timeAt(beats,p));if(nb.length>=2)beats=nb}}
+    let pos=posOf(beats);
+    const tempoOf=()=>beats.slice(1).map((b,i)=>Math.round(60000/(b-beats[i])*10)/10);let tempo=tempoOf();
     /* downbeats: velocity on each beat (main), chord changes (extra evidence) */
     const vs=all.map(g=>g.v).filter(v=>v>0),vMed=median(vs),vSd=Math.max(4,sd(vs));
     const accent=beats.map((b,k)=>{const P=k+1<beats.length?beats[k+1]-b:beats[k]-beats[k-1]||P0;let best=null;
@@ -79,10 +91,20 @@ const timeRead=(()=>{
       accent.forEach((a,k)=>{if(k<p&&k>0&&false)return;if((k-p)%m===0&&k>=p){D.push(a);if(chg.has(k))cD++}else{O.push(a);if(chg.has(k))cO++}});
       if(D.length<2)continue;const chW=(D.length?cD/D.length:0)-(O.length?cO/O.length:0);
       const s=(hasVel?(mean(D)-mean(O))/vSd:0)+.5*chW;cand.push({m,p,s})}
+    const fm=force==="6/8"?2:+force||0;if(fm)for(let i=cand.length-1;i>=0;i--)if(cand[i].m!==fm)cand.splice(i,1);
+    if(fm&&!cand.length){meter=fm}
     if(cand.length){cand.sort((a,b)=>b.s-a.s);let best=cand[0];
       /* 4 over 2 when 4 explains the accents nearly as well (bars of 4 are the more common reading) */
       if(best.m===2){const f=cand.find(c=>c.m===4&&c.p%2===best.p&&c.s>=best.s*.85);if(f)best=f}
-      if(best.s>.15){meter=best.m;phase=best.p;conf=r1(best.s)}}
+      if(fm){meter=fm;phase=opt.metro?0:best.s>.15?best.p:0;conf=fm?9:r1(best.s)}else if(best.s>.15){meter=best.m;phase=best.p;conf=r1(best.s)}}
+    let sig=meter+"/4";
+    /* 3/4 or 6/8 from the same six eighths: in 6/8 the 4th eighth (half way through the bar) is the second strong one,
+       in 3/4 beats 2 and 3 are. Then the beat becomes the dotted quarter (1.5 of the followed beats). */
+    if(!fm&&meter===3&&hasVel){const vAt=p=>{const t=timeAt(beats,p),P=(beats[1]-beats[0])||P0;let best=null;for(const g of all)if(Math.abs(g.t-t)<=.12*P&&(!best||Math.abs(g.t-t)<Math.abs(best.t-t)))best=g;return best?best.v:null};
+      const mid=[],sides=[];for(let k=phase;k+3<=beats.length-1;k+=3){const m_=vAt(k+1.5),a2=vAt(k+1),a3=vAt(k+2);if(m_!=null&&a2!=null&&a3!=null){mid.push(m_);sides.push(a2,a3)}}
+      if(mid.length>=3&&mean(mid)-mean(sides)>=.5*vSd){const nb=[];for(let p=phase%1.5;p<=beats.length-1+1e-9;p+=1.5)nb.push(timeAt(beats,p));
+        if(nb.length>=2){beats=nb;pos=posOf(beats);tempo=tempoOf();meter=2;phase=0;sig="6/8";conf=r1(Math.max(conf,(mean(mid)-mean(sides))/vSd))}}}
+    if(force==="6/8")sig="6/8";else if(!fm&&(meter===2||meter===4)){const c=thirds(beats);if(c.t3>=4&&c.t3>=1.5*c.t2){sig="6/8";if(meter===4){meter=2;phase%=2}}}
     const lastOn=on[on.length-1]+1,bars=[];for(let k=phase;k<beats.length&&beats[k]<=lastOn;k+=meter)bars.push(Math.round(beats[k]));
     const where=p=>{const k=p-phase,bar=Math.floor(k/meter);return{bar:bar+1,beat:r1(k-bar*meter+1)}};
     /* note values, rests and articulation, hand by hand */
@@ -125,16 +147,26 @@ const timeRead=(()=>{
     const barT=[];for(let k=phase;k+meter<beats.length;k+=meter)barT.push(Math.round(60000*meter/(beats[k+meter]-beats[k])));
     const changes=[];for(let i=1;i<barT.length;i++){const d=(barT[i]-barT[i-1])/barT[i-1];if(Math.abs(d)>=.05)changes.push({bar:i+1+(phase?1:0),from:barT[i-1],to:barT[i],pct:Math.round(d*100)})}
     return{v:1,beats:beats.map(Math.round),tempo,bpm:Math.round(median(tempo)||60000/P0),range:tempo.length?[Math.round(Math.min(...tempo)),Math.round(Math.max(...tempo))]:null,
-      meter,pickup:phase,conf,bars,barTempo:barT,changes,notes:out,rests,rolls,held,pedal:{events:pd.map(([t,d])=>[Math.round(t),d]),chords:pedChords,clashes},
+      meter,sig,forced:!!fm,metro:!!opt.metro,pickup:phase,conf,bars,barTempo:barT,changes,notes:out,rests,rolls,held,pedal:{events:pd.map(([t,d])=>[Math.round(t),d]),chords:pedChords,clashes},
       articulation:(()=>{const h=out.map(x=>x.held).filter(x=>x!=null);return h.length?{avg:Math.round(mean(h)),staccato:h.filter(x=>x<=60).length,legato:h.filter(x=>x>=90).length,n:h.length}:null})()}}
 
-  function text(a){if(!a)return"";const parts=[a.bpm+" BPM"+(a.range&&a.range[1]-a.range[0]>=4?" ("+a.range[0]+"–"+a.range[1]+")":""),a.meter+"/4"+(a.pickup?", pickup of "+a.pickup+" beat"+(a.pickup>1?"s":""):""),a.bars.length+" bar"+(a.bars.length===1?"":"s")];
+  function text(a){if(!a)return"";const parts=[a.bpm+" BPM"+(a.range&&a.range[1]-a.range[0]>=4?" ("+a.range[0]+"–"+a.range[1]+")":""),(a.sig||a.meter+"/4")+(a.pickup?", pickup of "+a.pickup+" beat"+(a.pickup>1?"s":""):""),a.bars.length+" bar"+(a.bars.length===1?"":"s")];
     const ch=a.changes.filter(c=>Math.abs(c.pct)>=8).slice(0,3);if(ch.length)parts.push(ch.map(c=>(c.pct>0?"speeds up":"slows down")+" at bar "+c.bar+" ("+(c.pct>0?"+":"")+c.pct+"%)").join(", "));
     if(a.rests.length)parts.push(a.rests.length+" rest"+(a.rests.length>1?"s":""));
     if(a.articulation)parts.push("notes held "+a.articulation.avg+"% of their value on average");
     if(a.rolls.length){const s=a.rolls.map(r=>r.spread);parts.push(a.rolls.length+" rolled chord"+(a.rolls.length>1?"s":"")+" ("+Math.round(median(s))+" ms typical spread)")}
     const p=a.pedal;if(p.chords.length)parts.push("pedal builds "+p.chords.map(c=>c.name).slice(0,4).join(", "));if(p.clashes.length)parts.push(p.clashes.length+" pedal clash"+(p.clashes.length>1?"es":"")+" ("+[...new Set(p.clashes.map(c=>c.kind))].join(", ")+")");
     return parts.join(" · ")}
-  return{analyse,text,nameOf,groupsOf,snap,valName};
+  /* sheet music for a finished piece (Carter, 2026-12-06): every press and release moved onto a steady beat with the
+     followed beats (so speeding up or slowing down doesn't change the note values), the first full bar starting a bar
+     line, ready for sheetRender(). notes as for analyse(), a = its result */
+  function sheet(input,ped,a){if(!a||!a.beats||a.beats.length<2)return null;const pos=posOf(a.beats),c=a.sig==="6/8",Q=500,unit=c?Q*1.5:Q,m=a.meter,ph=a.pickup||0;
+    const sh0=ph?m-ph:0,T=t=>Math.max(0,(pos(t)+sh0)*unit),ev=[];
+    for(const n of input){if(!n||n.midi==null)continue;const t=T(n.t);ev.push([t,1,n.midi,n.v||70]);if(n.dur!=null)ev.push([Math.max(t+1,T(n.t+n.dur)),0,n.midi])}
+    for(const[t,d]of ped||[])ev.push([T(t),2,d?1:0]);ev.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);
+    return{bpm:60000/Q,beats:c?6:m,den:c?8:4,ev,len:ev.length?ev[ev.length-1][0]+Q:Q,pickup:!!ph}}
+  /* how sure the guess is, in words */
+  const sure=a=>a.metro?"from the metronome":a.forced?"your choice":a.conf>=1?"fairly sure":a.conf>=.4?"a guess":"a rough guess";
+  return{analyse,text,nameOf,groupsOf,snap,valName,sheet,sure};
 })();
 window.timeRead=timeRead;

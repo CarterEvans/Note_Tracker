@@ -382,7 +382,7 @@ const patternLib=(()=>{
     /* counted only once the piece is over and analysed (matrix-tag.js end(); Carter, 2026-12-05) */
     if(plays.length){if(window.matrixTag&&matrixTag.holdPlays)matrixTag.holdPlays(plays);else if(window.stats&&stats.addPlays)stats.addPlays(plays)}
     /* and the pattern matrix's reading: chords, links and melody lines */
-    if(window.matrixTag)matrixTag.hear(use.map(n=>({t:n.t,midi:n.midi,left:n.left,dur:n.dur,v:n.v,ped:n.ped})),{src:ctx.src,bpm,auto:!!heard,fifths:ctx.fifths,beats:ctx.beats});
+    if(window.matrixTag)matrixTag.hear(use.map(n=>({t:n.t,midi:n.midi,left:n.left,dur:n.dur,v:n.v,ped:n.ped})),{src:ctx.src,bpm:ctx.metro?ctx.bpm:bpm,auto:!ctx.metro&&!!heard,fifths:ctx.fifths,beats:ctx.beats,metro:!!ctx.metro,grid:ctx.grid});
   }
 
   /* ---- scoring each pattern from saved first reads ---- */
