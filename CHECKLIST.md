@@ -361,3 +361,11 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] With the pedal: lifting it well after the new bass note is listed under **Pedal timing**.
 - [ ] After many tries across pieces, **Where in the beat** names note kinds you're often early/late on (e.g. off-beat notes, sixteenths, left hand), and **Progress at N BPM** lists the average distance off per day.
 - [ ] With **Feedback** on, start a section: a thin blue line runs through every note at the point it should be played. While you play, a coloured copy of each note you hit appears on its line or space exactly where you played it (left of the line = early, blue; right = late, orange; green within 30 ms; hover for the ms). When the try ends (or before you start), the copies move to your average timing for each note at that speed (hover shows the number of tries). Feedback off hides them.
+
+## 41. Timing placement: grid, edge, log per BPM, two buttons
+- [ ] Music practice, metronome on: turn on **⏱ Placement** (control bar) and play a section. A copy of each note you hit appears on its line or space, moved left (early) or right (late) in proportion to how far off you were, snapped to a grid of 1/8 of the piece's smallest note. Placement works without **Feedback** on.
+- [ ] Play one note very late (more than half a beat, or more than the piece's shortest note): its copy stops at the edge with a red ring and an arrow, and hovering it shows the exact ms and "past the edge".
+- [ ] Turn the metronome off: no copies appear (placement needs a set BPM). Nothing is logged.
+- [ ] Stop, then press **📊 Average**: Placement switches off, an "Average at … BPM" picker lists only the BPMs you've played this piece at, and each note's copy sits at your average for that BPM (hover: average ms, tries, how many went past the edge). Change the BPM in the picker: the copies move.
+- [ ] Press Start with the average view open: it closes. While playing, 📊 Average says to stop first.
+- [ ] Sight reading: the same ⏱ Placement and 📊 Average buttons sit next to Metronome; the average view covers retries of the current exercise.
