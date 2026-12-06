@@ -157,7 +157,7 @@ const practice=(()=>{
   }
   function save(){try{localStorage.setItem("prPrefs",JSON.stringify(Object.fromEntries(SAVED.map(([id,k])=>[id,q(id)[k]]))))}catch(e){}}
   /* live feedback off: the stage shows no colours (sheet highlights, measure marks, pressed keys stay neutral) */
-  function plain(){$("songStage").classList.toggle("nocolor",!q("live").checked);if(!q("live").checked&&view){clearMarks();if(!busy())learn.clear()}paint([...held.keys()])}
+  function plain(){$("songStage").classList.toggle("nocolor",!q("live").checked);try{timingMarks()}catch(e){}if(!q("live").checked&&view){clearMarks();if(!busy())learn.clear()}paint([...held.keys()])}
   function sync(){q("speed2").value=q("speed").value;q("metro2").checked=q("metro").checked;q("live2").checked=q("live").checked;q("size2").value=q("size").value;q("play2").value=q("play").value;document.querySelectorAll(".pr-bpm").forEach(e=>e.textContent=e.closest("#prKb")?Math.round(score.tempo*q("speed").value/100)+" BPM":q("speed").value+"% ("+Math.round(score.tempo*q("speed").value/100)+" BPM)")}
   function screen(stage){$("songSetup").hidden=stage;$("songStage").hidden=!stage}
   /* the sheet is drawn the first time the practice screen opens, when its size is known */
@@ -259,6 +259,16 @@ const practice=(()=>{
   function begin(){pass=0;$("prReview").innerHTML="";showReview(false);start()}
   /* a speed change starts the section again; the interrupted try isn't saved */
   function restart(){clearTimeout(loopTimer);loopTimer=null;if(next){next.cancel();next=null}if(run){run.cancel();run=null}begin()}
+  /* timing marks on the sheet (Carter): with feedback on, a line through each note where it should be played and a mark
+     where your average timing for it falls, from your tries of this section at this speed */
+  let tmLast=null;
+  function timingMarks(tl,s){if(tl)tmLast={tl,s};if(!view)return;if(!q("live").checked||!tmLast||!window.setTiming){if(window.setTiming)setTiming(view,[]);return}
+    const{tl:T,s:S}=tmLast,bpm=Math.round(T.base*S.speed/100*10)/10,msq=60000/bpm,by=new Map();
+    const hist=(window.stats&&stats.data?stats.data().songs:[]).filter(x=>x.piece===piece.id&&x.hand===S.hand&&x.from===S.from&&x.to===S.to&&x.notes&&x.bpm&&Math.abs(x.bpm-bpm)<.6);
+    if(window.timingStats)for(const r of hist)for(const n of timingStats.rows(r)){const k=n.m+"|"+n.hand+"|"+n.midi+"|"+Math.round((n.rel||0)*100);if(!by.has(k))by.set(k,[]);by.get(k).push(n.off)}
+    const seen=new Set(),list=[];for(const n of T.notes){const hand=n.staff>1?"L":"R",k=n.m+"|"+hand+"|"+n.midi+"|"+Math.round(n.rel*100);if(seen.has(k))continue;seen.add(k);
+      const o=by.get(k),off=o&&o.length?Math.round(o.reduce((a,b)=>a+b,0)/o.length):null;list.push({m:n.m,rel:n.rel,staff:n.staff>1?2:1,midi:n.midi,off,q:off==null?0:off/msq,n:o?o.length:0})}
+    setTiming(view,list)}
   function idle(){learn.bgStop();q("go").textContent="▶ Start";q("beat").textContent="";marks.clear();paint([...held.keys()])}
   /* one pass through the section. With startAt, it follows the previous pass without a break. */
   function start(startAt){
@@ -268,7 +278,7 @@ const practice=(()=>{
     clearTimeout(loopTimer);loopTimer=null;learn.bgSeek(s.from-1,q("loop").checked?s.to-1:null);
     if(!chained){
       if(!midi)q("live-msg").textContent="Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";else q("live-msg").textContent=playback.length&&!midiOut()?"No piano output found, so there is no playback.":"";
-      clearMarks();anchor=null;shade();markMeasure(view,tl.bars[0].i);q("go").textContent="■ Stop"}
+      clearMarks();anchor=null;shade();markMeasure(view,tl.bars[0].i);q("go").textContent="■ Stop";timingMarks(tl,s)}
     let fresh=chained,mine;const wrong=[];
     const again=()=>q("loop").checked&&(+q("times").value===0||number<+q("times").value);
     mine=tempoRun({tl,bpm:tl.base*s.speed/100,metronome:()=>q("metro").checked,playback,volume:+q("vol").value,adjust:+q("adj").value||0,countIn:!chained,startAt,
@@ -281,7 +291,7 @@ const practice=(()=>{
         if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}
         if(n.rel!==undefined){colorNote(view,n,kind==="ok"?"#1a9c58":"#d92d35");painted.push(n)}
         q("live-msg").textContent=kind==="ok"?(Math.abs(diff)<=ONTIME?"✓ on time":diff<0?"✓ a little early":"✓ a little late"):kind==="wrong"?"✗ wrong note: "+name(n.midi):"✗ missed "+name(n.midi)+" in measure "+(n.m+1)},
-      onEnd:r=>{if(mine!==run)return;review(r,s);
+      onEnd:r=>{if(mine!==run)return;review(r,s);try{timingMarks()}catch(e){}
         if(next){run=next;next=null;return}
         run=null;
         if(!r.partial&&again()){const pause=q("mode").value==="pause"?Math.min(30,Math.max(1,+q("wait").value||3))*1000:100;q("beat").textContent="Looping…";loopTimer=setTimeout(()=>start(),pause)}
@@ -306,7 +316,7 @@ const practice=(()=>{
     if(run){const r=run,loop=q("loop").checked;q("loop").checked=false;r.stop();q("loop").checked=loop}else if(waiting)idle()}
   $("toSetup").onclick=back;$("prClose").onclick=()=>showReview(false);
   return{
-    open(p,s,drawSheet){stop();learn.clear();learning=false;piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
+    open(p,s,drawSheet){stop();tmLast=null;learn.clear();learning=false;piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
     preset(o){const n=score.measures.length;q("hand").value=o.hand;q("from").value=Math.max(1,Math.min(n,o.from));q("to").value=Math.max(1,Math.min(n,o.to));q("speed").value=o.speed;q("loop").checked=!!o.loop;sync();$("pr-note").textContent="Filled in from your practice suggestion."},
     refit,
     running:()=>!!(run||loopTimer||learn.active()),
