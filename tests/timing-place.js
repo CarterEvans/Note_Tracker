@@ -26,9 +26,10 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   /* the buttons: average turns placement off, placement turns average off */
   q("metro2").checked=true;q("metro2").dispatchEvent(new Event("change"));
   q("tpl").checked=true;q("tpl").dispatchEvent(new Event("change"));
-  q("tpavg").click();if(q("tpl").checked)bad("average view left placement on");if(!q("tpavg").classList.contains("on"))bad("average view didn't open");
+  q("live2").checked=true;q("live2").dispatchEvent(new Event("change"));
+  q("tpavg").click();if(q("tpl").checked)bad("average view left placement on");if(q("live").checked||q("live2").checked)bad("average view left live feedback on");if(!q("tpavg").classList.contains("on"))bad("average view didn't open");
   out.box=q("tpbox").textContent;
-  q("tpl").checked=true;q("tpl").dispatchEvent(new Event("change"));if(q("tpavg").classList.contains("on"))bad("placement left the average view open");
+  q("tpl").checked=true;q("tpl").dispatchEvent(new Event("change"));if(q("tpavg").classList.contains("on"))bad("placement left the average view open");if(!q("live2").checked)bad("closing the average view didn't turn live feedback back on");
   /* a logged try shows in the average view */
   const sc=parseScore(library.get("minuet").xml),T=buildTimeline(sc,{from:0,to:3,hand:"right"}),bpm=Math.round(sc.tempo*10)/10;
   TP.log("piece:minuet",bpm,T.notes.slice(0,4).map((x,i)=>({n:x,ms:[-40,0,25,900][i]})),TP.grid(buildTimeline(sc)));
