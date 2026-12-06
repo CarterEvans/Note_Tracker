@@ -28,7 +28,7 @@ await p.route('https://cdn.jsdelivr.net/**',rt=>/opensheetmusicdisplay/.test(rt.
 await p.route('http://app.test/**',async rt=>{const f=path.join(ROOT,decodeURIComponent(new URL(rt.request().url()).pathname));try{await rt.fulfill({path:f})}catch(e){await rt.fulfill({status:404,body:''})}});
 await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1500);
 await p.evaluate(async()=>{localStorage.removeItem("pianoTimingLog");localStorage.removeItem("prPrefs");await music.goTo("minuet",{hand:"right",from:1,to:4,speed:100})});
-await p.click('#pr-open');await p.waitForTimeout(2500);
+await p.evaluate(()=>document.getElementById('pr-open').click());await p.waitForTimeout(2500);
 const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id),out={bad:[]},w=ms=>new Promise(r=>setTimeout(r,ms)),ch=(id,v)=>{q(id).checked=v;q(id).dispatchEvent(new Event("change"))};
   ch("metro2",false);ch("spot2",false);ch("live2",true);q("go").click();await w(100);
   const score=parseScore(library.get("minuet").xml),st=learn.follower(buildTimeline(score,{from:0,to:3,hand:"right"}).notes).steps;

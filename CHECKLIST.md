@@ -415,3 +415,8 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Play it on time twice more, then late 3 times in a row: the slips now count fully and the note shows as late.
 - [ ] A streak at a faster BPM doesn't protect the same note at a slower BPM.
 - [ ] Hover the note: the tooltip says how many slips were counted only a little.
+
+## 49. No setup page
+- [ ] Music practice → click a piece: it opens straight on the practice screen with the piano (no setup page). "‹ Library" goes back to the list.
+- [ ] ⚙ Options (top bar) opens a panel with: Follow repeat signs, Follow tempo changes, Wait for the right note, Timing adjust, loop end (straight back / count in / pause), pause length, times through, piano volume. Changes are remembered.
+- [ ] "Practise this" from What to practise still opens the piece with its hand, measures and speed set.

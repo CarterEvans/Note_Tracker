@@ -112,21 +112,21 @@ const practice=(()=>{
   const onStage=()=>!$("songStage").hidden;
   function build(){
     const n=score.measures.length;
-    $("prSetup").innerHTML=`<div class="cards">
-    <fieldset><legend>Practice</legend><label>I'm practicing <select id="pr-hand"><option value="both">both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></label><br>
-    <label>Speed <input id="pr-speed" type="range" min="25" max="120" step="5" value="60"> <b class="pr-bpm"></b></label><br>
-    <label><input type="checkbox" id="pr-metro" checked> Metronome</label><label><input type="checkbox" id="pr-live" checked> Live feedback</label><br>
-    <label title="Play sections twice where the score has repeat signs"><input type="checkbox" id="pr-rep"> Follow repeat signs</label><label><input type="checkbox" id="pr-tempos" checked> Follow tempo changes</label><br>
-    <label>Sheet size <select id="pr-size"><option value="fit">fit to window</option><option value="0.7">small</option><option value="0.9">medium</option><option value="1.2">large</option><option value="1.5">extra large</option></select></label><br>
-    <label>Timing adjust (ms) <input id="pr-adj" type="number" step="10" value="0"></label></fieldset>
-    <fieldset><legend>Loop</legend><label><input type="checkbox" id="pr-loop"> <b>Loop this section</b></label><br>
-    <label>Measure <input id="pr-from" type="number" min="1" max="${n}" value="1"> to <input id="pr-to" type="number" min="1" max="${n}" value="${n}"></label><br><button type="button" id="pr-all">Whole piece</button><br>
-    <label>At the end <select id="pr-mode"><option value="instant">go straight back, no break</option><option value="count">count in again</option><option value="pause">pause, then count in</option></select></label><br>
+    /* no setup page (Carter, 2026-12-06): a piece opens straight on the practice screen. Settings the practice screen
+       already has stay here hidden (they hold the saved values); the rest are under ⚙ Options. */
+    $("prSetup").innerHTML=`<span hidden><select id="pr-hand"><option value="both">both hands</option><option value="right">right hand</option><option value="left">left hand</option></select>
+    <input id="pr-speed" type="range" min="25" max="120" step="5" value="60"><input type="checkbox" id="pr-metro" checked><input type="checkbox" id="pr-live" checked>
+    <select id="pr-size"><option value="fit">fit to window</option><option value="0.7">small</option><option value="0.9">medium</option><option value="1.2">large</option><option value="1.5">extra large</option></select>
+    <input type="checkbox" id="pr-loop"><input id="pr-from" type="number" min="1" max="${n}" value="1"><input id="pr-to" type="number" min="1" max="${n}" value="${n}"><button type="button" id="pr-all"></button>
+    <select id="pr-play"><option value="none">nothing</option><option value="both">the whole piece</option><option value="left">left hand only</option><option value="right">right hand only</option></select>
+    <button id="pr-open"></button><span id="pr-note"></span></span><div class="cards">
+    <fieldset><legend>Playing</legend><label title="Play sections twice where the score has repeat signs"><input type="checkbox" id="pr-rep"> Follow repeat signs</label><br><label><input type="checkbox" id="pr-tempos" checked> Follow tempo changes</label><br>
+    <label title="Metronome off: wait on each note until you play the right one"><input type="checkbox" id="pr-wait4" checked> Wait for the right note (metronome off)</label><br>
+    <label title="Shift all timing to make up for your speakers or piano">Timing adjust (ms) <input id="pr-adj" type="number" step="10" value="0"></label></fieldset>
+    <fieldset><legend>Looping (metronome on)</legend><label>At the end <select id="pr-mode"><option value="instant">go straight back, no break</option><option value="count">count in again</option><option value="pause">pause, then count in</option></select></label><br>
     <label>Pause length (s) <input id="pr-wait" type="number" min="1" max="30" value="3"></label><br>
-    <label>Times through <select id="pr-times"><option value="0">until I stop</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label><small>On the practice screen you can also drag across the sheet music to highlight the loop.</small></fieldset>
-    <fieldset><legend>Audio</legend><label>Piano plays <select id="pr-play"><option value="none">nothing</option><option value="both">the whole piece</option><option value="left">left hand only</option><option value="right">right hand only</option></select></label><br>
-    <label>Volume <input id="pr-vol" type="range" min="20" max="110" step="5" value="64"></label><small>Sound comes from the P-225, so it needs to be connected. Choose “the whole piece” to play along with everything.</small></fieldset></div>
-    <fieldset><legend>Own pace (metronome off)</legend><label><input type="checkbox" id="pr-wait4" checked> Wait for the right note</label><br><small>With the metronome off the app follows your own pace through the chosen measures and counts clean run-throughs. With the whole piece chosen and problem spots on, you can play anywhere and jump around: it works out where you are.</small><div id="pr-learned"></div></fieldset><button id="pr-open" class="big">Practice ›</button><div id="pr-note"></div>`;
+    <label>Times through <select id="pr-times"><option value="0">until I stop</option><option>2</option><option>3</option><option>5</option><option>10</option></select></label><br><small>Tap a measure on the sheet to loop it, tap another to end the loop there.</small></fieldset>
+    <fieldset><legend>Sound</legend><label>Piano volume <input id="pr-vol" type="range" min="20" max="110" step="5" value="64"></label></fieldset></div><div id="pr-learned"></div>`;
     /* the control panel above the piano: transport and display, section, switches, sound, view */
     const led=(id,label,title,on)=>`<label class="led" title="${title}"><input type="checkbox" id="pr-${id}"${on?" checked":""}> ${label}</label>`;
     /* one thin row (Carter, 2026-12-04): measures are chosen by clicking the sheet, sheet size and listen sound live in ⚙ Settings */
@@ -148,7 +148,7 @@ const practice=(()=>{
     q("tpl").onchange=()=>{q("tpl").checked=q("live").checked;if(q("tpl").checked&&avgOn)avgOff();save();if(own&&learn.active()){setTiming(view,q("tpl").checked?timingPlace.marks(own.tl,60,pieceGrid(),null):[]);return}timingMarks()};q("tpavg").onclick=toggleAvg;
     q("play2").onchange=()=>{q("play").value=q("play2").value;save();if(run||loopTimer){learn.bgStop();learn.bgStart(spotOpts());restart()}else if(learn.active()){learn.clear();startOwn()}};
     q("go").onclick=()=>{if(learn.listening())stopListening();if(!busy()&&avgOn){avgOff();timingMarks()}busy()?stop():q("metro").checked?(learn.bgStart(spotOpts()),learn.bgSeek(settings().from-1,settings().to-1),begin()):startOwn()};
-    q("open").onclick=()=>enter();q("learned").textContent=window.learn?learn.summary(piece.id):"";q("res").onclick=()=>showReview(true);
+    q("open").onclick=()=>enter();$("prMoreBtn").onclick=()=>{$("prMore").hidden=!$("prMore").hidden};$("prMoreClose").onclick=()=>{$("prMore").hidden=true};q("learned").textContent=window.learn?learn.summary(piece.id):"";q("res").onclick=()=>showReview(true);
     anchor=null;q("from").oninput=q("to").oninput=shade;q("all").onclick=()=>{if(run||loopTimer)return;q("from").value=1;q("to").value=n;q("loop").checked=false;anchor=null;shade()};
     q("size").onchange=refit;
     q("listen").onclick=()=>learn.listening()?stopListening():listenNow();
@@ -160,7 +160,7 @@ const practice=(()=>{
   /* live feedback off: the stage shows no colours (sheet highlights, measure marks, pressed keys stay neutral) */
   function plain(){$("songStage").classList.toggle("nocolor",!q("live").checked);if(!q("live").checked&&view){clearMarks();if(!busy())learn.clear()}paint([...held.keys()])}
   function sync(){q("speed2").value=q("speed").value;if(q("tpl"))q("tpl").checked=q("live").checked;q("metro2").checked=q("metro").checked;q("live2").checked=q("live").checked;q("size2").value=q("size").value;q("play2").value=q("play").value;document.querySelectorAll(".pr-bpm").forEach(e=>e.textContent=e.closest("#prKb")?Math.round(score.tempo*q("speed").value/100)+" BPM":q("speed").value+"% ("+Math.round(score.tempo*q("speed").value/100)+" BPM)")}
-  function screen(stage){$("songSetup").hidden=stage;$("songStage").hidden=!stage}
+  function screen(stage){$("songSetup").hidden=true;$("songStage").hidden=!stage}
   /* the sheet is drawn the first time the practice screen opens, when its size is known */
   function startLearn(){
     if(!view){q("live-msg").textContent="The sheet music is still loading.";return}
@@ -370,10 +370,10 @@ const practice=(()=>{
     clearTimeout(loopTimer);const waiting=loopTimer;loopTimer=null;
     if(next){const n=next;next=null;n.cancel()}
     if(run){const r=run,loop=q("loop").checked;q("loop").checked=false;r.stop();q("loop").checked=loop}else if(waiting)idle()}
-  $("toSetup").onclick=back;$("prClose").onclick=()=>showReview(false);
+  $("toSetup").onclick=()=>{back();$("prMore").hidden=true;if(window.music)music.showList()};$("prClose").onclick=()=>showReview(false);
   return{
-    open(p,s,drawSheet){stop();if(avgOn)avgOff();tmLast=null;gridOf=null;avgOn=false;avgBpm=null;learn.clear();learning=false;piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
-    preset(o){const n=score.measures.length;q("hand").value=o.hand;q("from").value=Math.max(1,Math.min(n,o.from));q("to").value=Math.max(1,Math.min(n,o.to));q("speed").value=o.speed;q("loop").checked=!!o.loop;sync();$("pr-note").textContent="Filled in from your practice suggestion."},
+    open(p,s,drawSheet){stop();if(avgOn)avgOff();tmLast=null;gridOf=null;avgOn=false;avgBpm=null;learn.clear();learning=false;piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);$("prMore").hidden=true;enter()},
+    preset(o){const n=score.measures.length;q("hand").value=o.hand;q("from").value=Math.max(1,Math.min(n,o.from));q("to").value=Math.max(1,Math.min(n,o.to));q("speed").value=o.speed;q("loop").checked=!!o.loop;sync();save();shade();syncLoop();q("live-msg").textContent="Set up from your practice suggestion. Press Start."},
     refit,
     running:()=>!!(run||loopTimer||learn.active()),
     close(){stop();learn.clear();leaveFull();token++;marks.clear()},stop,

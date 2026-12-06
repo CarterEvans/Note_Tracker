@@ -7,7 +7,7 @@ await p.route('https://cdn.jsdelivr.net/**',rt=>/opensheetmusicdisplay/.test(rt.
 await p.route('http://app.test/**',async rt=>{const f=path.join(ROOT,decodeURIComponent(new URL(rt.request().url()).pathname));try{await rt.fulfill({path:f})}catch(e){await rt.fulfill({status:404,body:''})}});
 await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1500);
 await p.evaluate(async()=>{localStorage.removeItem("prPrefs");await music.goTo("minuet",{hand:"right",from:1,to:4,speed:100})});
-await p.click('#pr-open');await p.waitForTimeout(2500);
+await p.evaluate(()=>document.getElementById('pr-open').click());await p.waitForTimeout(2500);
 const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id),out={bad:[]},bad=t=>out.bad.push(t),w=ms=>new Promise(r=>setTimeout(r,ms)),ph=()=>document.querySelector("#songStage .playhead");
   q("metro2").checked=true;q("metro2").dispatchEvent(new Event("change"));q("go").click();await w(2400);
   const a=ph();if(!a||a.hidden)bad("no playhead after the count-in");const x1=a&&parseFloat(a.style.left);await w(400);const x2=a&&parseFloat(a.style.left);out.x=[x1,x2];

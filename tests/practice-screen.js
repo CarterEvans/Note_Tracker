@@ -8,7 +8,7 @@ await p.route('https://cdn.jsdelivr.net/**',rt=>rt.fulfill({status:404,body:''})
 await p.route('http://app.test/**',async rt=>{const f=path.join(ROOT,decodeURIComponent(new URL(rt.request().url()).pathname));try{await rt.fulfill({path:f})}catch(e){await rt.fulfill({status:404,body:''})}});
 await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1500);
 await p.evaluate(async()=>{localStorage.removeItem("pianoSpots");localStorage.removeItem("prPrefs");await music.goTo("minuet",{hand:"right",from:1,to:32,speed:60})});
-await p.click('#pr-open');await p.waitForTimeout(2500);
+await p.evaluate(()=>document.getElementById('pr-open').click());await p.waitForTimeout(2500);
 const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id),out={bad:[]},bad=t=>out.bad.push(t),w=ms=>new Promise(r=>setTimeout(r,ms)),ch=(id,v)=>{const e=q(id);if(typeof v==="boolean")e.checked=v;else e.value=v;e.dispatchEvent(new Event("change"))};
   /* measures are chosen by clicking the sheet (Carter, 2026-12-04) */
   const tap=m=>{document.querySelector('.pm[data-m="'+m+'"]').dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,button:0}));window.dispatchEvent(new PointerEvent("pointerup"))},pick=(a,b)=>{tap(a-1);tap(b-1)};
