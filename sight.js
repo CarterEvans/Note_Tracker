@@ -871,7 +871,7 @@ const sight=(()=>{
           q("review").innerHTML=resultHTML(r,at.tried&&!info?"Retry (not counted in sight-reading stats)":"First read")+(info?info.html:"")+(q("names").checked?names():"");
           if(q("inf").checked&&!r.partial&&(r.correct||r.wrong||r.extra)){const last=r.accuracy;if(info&&info.praise)stats.cheer(info.praise);
             again=setTimeout(()=>{again=null;if(fresh())drawn.then(()=>{if(mode==="sight"&&onStage()&&!run){start();q("msg").textContent="Last one: "+last+"%. Next exercise. Press Stop to finish."}})},900);q("go").textContent="■ Stop";return}
-          showReview(true);if(info&&info.praise)stats.cheer(info.praise)}})};
+          showReview(true);if(info&&info.praise)stats.cheer(info.praise)}});if(window.playhead&&q("metro").checked)playhead(view,()=>run)};
     if(left){q("msg").textContent="Study the music: "+left+"s";looking=setInterval(()=>{if(--left<=0)go();else q("msg").textContent="Study the music: "+left+"s"},1000)}else go();
   }
   /* ---- timing placement (Carter, 2026-12-06; timing-place.js): ⏱ Placement shows each played note's copy where it was

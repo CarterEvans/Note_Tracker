@@ -369,3 +369,8 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Stop, then press **📊 Average**: Placement switches off, an "Average at … BPM" picker lists only the BPMs you've played this piece at, and each note's copy sits at your average for that BPM (hover: average ms, tries, how many went past the edge). Change the BPM in the picker: the copies move.
 - [ ] Press Start with the average view open: it closes. While playing, 📊 Average says to stop first.
 - [ ] Sight reading: the same ⏱ Placement and 📊 Average buttons sit next to Metronome; the average view covers retries of the current exercise.
+
+## 42. Playhead
+- [ ] Music practice with the metronome on: press Start. After the count-in a purple bar runs across each measure, exactly where the music is, moving bar to bar and line to line. It disappears when you stop or between looped passes with a pause.
+- [ ] Metronome off (own pace): no bar.
+- [ ] Sight reading with Metronome ticked: the same bar runs across the exercise.
