@@ -587,9 +587,9 @@ const matrixTag=(()=>{
   const forStore=p=>{const{plays,...rest}=p;return rest};
   function savePass(p){const all=passes().filter(x=>x.id!==p.id);all.push(forStore(p));while(all.length>40||all.length>1&&all.reduce((a,x)=>a+x.notes.length,0)>15000)all.shift();try{localStorage.setItem(PASS,JSON.stringify(all))}catch(e){}}
   function passAdd(notes,ctx){const t0=passage?passage.t0:notes[0].t;
-    if(!passage)passage={id:"ps"+Date.now().toString(36)+Math.floor(Math.random()*1e3),d:Date.now(),s:ctx.src,bpm:ctx.bpm||null,auto:!!ctx.auto,beats:ctx.beats||null,fifths:ctx.fifths??null,t0,notes:[],ped:pedNow?[[0,1]]:[],chords:"",plays:[]};
+    if(!passage)passage={id:"ps"+Date.now().toString(36)+Math.floor(Math.random()*1e3),d:Date.now(),s:ctx.src,bpm:ctx.bpm||null,auto:!!ctx.auto,beats:ctx.beats||null,metro:!!ctx.metro,grid:ctx.grid??null,fifths:ctx.fifths??null,t0,notes:[],ped:pedNow?[[0,1]]:[],chords:"",plays:[]};
     if(passage.notes.length<3000)passage.notes.push(...notes.slice(0,3000-passage.notes.length).map(n=>[Math.round(n.t-t0),n.midi,n.dur==null?null:Math.round(n.dur),n.v||0,n.left?1:0,n.ped?1:0]));
-    if(ctx.bpm)passage.bpm=ctx.bpm;savePass(passage)}
+    if(ctx.bpm)passage.bpm=ctx.bpm;if(ctx.metro){passage.metro=true;passage.grid=ctx.grid??passage.grid;passage.beats=ctx.beats||passage.beats}savePass(passage)}
   /* key releases and the pedal arrive as they happen, so the kept playing has every key's length and every pedal move */
   function release(midi,t){const fix=(arr,get,set)=>{for(let i=arr.length-1;i>=0;i--){const x=arr[i];if(get(x).midi===midi&&get(x).t<=t){if(get(x).dur==null)set(x,t-get(x).t);return}}};
     if(passage)fix(passage.notes,x=>({midi:x[1],dur:x[2],t:x[0]+passage.t0}),(x,d)=>{x[2]=Math.max(0,Math.round(d))});
@@ -604,10 +604,13 @@ const matrixTag=(()=>{
     const put=(k,list,cap)=>{const all=load(k).filter(x=>x.ps!==id).concat(list.map(tag));if(all.length>cap)all.splice(0,all.length-cap);try{localStorage.setItem(k,JSON.stringify(all))}catch(e){}};
     put(PLAYED,[...r.chords,...r.lines,...(anyForm?[{k:"form",v:VERSION,d:p.d,s:p.s,key:r.key,...f}]:[])],3000);put(LINKS,r.links,2000);
     /* the time analysis, from every key press and release and every pedal move */
-    let time=null;try{if(window.timeRead)time=timeRead.analyse(passNotes(p),p.ped||[],{chordTimes:r.chords.map(c=>c.at),bpm:p.auto?null:null})}catch(e){console.warn("time analysis",e)}
+    let time=null;try{if(window.timeRead)time=timeRead.analyse(passNotes(p),p.ped||[],timeOpts(p,r))}catch(e){console.warn("time analysis",e)}
     p.time=time;r.time=time;
     p.chords=passSummary(r);p.v=VERSION;p.re=Date.now();savePass(p);if(passage&&passage.id===id){passage.chords=p.chords;passage.time=time}
     try{dispatchEvent(new CustomEvent("matrix-reread",{detail:{id,...r}}))}catch(e){}return r}
+  /* what the time analysis is told: the metronome's tempo, time signature and click grid when it was on; your own pick of time signature */
+  function timeOpts(p,r){const o={chordTimes:r.chords.map(c=>c.at),meter:p.meterFix==="6/8"?"6/8":p.meterFix?parseInt(p.meterFix):null};
+    if(p.metro&&p.bpm){const q=60000/p.bpm;o.metro=true;o.bpm=p.bpm;o.beats=p.beats;o.t0=p.grid!=null?((p.grid-p.t0)%q+q)%q-q:0}return o}
   function rereadAll(){return passes().map(p=>reread(p.id)).filter(Boolean).length}
   const passSummary=r=>r.chords.length?r.chords.map(chordSym).join(" → "):r.lines.length?r.lines.length+" line"+(r.lines.length>1?"s":"")+", no chords":"nothing found";
   /* pattern plays spotted while playing (patternlib.js) wait here until the piece is over */
@@ -617,7 +620,7 @@ const matrixTag=(()=>{
   function end(){clearTimeout(endTimer);endTimer=null;const p=passage;passage=null;buf=[];if(!p)return null;
     savePass(p);const r=p.notes.length>=3?reread(p.id):null;
     if(p.plays.length&&window.stats&&stats.addPlays)stats.addPlays(p.plays);
-    if(r){last={...last,roles:r.roles,chords:r.chords,chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyFormOf(r.form)?r.form:null,time:r.time,done:true};show()}
+    if(r){last={...last,roles:r.roles,chords:r.chords,chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyFormOf(r.form)?r.form:null,time:r.time,ps:p.id,done:true};show()}
     try{dispatchEvent(new CustomEvent("matrix-piece",{detail:{id:p.id,...(r||{})}}))}catch(e){}
     return r}
   /* (kept for older callers and tests: the display after a pause; nothing is saved) */
@@ -696,9 +699,17 @@ const matrixTag=(()=>{
   /* a line under Free play's chord names: the tempo heard, the last chord and the last line */
   function show(){const box=document.getElementById("mxRead");if(!box)return;
     box.querySelector(".t").textContent=last.bpm?"Tempo"+(last.auto?" heard":"")+": "+last.bpm+" BPM":"";
-    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";const vb=box.querySelector(".v");if(vb)vb.textContent=last.chord?voicingText(last.chord)+(last.roles&&(last.roles.melody||last.roles.orn)?" · not in the chord: "+[last.roles.melody?last.roles.melody+" melody/passing":"",last.roles.orn?last.roles.orn+" ornament":"",last.roles.cluster?last.roles.cluster+" cluster":""].filter(Boolean).join(", "):""):"";const pb=box.querySelector(".p");if(pb){const st=(last.chords||[]).slice(-8).map(c=>chordName(c,true));pb.textContent=st.length>1?"Chords: "+st.join(" → "):""}const tb=box.querySelector(".tm");if(tb)tb.textContent=last.time&&window.timeRead?"Time (whole piece): "+timeRead.text(last.time):last.done===false?"":"";box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):""}
+    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";const vb=box.querySelector(".v");if(vb)vb.textContent=last.chord?voicingText(last.chord)+(last.roles&&(last.roles.melody||last.roles.orn)?" · not in the chord: "+[last.roles.melody?last.roles.melody+" melody/passing":"",last.roles.orn?last.roles.orn+" ornament":"",last.roles.cluster?last.roles.cluster+" cluster":""].filter(Boolean).join(", "):""):"";const pb=box.querySelector(".p");if(pb){const st=(last.chords||[]).slice(-8).map(c=>chordName(c,true));pb.textContent=st.length>1?"Chords: "+st.join(" → "):""}const tb=box.querySelector(".tm");if(tb)tb.textContent=last.time&&window.timeRead?"Time (whole piece): "+timeRead.text(last.time):last.done===false?"":"";box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):"";sheetOf(box.querySelector(".sh"))}
+  /* the finished piece as sheet music (Carter, 2026-12-06): the app's guess of the time signature and tempo, one tap to
+     correct it (2/4, 3/4, 4/4, 6/8); the sheet redraws and the choice is kept with the piece */
+  function sheetOf(el){if(!el)return;const p=last.ps&&last.time&&window.timeRead&&window.sheetRender?passes().find(x=>x.id===last.ps):null;
+    if(!p){el.innerHTML="";return}const a=last.time,sh=timeRead.sheet(passNotes(p),p.ped||[],a);if(!sh){el.innerHTML="";return}
+    const cur=a.sig||a.meter+"/4",btn=v=>`<button type="button" data-sig="${v}" class="fpSig${v===cur?" on":""}"${a.metro?" disabled":""}>${v}</button>`;
+    el.innerHTML=`<div class="fpSheetHead">🎼 <b>${cur}</b> · ${a.bpm} BPM${a.sig==="6/8"?" (dotted quarter)":""} <small>(${timeRead.sure(a)})</small> ${a.metro?"":["2/4","3/4","4/4","6/8"].map(btn).join("")+(p.meterFix?' <button type="button" data-sig="" class="fpSig">↺ let the app guess</button>':"")}</div><div class="fpSheet"><svg></svg></div>`;
+    sh.svg=el.querySelector("svg");sh.view=el.querySelector(".fpSheet");try{sheetRender(sh)}catch(e){console.warn("free play sheet",e);el.querySelector(".fpSheet").textContent="The sheet couldn't be drawn."}
+    el.querySelectorAll("[data-sig]").forEach(b=>b.onclick=()=>{const q=passes().find(x=>x.id===p.id);if(!q)return;q.meterFix=b.dataset.sig||null;savePass(q);const r=reread(q.id);if(r){last={...last,time:r.time};show()}})}
   function mount(){const names=document.getElementById("names");if(!names||document.getElementById("mxRead"))return;
-    names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="p"></div><div class="c"></div><div class="v"></div><div class="l"></div><div class="f"></div><div class="tm"></div><div class="ps"><a href="#" class="psT" style="color:#8ab">↻ Re-read past playing</a><div class="psL" style="display:none"></div></div></div>`);
+    names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="p"></div><div class="c"></div><div class="v"></div><div class="l"></div><div class="f"></div><div class="tm"></div><div class="sh"></div><div class="ps"><a href="#" class="psT" style="color:#8ab">↻ Re-read past playing</a><div class="psL" style="display:none"></div></div></div>`);
     const box=document.getElementById("mxRead");box.querySelector(".psT").onclick=e=>{e.preventDefault();const l=box.querySelector(".psL");l.style.display=l.style.display==="none"?"":"none";if(l.style.display==="")passList()};
     document.getElementById("mxAuto").onchange=e=>{try{localStorage.setItem(AUTO,e.target.checked?"1":"0")}catch(x){}live.on=[];live.bpm=null}}
   if(document.readyState==="loading")addEventListener("DOMContentLoaded",mount);else mount();
@@ -706,7 +717,7 @@ const matrixTag=(()=>{
   function passList(){const l=document.querySelector("#mxRead .psL");if(!l)return;const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
     const all=passes().slice(-10).reverse();
     l.innerHTML=all.length?all.map(p=>`<div style="margin:2px 0">${new Date(p.d).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})} · ${p.notes.length} notes · <span class="pc">${esc(p.chords||"still playing")}</span>${p.time&&window.timeRead?'<br><small style="color:#999">'+esc(timeRead.text(p.time))+'</small>':''}${p.re?' <small>(re-read)</small>':''} <button data-ps="${p.id}" style="font-size:11px">↻ Re-read</button></div>`).join("")+`<button class="psAll" style="font-size:11px;margin-top:2px">↻ Re-read all ${passes().length}</button>`:"<i>Nothing kept yet. Play something in Free play; each stretch up to an 8 s break is kept.</i>";
-    l.querySelectorAll("[data-ps]").forEach(b=>b.onclick=()=>{const r=reread(b.dataset.ps);if(r){last={...last,roles:r.roles,chords:r.chords,chord:r.chords[r.chords.length-1]||null,line:r.lines[r.lines.length-1]||null,form:r.form&&formText(r.form)?r.form:null,bpm:r.bpm,auto:false,time:r.time,done:true};show()}passList()});
+    l.querySelectorAll("[data-ps]").forEach(b=>b.onclick=()=>{const r=reread(b.dataset.ps);if(r){last={...last,roles:r.roles,chords:r.chords,chord:r.chords[r.chords.length-1]||null,line:r.lines[r.lines.length-1]||null,form:r.form&&formText(r.form)?r.form:null,bpm:r.bpm,auto:false,time:r.time,ps:b.dataset.ps,done:true};show()}passList()});
     const a=l.querySelector(".psAll");if(a)a.onclick=()=>{rereadAll();passList()}}
   /* the matrix reading of a Carter created pattern, for its row on that page */
   function mineHTML(p){const r=mineRead(p);if(!r||(!r.chords.length&&!r.lines.length))return"";const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));

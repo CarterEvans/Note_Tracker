@@ -424,3 +424,10 @@ Menu → Carter created patterns, with the piano connected.
 ## 50. One-hand highlight, sheet size in Options
 - [ ] Pick "right hand" (or left) on the practice screen: the measure highlight, loop shading, playhead and measure colours cover only that hand's staff. "both hands" covers both.
 - [ ] ⚙ Options → Sheet music → Size changes the sheet size straight away and is remembered.
+
+## 51. Free play: BPM and sheet music after each piece
+- [ ] Home (Free play): play a short piece, then stop for 8 seconds. Under the readout a sheet appears with "🎼 3/4 · 92 BPM (fairly sure)" or similar, and buttons 2/4 3/4 4/4 6/8.
+- [ ] Play something in 6/8 (e.g. a jig or "Row, row, row your boat" with the first of each three eighths a little louder): it should read 6/8 with the BPM of the dotted quarter.
+- [ ] Tap a different time signature: the sheet redraws at once and says "(your choice)"; ↺ goes back to the app's guess. Re-reading the piece later keeps your choice.
+- [ ] Record with the metronome on: the sheet uses the metronome's BPM and time signature ("from the metronome"), no buttons.
+- [ ] Speeding up or slowing down a little doesn't change the note values (the beat is followed).
