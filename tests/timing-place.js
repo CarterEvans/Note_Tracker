@@ -9,7 +9,7 @@ await p.route('https://cdn.jsdelivr.net/**',rt=>/opensheetmusicdisplay/.test(rt.
 await p.route('http://app.test/**',async rt=>{const f=path.join(ROOT,decodeURIComponent(new URL(rt.request().url()).pathname));try{await rt.fulfill({path:f})}catch(e){await rt.fulfill({status:404,body:''})}});
 await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1500);
 await p.evaluate(async()=>{localStorage.removeItem("pianoTimingLog");localStorage.removeItem("prPrefs");await music.goTo("minuet",{hand:"right",from:1,to:4,speed:100})});
-await p.click('#pr-open');await p.waitForTimeout(2500);
+await p.evaluate(()=>document.getElementById('pr-open').click());await p.waitForTimeout(2500);
 const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id),out={bad:[]},bad=t=>out.bad.push(t),w=ms=>new Promise(r=>setTimeout(r,ms));
   const TP=timingPlace;
   /* grid and edge from a made-up timeline: eighths (0.5) → grid 1/16 of a quarter, edge 0.5 */
