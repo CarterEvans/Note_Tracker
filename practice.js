@@ -217,15 +217,33 @@ const practice=(()=>{
     q("live-msg").textContent="Play along if you like. Nothing is scored."+(l.usesPiano?"":" Sound is coming from the computer.")}
   function mode_(){learning=!q("metro").checked;syncLoop();q("mspeed").hidden=learning;$("prRun").classList.toggle("learning",learning)}
   /* ---- falling notes instead of the sheet (Carter, 2026-12-05) ---- */
-  let fallKey="",fallTl=null,fallAt=null;
+  let fallKey="",fallTl=null,fallAt=null,wholeKey="",wholeTl=null,fallIdle=null,fallDrag=null;
   const fallingOn=()=>localStorage.getItem("prView")==="falling";
-  function fallLine(){const s=settings(),own=learn.active(),key=[piece&&piece.id,s.from,s.to,own?spotting:"t",s.repeats,q("tempos").checked].join();
+  /* the whole piece, written order: what the scroll bar runs along, and what shows while nothing is playing */
+  function whole(){const k=piece&&piece.id;if(k!==wholeKey){wholeKey=k;wholeTl=buildTimeline(score,{hand:"both"})}return wholeTl}
+  const playing=()=>!!(run||next||learn.active()||learn.listening());
+  function fallLine(){if(!playing()||fallDrag!==null)return whole();const s=settings(),own=learn.active(),key=[piece&&piece.id,s.from,s.to,own?spotting:"t",s.repeats,q("tempos").checked].join();
     if(key!==fallKey){fallKey=key;fallTl=own&&spotting?buildTimeline(score,{hand:"both"}):own?buildTimeline(score,{from:s.from-1,to:s.to-1,hand:"both"}):buildTimeline(score,{from:s.from-1,to:s.to-1,repeats:s.repeats,tempos:q("tempos").checked,hand:"both"})}return fallTl}
-  function fallPos(){if(next&&next.pos()>=0)return next.pos();if(run)return run.pos();if(learn.active()){const w=learn.where();if(w)fallAt=w.at;return fallAt}fallAt=null;return null}
+  const barAt=m=>{const b=whole().bars.find(b=>b.i===m);return b?b.at:0};
+  /* listening and the metronome move at a steady rate (a note touches the line as it starts and its top passes the line as
+     it ends); at your own pace the notes wait for you and glide to the next one */
+  function fallPos(){if(fallDrag!==null)return fallDrag;
+    if(learn.listening()){const p=learn.listenPos();return p}
+    if(next&&next.pos()>=0)return next.pos();if(run)return run.pos();
+    if(learn.active()){const w=learn.where();if(w)fallAt=w.at;return fallAt}
+    fallAt=null;return fallIdle!==null?fallIdle:barAt(settings().from-1)}
+  /* the same moment on the whole-piece line (for the scroll bar) */
+  function fallWhole(){const p=fallPos();if(p==null)return null;if(!playing()||fallDrag!==null)return p;const b=fallLine().bars.find(b=>p>=b.at&&p<b.at+b.length)||fallLine().bars[p<0?0:fallLine().bars.length-1];return b?barAt(b.i)+Math.max(0,p-b.at):p}
+  /* the scroll bar: drag to look through the piece, let go to start from that measure (Carter, 2026-12-06) */
+  function fallDrop(at){fallDrag=null;const w=whole(),b=w.bars.find(b=>at>=b.at&&at<b.at+b.length)||w.bars[at<=0?0:w.bars.length-1];if(!b)return;
+    const n=score.measures.length,m=b.i+1,to=+q("to").value||n;fallIdle=b.at;anchor=null;q("from").value=m;q("to").value=to>=m?to:n;q("loop").checked=!(m===1&&+q("to").value===n);
+    if(learn.listening()){shade();save();listenNow()}else{picked();shade()}q("live-msg").textContent="From measure "+m+"."+(playing()?"":" Press Start, or 🔊 Listen.")}
   function viewMode(){const on=fallingOn()&&onStage();$("prView").textContent=fallingOn()?"🎼 Sheet music":"▼ Falling notes";$("sheetBox").style.visibility=on?"hidden":"";
-    if(on)falling.show({box:$("sheetBox"),keys:()=>document.querySelector("#musicPiano #piano"),notes:()=>fallLine().notes,bars:()=>fallLine().bars,hand:()=>q("hand").value,pos:fallPos,smooth:true,
+    if(on)falling.show({box:$("sheetBox"),keys:()=>document.querySelector("#musicPiano #piano"),notes:()=>fallLine().notes,bars:()=>fallLine().bars,pedals:()=>fallLine().pedals||[],hand:()=>q("hand").value,pos:fallPos,
+      smooth:()=>learn.active()&&!learn.listening()&&fallDrag===null,
       beats:()=>({fit:8,"0.7":11,"0.9":8,"1.2":6,"1.5":5})[q("size").value]||8,plain:()=>!q("live").checked,tap:m=>tapMeasure(m),
-      idle:()=>"Notes fall onto the keys: play each one as it reaches the line. Tap a bar to loop it. Press Start."});else falling.hide()}
+      scroll:{total:()=>whole().length,at:fallWhole,drag:at=>{fallDrag=Math.max(0,Math.min(whole().length,at))},drop:at=>fallDrop(Math.max(0,Math.min(whole().length-.01,at)))},
+      idle:()=>playing()?"":"Notes fall onto the keys: play each one as it reaches the line. Tap a bar to loop it, or drag the bar on the right to move through the piece. Press Start."});else falling.hide()}
   $("prView").onclick=()=>{localStorage.setItem("prView",fallingOn()?"sheet":"falling");viewMode()};
   function enter(){mode_();plain();screen(true);viewMode();showReview(false);q("live-msg").textContent=midi?(learning?"Metronome off: the app follows your pace. "+(settings().whole&&q("spot2").checked?"Play anywhere in the piece.":"Drag on the sheet to choose measures."):"Metronome on: press Start for a count-in.")+" Press Start.":"Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";center();
     if(view){refit();return}const t=++token;make().then(x=>{if(t===token){view=x;refit()}})}
