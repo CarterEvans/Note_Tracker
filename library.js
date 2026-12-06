@@ -219,7 +219,8 @@ function ghost(view,{m,midi,rel},hand="both"){
   const g={m,midi,rel:Math.max(0,Math.min(bar.length-.05,rel)),staff};view.ghosts.push(g);drawGhost(view,g)
 }
 /* ---- timing marks (Carter, 2026-12-05): with feedback on, a thin line through each note where it should be played,
-   and a mark where your average timing for that note falls (left of the line = early, right = late) ---- */
+   and a copy of the note placed where it was played (live, during a try) or where your average timing falls (otherwise):
+   left of the line = early, right = late ---- */
 function sheetX(view,m,rel,depth=0){
   const sc=view.score,ms=view.osmd.GraphicSheet.MeasureList;if(!sc||!sc.measures[m]||!ms[m])return null;const bar=sc.measures[m];
   if(rel>=bar.length-.001&&ms[m+1]&&sc.measures[m+1]&&depth<2)return sheetX(view,m+1,rel-bar.length,depth+1);
@@ -241,9 +242,14 @@ function drawTiming(view,t){
     /* the spacing around the note itself (pixels per beat), so an offset never jumps across a bar line's padding */
     const len=view.score.measures[t.m].length,step=t.rel+.5<=len-.001?.5:-.5,xs=sheetX(view,t.m,t.rel+step),ppq=xs==null?2*u:Math.max(.5*u,Math.abs(xs-x0)*u/Math.abs(step));
     const X1=X0+t.q*ppq,kind=Math.abs(t.off)<=30?"ok":t.off<0?"early":"late";
-    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":"");
-    if(Math.abs(X1-X0)>=1)add("tmBar "+kind,Math.min(X0,X1),top-2*u-1,Math.abs(X1-X0),2);
-    add("tmMark "+kind,X1-.45*u,top-2.45*u,.9*u,.9*u,tip)}catch(e){console.warn("timing mark",e)}
+    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+(t.live?" (this try)":" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":""));
+    /* a copy of the note, on its own line or space, moved sideways in proportion to how early or late it was (Carter) */
+    const bar=view.score.measures[t.m],sp=spell(t.midi,bar.fifths||0),clef=(bar.clefs||[]).filter(c=>c.staff===staff&&c.at<=t.rel+.01).pop(),tl=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
+    const box=gm.PositionAndShape,y=d=>(box.AbsolutePosition.y+(tl-d)*.5)*u,hy=y(sp.d);
+    if(Math.abs(X1-X0)>=1)add("tmBar "+kind,Math.min(X0,X1),hy-1,Math.abs(X1-X0),2);
+    for(let d=tl+2;d<=sp.d;d+=2)add("tmLedger "+kind,X1-1.05*u,y(d),2.1*u,1.2);
+    for(let d=tl-10;d>=sp.d;d-=2)add("tmLedger "+kind,X1-1.05*u,y(d),2.1*u,1.2);
+    add("tmHead "+kind+(t.live?" live":""),X1-.62*u,hy-.5*u,1.25*u,u,tip)}catch(e){console.warn("timing mark",e)}
 }
 function wipeTiming(view){if(view&&view.box)view.box.querySelectorAll(".tmk").forEach(e=>e.remove())}
 function setTiming(view,list){if(!view)return;view.tm=list||[];wipeTiming(view);for(const t of view.tm)drawTiming(view,t)}
