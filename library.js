@@ -297,7 +297,8 @@ function redrawGhosts(view){wipeGhosts(view);for(const g of view.ghosts||[])draw
 
 /* full screen button shared by the practice screens */
 function toggleFull(){if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch(()=>{})}}
-function leaveFull(){if(document.fullscreenElement)document.exitFullscreen()}
+/* full screen is app-wide (top bar button), so switching modes or going back to setup keeps it on; Esc or the button turns it off */
+function leaveFull(){}
 document.addEventListener("fullscreenchange",()=>document.querySelectorAll(".fsBtn").forEach(b=>b.textContent=document.fullscreenElement?"✕ Exit full screen":"⛶ Full screen"));
 
 const library=(()=>{
