@@ -40,7 +40,7 @@ const timingPlace=(()=>{
   /* the marks for setTiming: a line at every written note; with avg, a copy at the average */
   function marks(tl,bpm,g,avg){const msq=60000/bpm,seen=new Set(),out=[];
     for(const n of tl.notes){const k=noteKey(n);if(seen.has(k))continue;seen.add(k);const a=avg&&avg.get(k);
-      out.push({m:n.m,rel:n.rel,staff:n.staff>1?2:1,midi:n.midi,off:a?a.off:null,q:a?a.off/msq:0,n:a?a.n:0,pastN:a?a.past:0,grid:g})}
+      out.push({m:n.m,rel:n.rel,staff:n.staff>1?2:1,midi:n.midi,sp:n.sp,off:a?a.off:null,q:a?a.off/msq:0,n:a?a.n:0,pastN:a?a.past:0,grid:g})}
     return out}
   /* live: put one played note's copy where it was played */
   function liveMark(view,n,ms,bpm){if(!view||!view.tm||!window.setTiming)return;const t=view.tm.find(x=>x.m===n.m&&Math.abs(x.rel-n.rel)<.01&&x.midi===n.midi);if(!t)return;

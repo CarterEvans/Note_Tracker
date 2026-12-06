@@ -134,6 +134,11 @@ const learn=(()=>{
       pos=k;got=new Set();prev=null;bad=[];enter(k);
       /* only the keys that line up with step k itself count as played there (not the chord before it) */
       fit(k);for(let r=recent.length-1;r>=0&&recent.length-r<=fitAtK;r--){const n=st[k].notes.find(n=>n.midi===recent[r].m&&!got.has(n));if(n)got.add(n)}
+      /* the notes that found you were played at those steps: their onsets count for timing too (Carter, 2026-12-06: the
+         first notes weren't registered), the steps before k as read back through the notes heard, then k itself */
+      {const ons=[];let r=recent.length-fitAtK;if(r>=0&&r<recent.length)ons.push({s:st[k],t:recent[r].t,k});r--;
+        for(let j=k-1;j>=0&&r>=0&&ons.length<LOOK;j--){let t0=null;while(r>=0&&has(j,recent[r].m)){t0=recent[r].t;r--}if(t0===null)break;ons.push({s:st[j],t:t0,k:j})}
+        for(const o of ons.reverse())on("onset",o)}
       prev={k,t:recent[recent.length-1].t};on("found",st[k]);for(const n of got)on("ok",n);
       if(st[k].notes.every(n=>got.has(n)))advance();return true}
     return{steps:st,tally:()=>T,trans:()=>TR,at:()=>pos<0?null:st[pos],heard:()=>heard,

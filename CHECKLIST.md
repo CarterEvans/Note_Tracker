@@ -387,3 +387,7 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Metronome off, a section of Make You Feel My Love: leave out a written note in a chord (e.g. the left-hand bass), or change one, then play the next chord. The app moves on with you; the next chord is not marked wrong. Press Stop: the measure says "1 skipped (C3)" (the note you left out), separate from wrong notes; a changed note is 1 wrong + 1 skipped.
 - [ ] Hit one stray note that happens to be in the next chord: the app stays where it is (one note never moves it).
 - [ ] Playing as written still runs through cleanly.
+
+## 45. Flats on the right line, first notes counted
+- [ ] Make You Feel My Love, 📊 Average (or ⏱ Placement while playing): copies of flat notes (A♭, B♭) sit on the same line as the written note, not a step lower as G♯/A♯.
+- [ ] Whole piece with problem spots on, metronome off: start from the very first chord and press Stop. 📊 Average shows a copy on that first chord too (the notes the app used to find where you are now count).
