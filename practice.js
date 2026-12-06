@@ -33,9 +33,9 @@ function grade(expected,played){
   const detail={};
   for(const e of exp){const m=detail[e.m]||(detail[e.m]={}),h=e.staff>1?"L":"R",c=m[h]||(m[h]=[0,0,0]);c[0]++;if(e.hit){c[1]++;if(Math.abs(e.hit.ms-e.ms)<=ONTIME)c[2]++}}
   /* one row per written note: [measure, pitch, hand 1=left, hit, ms early(-)/late, wrong pitch played instead, beat in measure,
-     velocity played, ms the key was held, ms written] (the last three are null when unknown) */
+     velocity played, ms the key was held, ms written, ms from the section start] (velocity/held/written null when unknown) */
   const held=p=>p&&p.end!=null?Math.round(p.end-p.ms):null;
-  const notes=exp.map(e=>{const w=wrong.find(x=>x.e===e);return[e.m,e.midi,e.staff>1?1:0,e.hit?1:0,e.hit?Math.round(e.hit.ms-e.ms):null,w?w.p.midi:0,e.rel,e.hit&&e.hit.v!=null?e.hit.v:null,held(e.hit),e.end!=null?Math.round(e.end-e.ms):null]});
+  const notes=exp.map(e=>{const w=wrong.find(x=>x.e===e);return[e.m,e.midi,e.staff>1?1:0,e.hit?1:0,e.hit?Math.round(e.hit.ms-e.ms):null,w?w.p.midi:0,e.rel,e.hit&&e.hit.v!=null?e.hit.v:null,held(e.hit),e.end!=null?Math.round(e.end-e.ms):null,Math.round(e.ms)]});
   return{notes,detail,hands:metrics.of(notes),expected:n,correct:hits.length,wrong:wrong.length,missed:missed.length,extra:loose.length,
     accuracy:n?Math.round(100*hits.length/(n+loose.length)):0,
     offBy:Math.round(avg(d.map(Math.abs))),bias:Math.round(avg(d)),
@@ -84,7 +84,7 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
   function finish(stopped){if(over)return;over=true;clearInterval(timer);if(stopped||!near)silence();if(ac)setTimeout(()=>ac.close(),200);
     const el=performance.now()-t0-adjust,upto=stopped?el-HIT:Infinity,exp=expected.filter((e,i)=>e.ms<=upto||taken.has(i));
     const idle=idleBars(tl.bars,exp,played,msq),here=ms=>idle.some(b=>ms>=b.a-1&&ms<b.z-1),dur=Math.min(el,tl.length*msq);
-    const r=grade(exp.filter(e=>!here(e.ms)),played);r.partial=stopped;r.pedal=pedals;r.away=Math.round(idle.reduce((s,b)=>s+Math.max(0,Math.min(b.z,dur)-b.a),0)/1000);r.seconds=Math.max(0,Math.round(dur/1000)-r.away);onEnd(r)}
+    const r=grade(exp.filter(e=>!here(e.ms)),played);r.partial=stopped;r.pedal=pedals;r.bpm=Math.round(bpm*10)/10;r.msq=Math.round(msq*10)/10;r.away=Math.round(idle.reduce((s,b)=>s+Math.max(0,Math.min(b.z,dur)-b.a),0)/1000);r.seconds=Math.max(0,Math.round(dur/1000)-r.away);onEnd(r)}
   return{stop(){finish(true)},
     /* where the music is now, in quarter beats from the section start (negative during the count-in) */
     pos(){return(performance.now()-t0-(adjust||0))/msq},
@@ -293,7 +293,8 @@ const practice=(()=>{
     if(!r.expected||!(r.correct+r.wrong+r.extra)){$("prReview").innerHTML="<p>No playing was detected, so nothing was saved.</p>";q("res").hidden=false;return}
     const info=window.stats?stats.addSong(piece,s,r):null;
     const bad=Object.entries(r.bad).sort((a,b)=>b[1]-a[1]).slice(0,5);
-    $("prReview").innerHTML=resultHTML(r)+(r.away?"<p><small>"+r.away+" s without playing was left out.</small></p>":"")+(bad.length?"<p>Trouble measures: "+bad.map(([m,c])=>`<button data-m="${+m+1}">${+m+1} (${c})</button>`).join("")+"</p>":"<p>No note mistakes.</p>")+(info?info.html:"");
+    let tm="";try{if(window.timingStats){const hist=(window.stats&&stats.data?stats.data().songs:[]).filter(x=>x.piece===piece.id&&x.hand===s.hand&&x.from===s.from&&x.to===s.to&&!x.partial);tm=timingStats.html(r,hist)}}catch(e){console.warn("timing stats",e)}
+    $("prReview").innerHTML=resultHTML(r)+(r.away?"<p><small>"+r.away+" s without playing was left out.</small></p>":"")+(bad.length?"<p>Trouble measures: "+bad.map(([m,c])=>`<button data-m="${+m+1}">${+m+1} (${c})</button>`).join("")+"</p>":"<p>No note mistakes.</p>")+(info?info.html:"")+tm;
     $("prReview").querySelectorAll("button[data-m]").forEach(b=>b.onclick=()=>{if(run)return;anchor=null;showReview(false);select(b.dataset.m-1,b.dataset.m-1)});
     q("res").hidden=false;
     if(info&&info.praise)stats.cheer(info.praise);
