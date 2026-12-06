@@ -360,3 +360,4 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Play a dotted eighth + sixteenth like a triplet: **Rhythm shape** says "like a triplet". Uneven sixteenths are flagged too.
 - [ ] With the pedal: lifting it well after the new bass note is listed under **Pedal timing**.
 - [ ] After many tries across pieces, **Where in the beat** names note kinds you're often early/late on (e.g. off-beat notes, sixteenths, left hand), and **Progress at N BPM** lists the average distance off per day.
+- [ ] With **Feedback** on, start a section: a thin blue line runs through every note at the point it should be played. Once you've played the section at that speed, a dot above each note shows where your average timing for it lands (left of the line = early, blue; right = late, orange; green within 30 ms; hover for the ms and number of tries). The dots update after each try. Feedback off hides them.

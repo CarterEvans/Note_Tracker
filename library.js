@@ -218,9 +218,38 @@ function ghost(view,{m,midi,rel},hand="both"){
   if(!staff){let best=1e9;for(const n of bar.notes){const cost=Math.abs(n.midi-midi)+3*Math.abs(n.at-rel);if(cost<best){best=cost;staff=n.staff>1?2:1}}if(!staff)staff=midi>=60?1:2}
   const g={m,midi,rel:Math.max(0,Math.min(bar.length-.05,rel)),staff};view.ghosts.push(g);drawGhost(view,g)
 }
+/* ---- timing marks (Carter, 2026-12-05): with feedback on, a thin line through each note where it should be played,
+   and a mark where your average timing for that note falls (left of the line = early, right = late) ---- */
+function sheetX(view,m,rel,depth=0){
+  const sc=view.score,ms=view.osmd.GraphicSheet.MeasureList;if(!sc||!sc.measures[m]||!ms[m])return null;const bar=sc.measures[m];
+  if(rel>=bar.length-.001&&ms[m+1]&&sc.measures[m+1]&&depth<2)return sheetX(view,m+1,rel-bar.length,depth+1);
+  if(rel<0&&m>0&&ms[m-1]&&depth<2)return sheetX(view,m-1,sc.measures[m-1].length+rel,depth+1);
+  const staves=ms[m].filter(Boolean),box=staves[0].PositionAndShape,pts=[];
+  for(const x of staves)for(const e of x.staffEntries||[])if(e.relInMeasureTimestamp)pts.push([e.relInMeasureTimestamp.RealValue*4,e.PositionAndShape.AbsolutePosition.x]);
+  pts.sort((a,b)=>a[0]-b[0]);const end=[bar.length,box.AbsolutePosition.x+box.Size.width];
+  if(!pts.length)return box.AbsolutePosition.x+box.Size.width*Math.max(0,rel)/bar.length;
+  if(rel<pts[0][0])return pts[0][1]-(pts[0][0]-rel)/Math.max(.25,pts[0][0])*Math.max(0,pts[0][1]-box.AbsolutePosition.x);
+  let lo=pts[0],hi=end;for(const p of pts){if(p[0]<=rel+1e-6)lo=p;else{hi=p;break}}
+  return hi[0]>lo[0]?lo[1]+(hi[1]-lo[1])*Math.max(0,Math.min(1,(rel-lo[0])/(hi[0]-lo[0]))):lo[1]}
+function drawTiming(view,t){
+  if(!view.osmd)return;
+  try{const staves=view.osmd.GraphicSheet.MeasureList[t.m],staff=staves[t.staff-1]?t.staff:1,gm=staves[staff-1],u=10*view.osmd.zoom,top=gm.PositionAndShape.AbsolutePosition.y*u;
+    const x0=sheetX(view,t.m,t.rel);if(x0==null)return;const head=0,X0=x0*u+head;
+    const add=(cls,l,tp,w,h,title)=>{const e=document.createElement("div");e.className="tmk "+cls;Object.assign(e.style,{left:l+"px",top:tp+"px",width:w+"px",height:h+"px"});if(title)e.title=title;view.holder.appendChild(e);return e};
+    add("tmLine",X0-.75,top-1.5*u,1.5,7*u);
+    if(t.off==null)return;
+    /* the spacing around the note itself (pixels per beat), so an offset never jumps across a bar line's padding */
+    const len=view.score.measures[t.m].length,step=t.rel+.5<=len-.001?.5:-.5,xs=sheetX(view,t.m,t.rel+step),ppq=xs==null?2*u:Math.max(.5*u,Math.abs(xs-x0)*u/Math.abs(step));
+    const X1=X0+t.q*ppq,kind=Math.abs(t.off)<=30?"ok":t.off<0?"early":"late";
+    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":"");
+    if(Math.abs(X1-X0)>=1)add("tmBar "+kind,Math.min(X0,X1),top-2*u-1,Math.abs(X1-X0),2);
+    add("tmMark "+kind,X1-.45*u,top-2.45*u,.9*u,.9*u,tip)}catch(e){console.warn("timing mark",e)}
+}
+function wipeTiming(view){if(view&&view.box)view.box.querySelectorAll(".tmk").forEach(e=>e.remove())}
+function setTiming(view,list){if(!view)return;view.tm=list||[];wipeTiming(view);for(const t of view.tm)drawTiming(view,t)}
 function wipeGhosts(view){if(view&&view.box)view.box.querySelectorAll(".ghost,.ghostName").forEach(e=>e.remove())}
 function clearGhosts(view){wipeGhosts(view);if(view&&view.ghosts)view.ghosts.length=0}
-function redrawGhosts(view){wipeGhosts(view);for(const g of view.ghosts||[])drawGhost(view,g)}
+function redrawGhosts(view){wipeGhosts(view);for(const g of view.ghosts||[])drawGhost(view,g);if(view&&view.tm)setTiming(view,view.tm)}
 
 /* full screen button shared by the practice screens */
 function toggleFull(){if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch(()=>{})}}
