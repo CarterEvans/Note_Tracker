@@ -406,3 +406,6 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Metronome off, after 2+ tries: ⚑ Problem spots labels measures you usually take slower or faster than your average ("usually ↘ 8% slower").
 - [ ] Tap a measure to loop it, tap the same measure again: the loop goes (whole piece).
 - [ ] Sight reading: the stage has Feedback (instead of ⏱ Placement) and ⚑ Problem spots shows "⏱ N notes to work on" under the BPM picker.
+
+## 48. Hover a note for its timing in words
+- [ ] ⚑ Problem spots (not playing): move the mouse over a written note (or its coloured copy). A dark box appears at once with the measure, hand and note (e.g. "Measure 3 right hand, A♭4") and the plain words ("About an eighth of a beat late on average (45 ms), shaky"), then the ms and number of tries.
