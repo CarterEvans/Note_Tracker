@@ -200,7 +200,8 @@ function drawGhost(view,g){
   try{
     const staves=view.osmd.GraphicSheet.MeasureList[g.m],staff=staves[g.staff-1]?g.staff:1,gm=staves[staff-1],u=10*view.osmd.zoom,box=gm.PositionAndShape;
     const pts=[];for(const x of staves.filter(Boolean))for(const e of x.staffEntries||[])if(e.relInMeasureTimestamp)pts.push([e.relInMeasureTimestamp.RealValue*4,e.PositionAndShape.AbsolutePosition.x]);
-    pts.sort((a,b)=>a[0]-b[0]);const end=[m.length,box.AbsolutePosition.x+box.Size.width];
+    /* one x per time: a whole-measure rest in the other staff sits mid-bar, so take the leftmost entry at each time */
+  pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);for(let i=pts.length-1;i>0;i--)if(Math.abs(pts[i][0]-pts[i-1][0])<1e-6)pts.splice(i,1);const end=[m.length,box.AbsolutePosition.x+box.Size.width];
     let x;if(!pts.length)x=box.AbsolutePosition.x+box.Size.width*g.rel/m.length;
     else{let lo=pts[0],hi=end;for(const p of pts){if(p[0]<=g.rel)lo=p;else{hi=p;break}}x=hi[0]>lo[0]?lo[1]+(hi[1]-lo[1])*Math.max(0,Math.min(1,(g.rel-lo[0])/(hi[0]-lo[0]))):lo[1]}
     const clef=m.clefs.filter(c=>c.staff===staff&&c.at<=g.rel+.01).pop(),top=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
@@ -227,7 +228,8 @@ function sheetX(view,m,rel,depth=0){
   if(rel<0&&m>0&&ms[m-1]&&depth<2)return sheetX(view,m-1,sc.measures[m-1].length+rel,depth+1);
   const staves=ms[m].filter(Boolean),box=staves[0].PositionAndShape,pts=[];
   for(const x of staves)for(const e of x.staffEntries||[])if(e.relInMeasureTimestamp)pts.push([e.relInMeasureTimestamp.RealValue*4,e.PositionAndShape.AbsolutePosition.x]);
-  pts.sort((a,b)=>a[0]-b[0]);const end=[bar.length,box.AbsolutePosition.x+box.Size.width];
+  /* one x per time: a whole-measure rest in the other staff sits mid-bar, so take the leftmost entry at each time */
+  pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);for(let i=pts.length-1;i>0;i--)if(Math.abs(pts[i][0]-pts[i-1][0])<1e-6)pts.splice(i,1);const end=[bar.length,box.AbsolutePosition.x+box.Size.width];
   if(!pts.length)return box.AbsolutePosition.x+box.Size.width*Math.max(0,rel)/bar.length;
   if(rel<pts[0][0])return pts[0][1]-(pts[0][0]-rel)/Math.max(.25,pts[0][0])*Math.max(0,pts[0][1]-box.AbsolutePosition.x);
   let lo=pts[0],hi=end;for(const p of pts){if(p[0]<=rel+1e-6)lo=p;else{hi=p;break}}
@@ -241,15 +243,18 @@ function drawTiming(view,t){
     if(t.off==null)return;
     /* the spacing around the note itself (pixels per beat), so an offset never jumps across a bar line's padding */
     const len=view.score.measures[t.m].length,step=t.rel+.5<=len-.001?.5:-.5,xs=sheetX(view,t.m,t.rel+step),ppq=xs==null?2*u:Math.max(.5*u,Math.abs(xs-x0)*u/Math.abs(step));
-    const X1=X0+t.q*ppq,kind=Math.abs(t.off)<=30?"ok":t.off<0?"early":"late";
-    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+(t.live?" (this try)":" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":""));
+    /* snapped to the grid (1/8 of the piece's smallest division) and stopped at the edge (timing-place.js) */
+    const pl=t.grid&&window.timingPlace?timingPlace.place(t.q,t.grid):{q:t.q,past:false};
+    const X1=X0+pl.q*ppq,kind=Math.abs(t.off)<=30?"ok":t.off<0?"early":"late";
+    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+(t.live?" (this try)":" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":""))+(pl.past?" · past the edge, shown at the edge":"")+(t.pastN?" · "+t.pastN+" tr"+(t.pastN>1?"ies":"y")+" past the edge":"");
     /* a copy of the note, on its own line or space, moved sideways in proportion to how early or late it was (Carter) */
     const bar=view.score.measures[t.m],sp=spell(t.midi,bar.fifths||0),clef=(bar.clefs||[]).filter(c=>c.staff===staff&&c.at<=t.rel+.01).pop(),tl=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
     const box=gm.PositionAndShape,y=d=>(box.AbsolutePosition.y+(tl-d)*.5)*u,hy=y(sp.d);
     if(Math.abs(X1-X0)>=1)add("tmBar "+kind,Math.min(X0,X1),hy-1,Math.abs(X1-X0),2);
     for(let d=tl+2;d<=sp.d;d+=2)add("tmLedger "+kind,X1-1.05*u,y(d),2.1*u,1.2);
     for(let d=tl-10;d>=sp.d;d-=2)add("tmLedger "+kind,X1-1.05*u,y(d),2.1*u,1.2);
-    add("tmHead "+kind+(t.live?" live":""),X1-.62*u,hy-.5*u,1.25*u,u,tip)}catch(e){console.warn("timing mark",e)}
+    add("tmHead "+kind+(t.live?" live":"")+(pl.past?" past":""),X1-.62*u,hy-.5*u,1.25*u,u,tip);
+    if(pl.past){const e=add("tmPast "+kind,pl.q<0?X1-1.9*u:X1+.7*u,hy-.75*u,1.2*u,1.5*u,tip);e.textContent=pl.q<0?"‹":"›";e.style.fontSize=1.5*u+"px";e.style.lineHeight=1.5*u+"px"}}catch(e){console.warn("timing mark",e)}
 }
 function wipeTiming(view){if(view&&view.box)view.box.querySelectorAll(".tmk").forEach(e=>e.remove())}
 function setTiming(view,list){if(!view)return;view.tm=list||[];wipeTiming(view);for(const t of view.tm)drawTiming(view,t)}

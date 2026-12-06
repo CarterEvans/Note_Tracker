@@ -108,7 +108,7 @@ const resultHTML=(r,title="Results")=>{
 const practice=(()=>{
   let learning=false,spotting=false,piece,score,view=null,make=null,run=null,next=null,marks=new Map(),painted=[],misses=[],loopTimer=null,token=0,pass=0,drag=null,anchor=null,dragged=false;
   const q=i=>$("pr-"+i);
-  const SAVED=[["hand","value"],["speed","value"],["metro","checked"],["live","checked"],["play","value"],["vol","value"],["mode","value"],["wait","value"],["times","value"],["size","value"],["tempos","checked"],["wait4","checked"],["lloop","checked"],["lspeed","value"],["lsound","value"],["spot2","checked"]];
+  const SAVED=[["hand","value"],["speed","value"],["metro","checked"],["live","checked"],["play","value"],["vol","value"],["mode","value"],["wait","value"],["times","value"],["size","value"],["tempos","checked"],["wait4","checked"],["lloop","checked"],["lspeed","value"],["lsound","value"],["spot2","checked"],["tpl","checked"]];
   const onStage=()=>!$("songStage").hidden;
   function build(){
     const n=score.measures.length;
@@ -132,7 +132,7 @@ const practice=(()=>{
     /* one thin row (Carter, 2026-12-04): measures are chosen by clicking the sheet, sheet size and listen sound live in ⚙ Settings */
     $("prRun").innerHTML=`<button id="pr-go" class="big">▶ Start</button><div class="kbLcd"><div id="pr-beat"></div><div id="pr-live-msg"></div></div>
     <div class="kbGroup" id="pr-led" title="Click a measure on the sheet to focus on it; click another (or drag, or shift-click) to loop a range. ✕ goes back to the whole piece."><span id="pr-sect"></span><button type="button" id="pr-whole2" title="Back to the whole piece">✕</button><select id="pr-hand2" title="Hand"><option value="both">both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></div>
-    <div class="kbGroup" id="pr-tog">${led("metro2","Metronome","On: count-in, set speed, timing graded. Off: no metronome, the app follows your own pace.")}<span id="pr-mspeed" title="Metronome speed"><input id="pr-speed2" type="range" min="25" max="120" step="5"> <b class="pr-bpm"></b></span>${led("live2","Feedback","Colours for right and wrong notes as you play. Off: no colours at all.")}${led("spot2","Spots","Log mistakes per measure in the background, whatever you practice",true)}<button type="button" id="pr-spots" title="List the problem spots">⚑</button><button id="pr-res" hidden>Results</button></div>
+    <div class="kbGroup" id="pr-tog">${led("metro2","Metronome","On: count-in, set speed, timing graded. Off: no metronome, the app follows your own pace.")}<span id="pr-mspeed" title="Metronome speed"><input id="pr-speed2" type="range" min="25" max="120" step="5"> <b class="pr-bpm"></b></span>${led("live2","Feedback","Colours for right and wrong notes as you play. Off: no colours at all.")}${led("spot2","Spots","Log mistakes per measure in the background, whatever you practice",true)}<button type="button" id="pr-spots" title="List the problem spots">⚑</button><span class="tpBox">${led("tpl","⏱ Placement","Live timing placement: as you play, a copy of each note appears where you played it, moved in proportion to how early (left) or late (right) you were. Needs the metronome on (a set BPM).")}<button type="button" id="pr-tpavg" class="tpAvg" title="Average timing: where each note lands on average at a chosen BPM, to see the problem notes. Only when you're not playing.">📊 Average</button><span id="pr-tpbox"></span></span><button id="pr-res" hidden>Results</button></div>
     <div class="kbGroup"><select id="pr-play2" title="Piano plays along: the piano (or the computer) plays these notes with you. With the metronome off it plays the other hand's notes as you reach each one."><option value="none">Piano: off</option><option value="right">Piano: right</option><option value="left">Piano: left</option><option value="both">Piano: both</option></select><span id="pr-lbox" class="listenBox" title="Hear the section played so you can follow along. Nothing is scored."><button id="pr-listen">🔊 Listen</button>${led("lloop","Repeat","Listen again and again")}</span></div>`;
     $("prTools").innerHTML="";$("prTools").hidden=true;
     $("prReview").innerHTML="";
@@ -145,8 +145,9 @@ const practice=(()=>{
     q("live2").onchange=()=>{q("live").checked=q("live2").checked;save();plain()};q("size2").onchange=()=>{q("size").value=q("size2").value;save();refit()};
     q("spot2").onchange=()=>{save();if(!q("spot2").checked)learn.bgStop();else if(busy()&&!spotting)learn.bgStart({piece,score,hand:q("hand").value})};
     q("spots").onclick=showSpots;
+    q("tpl").onchange=()=>{if(q("tpl").checked)avgOff();save();timingMarks()};q("tpavg").onclick=toggleAvg;
     q("play2").onchange=()=>{q("play").value=q("play2").value;save();if(run||loopTimer){learn.bgStop();learn.bgStart(spotOpts());restart()}else if(learn.active()){learn.clear();startOwn()}};
-    q("go").onclick=()=>{if(learn.listening())stopListening();busy()?stop():q("metro").checked?(learn.bgStart(spotOpts()),learn.bgSeek(settings().from-1,settings().to-1),begin()):startOwn()};
+    q("go").onclick=()=>{if(learn.listening())stopListening();if(!busy()&&avgOn){avgOff();timingMarks()}busy()?stop():q("metro").checked?(learn.bgStart(spotOpts()),learn.bgSeek(settings().from-1,settings().to-1),begin()):startOwn()};
     q("open").onclick=()=>enter();q("learned").textContent=window.learn?learn.summary(piece.id):"";q("res").onclick=()=>showReview(true);
     anchor=null;q("from").oninput=q("to").oninput=shade;q("all").onclick=()=>{if(run||loopTimer)return;q("from").value=1;q("to").value=n;q("loop").checked=false;anchor=null;shade()};
     q("size").onchange=refit;
@@ -157,7 +158,7 @@ const practice=(()=>{
   }
   function save(){try{localStorage.setItem("prPrefs",JSON.stringify(Object.fromEntries(SAVED.map(([id,k])=>[id,q(id)[k]]))))}catch(e){}}
   /* live feedback off: the stage shows no colours (sheet highlights, measure marks, pressed keys stay neutral) */
-  function plain(){$("songStage").classList.toggle("nocolor",!q("live").checked);try{timingMarks(undefined,undefined,!!run)}catch(e){}if(!q("live").checked&&view){clearMarks();if(!busy())learn.clear()}paint([...held.keys()])}
+  function plain(){$("songStage").classList.toggle("nocolor",!q("live").checked);if(!q("live").checked&&view){clearMarks();if(!busy())learn.clear()}paint([...held.keys()])}
   function sync(){q("speed2").value=q("speed").value;q("metro2").checked=q("metro").checked;q("live2").checked=q("live").checked;q("size2").value=q("size").value;q("play2").value=q("play").value;document.querySelectorAll(".pr-bpm").forEach(e=>e.textContent=e.closest("#prKb")?Math.round(score.tempo*q("speed").value/100)+" BPM":q("speed").value+"% ("+Math.round(score.tempo*q("speed").value/100)+" BPM)")}
   function screen(stage){$("songSetup").hidden=stage;$("songStage").hidden=!stage}
   /* the sheet is drawn the first time the practice screen opens, when its size is known */
@@ -259,21 +260,27 @@ const practice=(()=>{
   function begin(){pass=0;$("prReview").innerHTML="";showReview(false);start()}
   /* a speed change starts the section again; the interrupted try isn't saved */
   function restart(){clearTimeout(loopTimer);loopTimer=null;if(next){next.cancel();next=null}if(run){run.cancel();run=null}begin()}
-  /* timing marks on the sheet (Carter): with feedback on, a line through each note where it should be played and a mark
-     where your average timing for it falls, from your tries of this section at this speed */
-  let tmLast=null;
-  /* live: while a try runs, each played note's copy goes exactly where it was played (this try only) */
-  function liveTiming(n,diff){if(!view||!view.tm||!q("live").checked||!tmLast||!window.setTiming)return;
-    if(!n){for(const t of view.tm){t.off=null;t.live=false}setTiming(view,view.tm);return}
-    const t=view.tm.find(x=>x.m===n.m&&Math.abs(x.rel-n.rel)<.01&&x.midi===n.midi);if(!t)return;const bpm=tmLast.tl.base*tmLast.s.speed/100;
-    t.off=Math.round(diff);t.q=diff/(60000/bpm);t.live=true;t.n=0;setTiming(view,view.tm)}
-  function timingMarks(tl,s,live){if(tl)tmLast={tl,s};if(!view)return;if(!q("live").checked||!tmLast||!window.setTiming){if(window.setTiming)setTiming(view,[]);return}
-    const{tl:T,s:S}=tmLast,bpm=Math.round(T.base*S.speed/100*10)/10,msq=60000/bpm,by=new Map();
-    const hist=(window.stats&&stats.data?stats.data().songs:[]).filter(x=>x.piece===piece.id&&x.hand===S.hand&&x.from===S.from&&x.to===S.to&&x.notes&&x.bpm&&Math.abs(x.bpm-bpm)<.6);
-    if(window.timingStats)for(const r of hist)for(const n of timingStats.rows(r)){const k=n.m+"|"+n.hand+"|"+n.midi+"|"+Math.round((n.rel||0)*100);if(!by.has(k))by.set(k,[]);by.get(k).push(n.off)}
-    const seen=new Set(),list=[];for(const n of T.notes){const hand=n.staff>1?"L":"R",k=n.m+"|"+hand+"|"+n.midi+"|"+Math.round(n.rel*100);if(seen.has(k))continue;seen.add(k);
-      const o=live?null:by.get(k),off=o&&o.length?Math.round(o.reduce((a,b)=>a+b,0)/o.length):null;list.push({m:n.m,rel:n.rel,staff:n.staff>1?2:1,midi:n.midi,off,q:off==null?0:off/msq,n:o?o.length:0})}
-    setTiming(view,list)}
+  /* timing placement on the sheet (Carter, 2026-12-06; timing-place.js): two buttons, never on together.
+     ⏱ Placement: while a try runs (metronome on), each played note's copy goes where it was played, snapped to the grid
+     and stopped at the edge; the copies stay after the try. 📊 Average: only when not playing, a copy at each note's
+     average at a chosen logged BPM. Every timed note's exact ms is logged per BPM whether or not either is on. */
+  let tmLast=null,avgOn=false,avgBpm=null,gridOf=null;
+  const curBpm=()=>Math.round(score.tempo*q("speed").value/100*10)/10,src=()=>"piece:"+piece.id;
+  function pieceGrid(){if(!gridOf||gridOf.score!==score)gridOf={score,g:timingPlace.grid(buildTimeline(score))};return gridOf.g}
+  function sectionTl(){const s=settings();return buildTimeline(score,{from:s.from-1,to:s.to-1,repeats:s.repeats,hand:s.hand})}
+  function liveTiming(n,diff){if(!view||!view.tm||!q("tpl").checked||!q("metro").checked||!tmLast)return;timingPlace.liveMark(view,n,diff,tmLast.bpm)}
+  function avgOff(){avgOn=false;q("tpavg").classList.remove("on");q("tpbox").innerHTML=""}
+  function toggleAvg(){if(avgOn){avgOff();timingMarks();return}
+    if(busy()){q("live-msg").textContent="The average view is only for when you're not playing. Stop first.";return}
+    avgOn=true;q("tpl").checked=false;save();q("tpavg").classList.add("on");q("live-msg").textContent="";
+    const box=q("tpbox");box.innerHTML=timingPlace.picker(src(),avgBpm||curBpm());const sel=box.querySelector("select");
+    if(sel){avgBpm=+sel.value;sel.onchange=()=>{avgBpm=+sel.value;timingMarks()}}else avgBpm=null;
+    timingMarks()}
+  /* starting: lines where each note should be played (placement on); idle: the average view, or this try's copies stay */
+  function timingMarks(tl,s,live){if(tl)tmLast={tl,s,bpm:tl.base*s.speed/100};if(!view||!window.setTiming||!window.timingPlace)return;
+    if(live){if(avgOn)avgOff();setTiming(view,q("tpl").checked&&q("metro").checked?timingPlace.marks(tl,tmLast.bpm,pieceGrid(),null):[]);return}
+    if(avgOn){setTiming(view,avgBpm?timingPlace.marks(sectionTl(),avgBpm,pieceGrid(),timingPlace.averages(src(),avgBpm)):[]);return}
+    if(!q("tpl").checked)setTiming(view,[])}
   function idle(){learn.bgStop();q("go").textContent="▶ Start";q("beat").textContent="";marks.clear();paint([...held.keys()])}
   /* one pass through the section. With startAt, it follows the previous pass without a break. */
   function start(startAt){
@@ -284,20 +291,21 @@ const practice=(()=>{
     if(!chained){
       if(!midi)q("live-msg").textContent="Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";else q("live-msg").textContent=playback.length&&!midiOut()?"No piano output found, so there is no playback.":"";
       clearMarks();anchor=null;shade();markMeasure(view,tl.bars[0].i);q("go").textContent="■ Stop";timingMarks(tl,s,true)}
-    let fresh=chained,mine;const wrong=[];
+    let fresh=chained,mine;const wrong=[],timed=[];
     const again=()=>q("loop").checked&&(+q("times").value===0||number<+q("times").value);
     mine=tempoRun({tl,bpm:tl.base*s.speed/100,metronome:()=>q("metro").checked,playback,volume:+q("vol").value,adjust:+q("adj").value||0,countIn:!chained,startAt,
       onNearEnd:end=>{if(run===mine&&!next&&q("mode").value==="instant"&&again())next=start(end)},
       onBeat:c=>q("beat").textContent=c.count?"Count-in: "+countWord(c.n-1,tl.bars[0].beats):"Measure "+(c.m+1)+", beat "+c.n+(q("loop").checked?" · time "+number:""),
       onMeasure:m=>{if(fresh){fresh=false;clearMarks()}markMeasure(view,m)},
       onJudge:(kind,n,diff)=>{
+        if(kind==="ok"&&diff!=null&&q("metro").checked)timed.push({n,ms:diff});
         if(kind==="wrong"){const w={m:n.m,midi:n.midi,rel:n.at};wrong.push(w);if(q("live").checked)ghost(view,w,s.hand)}
+        if(kind==="ok"&&diff!=null)liveTiming(n,diff);
         if(!q("live").checked)return;
         if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}
         if(n.rel!==undefined){colorNote(view,n,kind==="ok"?"#1a9c58":"#d92d35");painted.push(n)}
-        if(kind==="ok"&&diff!=null)liveTiming(n,diff);
         q("live-msg").textContent=kind==="ok"?(Math.abs(diff)<=ONTIME?"✓ on time":diff<0?"✓ a little early":"✓ a little late"):kind==="wrong"?"✗ wrong note: "+name(n.midi):"✗ missed "+name(n.midi)+" in measure "+(n.m+1)},
-      onEnd:r=>{if(mine!==run)return;review(r,s);try{if(!next)timingMarks()}catch(e){}
+      onEnd:r=>{if(mine!==run)return;review(r,s);try{timingPlace.log(src(),tl.base*s.speed/100,timed,pieceGrid());if(!next)timingMarks()}catch(e){console.warn("timing log",e)}
         if(next){run=next;next=null;return}
         run=null;
         if(!r.partial&&again()){const pause=q("mode").value==="pause"?Math.min(30,Math.max(1,+q("wait").value||3))*1000:100;q("beat").textContent="Looping…";loopTimer=setTimeout(()=>start(),pause)}
@@ -322,7 +330,7 @@ const practice=(()=>{
     if(run){const r=run,loop=q("loop").checked;q("loop").checked=false;r.stop();q("loop").checked=loop}else if(waiting)idle()}
   $("toSetup").onclick=back;$("prClose").onclick=()=>showReview(false);
   return{
-    open(p,s,drawSheet){stop();tmLast=null;learn.clear();learning=false;piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
+    open(p,s,drawSheet){stop();tmLast=null;gridOf=null;avgOn=false;avgBpm=null;learn.clear();learning=false;piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
     preset(o){const n=score.measures.length;q("hand").value=o.hand;q("from").value=Math.max(1,Math.min(n,o.from));q("to").value=Math.max(1,Math.min(n,o.to));q("speed").value=o.speed;q("loop").checked=!!o.loop;sync();$("pr-note").textContent="Filled in from your practice suggestion."},
     refit,
     running:()=>!!(run||loopTimer||learn.active()),
