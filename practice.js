@@ -85,7 +85,7 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
     const el=performance.now()-t0-adjust,upto=stopped?el-HIT:Infinity,exp=expected.filter((e,i)=>e.ms<=upto||taken.has(i));
     const idle=idleBars(tl.bars,exp,played,msq),here=ms=>idle.some(b=>ms>=b.a-1&&ms<b.z-1),dur=Math.min(el,tl.length*msq);
     const r=grade(exp.filter(e=>!here(e.ms)),played);r.partial=stopped;r.pedal=pedals;r.bpm=Math.round(bpm*10)/10;r.msq=Math.round(msq*10)/10;r.away=Math.round(idle.reduce((s,b)=>s+Math.max(0,Math.min(b.z,dur)-b.a),0)/1000);r.seconds=Math.max(0,Math.round(dur/1000)-r.away);onEnd(r)}
-  return{stop(){finish(true)},
+  return{tl,stop(){finish(true)},
     /* where the music is now, in quarter beats from the section start (negative during the count-in) */
     pos(){return(performance.now()-t0-(adjust||0))/msq},
     off(midiNote){if(over)return;const ms=noteTime()-t0-adjust;for(let i=played.length-1;i>=0;i--)if(played[i].midi===midiNote){if(played[i].end==null)played[i].end=ms;break}},
@@ -328,7 +328,7 @@ const practice=(()=>{
         run=null;
         if(!r.partial&&again()){const pause=q("mode").value==="pause"?Math.min(30,Math.max(1,+q("wait").value||3))*1000:100;q("beat").textContent="Looping…";loopTimer=setTimeout(()=>start(),pause)}
         else{idle();if(r.expected)showReview(true)}}});
-    if(!chained)run=mine;
+    if(!chained){run=mine;if(window.playhead&&q("metro").checked)playhead(view,()=>next&&next.pos()>=0?next:run)}
     return mine;
   }
   function review(r,s){

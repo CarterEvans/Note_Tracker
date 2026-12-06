@@ -169,6 +169,16 @@ function markMeasure(view,i){
     if(!hl.isConnected)view.holder.appendChild(hl);
     for(const k in r)hl.style[k]=r[k]+"px";follow(view,view.holder.offsetTop+r.top,r.height)}}
 }
+/* playhead (Carter, 2026-12-06): with a BPM set, a bar runs across each measure showing exactly where the music is.
+   get() returns the running try ({tl, pos()}) or null; the bar goes when it returns null. */
+function playhead(view,get){
+  if(!view||!view.osmd||view.ph)return;const bar=document.createElement("div");bar.className="playhead";bar.hidden=true;view.holder.appendChild(bar);view.ph=bar;
+  const step=()=>{const r=view.ph===bar&&bar.isConnected?get():null;if(!r){bar.remove();if(view.ph===bar)view.ph=null;return}
+    try{const p=r.pos(),tl=r.tl;let b=null;for(const x of tl.bars)if(p>=x.at)b=x;
+      if(p<0||!b||p>tl.length){bar.hidden=true}else{const rel=Math.min(b.written??b.length,(p-b.at)*((b.written??b.length)/(b.length||1))),x=sheetX(view,b.i,rel),box=measureBox(view,b.i);
+        if(x==null||!box)bar.hidden=true;else{const u=10*view.osmd.zoom;Object.assign(bar.style,{left:(x*u-1)+"px",top:box.top+"px",height:box.height+"px"});bar.hidden=false}}}catch(e){bar.hidden=true}
+    requestAnimationFrame(step)};
+  requestAnimationFrame(step)}
 /* shade the chosen measures */
 function shadeMeasures(view,from,to){
   if(!view||!view.box)return;
