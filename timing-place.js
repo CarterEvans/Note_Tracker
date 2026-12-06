@@ -36,17 +36,36 @@ const timingPlace=(()=>{
   function bpms(src){const s=load()[src];if(!s)return[];return Object.entries(s.b).map(([b,ns])=>({bpm:+b,tries:Math.max(0,...Object.values(ns).map(a=>a.length))})).sort((a,b)=>a.bpm-b.bpm)}
   /* per note at one BPM: average ms, tries, how many went past the edge */
   function averages(src,bpm){const s=load()[src],m=new Map();if(!s||!s.b[bpmKey(bpm)])return m;
-    for(const[k,a]of Object.entries(s.b[bpmKey(bpm)]))m.set(k,{off:Math.round(a.reduce((t,x)=>t+x[1],0)/a.length),n:a.length,past:a.filter(x=>x[2]).length});return m}
+    for(const[k,a]of Object.entries(s.b[bpmKey(bpm)])){const ms=a.map(x=>x[1]),off=ms.reduce((t,x)=>t+x,0)/ms.length,sd=Math.sqrt(ms.reduce((t,x)=>t+(x-off)**2,0)/ms.length);
+      m.set(k,{off:Math.round(off),n:a.length,past:a.filter(x=>x[2]).length,sd:Math.round(sd),early:ms.filter(x=>x<-30).length,late:ms.filter(x=>x>30).length,ok:ms.filter(x=>Math.abs(x)<=30).length,desc:describe(ms,60000/bpm,a.filter(x=>x[2]).length)})}return m}
+  /* plain words for a note's timing (Carter, 2026-12-06): "about an eighth of a beat late on average, shaky" */
+  const FR=[[1/16,"a sixteenth of a beat"],[1/8,"an eighth of a beat"],[1/4,"a quarter of a beat"],[1/3,"a third of a beat"],[1/2,"half a beat"],[3/4,"three quarters of a beat"],[1,"a whole beat"],[1.5,"a beat and a half"],[2,"two beats"]];
+  function beats(ms,msq){const q=Math.abs(ms)/msq;let best=FR[0];for(const f of FR)if(Math.abs(Math.log(q/f[0]))<Math.abs(Math.log(q/best[0])))best=f;return(q>2.5?"more than two beats":"about "+best[1])}
+  function describe(ms,msq,past){if(!ms.length)return"";const n=ms.length,off=ms.reduce((t,x)=>t+x,0)/n,sd=Math.sqrt(ms.reduce((t,x)=>t+(x-off)**2,0)/n),
+      early=ms.filter(x=>x<-30).length,late=ms.filter(x=>x>30).length,parts=[];
+    parts.push(Math.abs(off)<=30?"on time on average":beats(off,msq)+" "+(off<0?"early":"late")+" on average ("+Math.abs(Math.round(off))+" ms)");
+    if(n>=3){if(early&&late&&Math.min(early,late)>=Math.max(1,n/4))parts.push("inconsistent: sometimes early, sometimes late");
+      else if(sd>50)parts.push("shaky (varies by about "+Math.round(sd)+" ms)");
+      else if(Math.abs(off)>30&&(off<0?early:late)>=Math.ceil(n*.75))parts.push(off<0?"rushed nearly every time":"dragged nearly every time");
+      else if(sd<20&&Math.abs(off)<=30)parts.push("steady")}
+    if(past)parts.push("way off "+past+" time"+(past>1?"s":""));
+    return parts.join(", ")}
   /* the marks for setTiming: a line at every written note; with avg, a copy at the average */
   function marks(tl,bpm,g,avg){const msq=60000/bpm,seen=new Set(),out=[];
     for(const n of tl.notes){const k=noteKey(n);if(seen.has(k))continue;seen.add(k);const a=avg&&avg.get(k);
-      out.push({m:n.m,rel:n.rel,staff:n.staff>1?2:1,midi:n.midi,sp:n.sp,off:a?a.off:null,q:a?a.off/msq:0,n:a?a.n:0,pastN:a?a.past:0,grid:g})}
+      out.push({m:n.m,rel:n.rel,staff:n.staff>1?2:1,midi:n.midi,sp:n.sp,desc:a?a.desc:"",off:a?a.off:null,q:a?a.off/msq:0,n:a?a.n:0,pastN:a?a.past:0,grid:g})}
     return out}
   /* live: put one played note's copy where it was played */
   function liveMark(view,n,ms,bpm){if(!view||!view.tm||!window.setTiming)return;const t=view.tm.find(x=>x.m===n.m&&Math.abs(x.rel-n.rel)<.01&&x.midi===n.midi);if(!t)return;
     t.off=Math.round(ms);t.q=ms/(60000/bpm);t.live=true;t.n=0;setTiming(view,view.tm)}
+  /* the notes whose timing needs work at one BPM, worst first, in plain words */
+  function problemNotes(src,bpm,tl){const avg=averages(src,bpm),seen=new Set(),out=[],names="CDEFGAB",acc={"-2":"𝄫","-1":"♭","0":"","1":"♯","2":"𝄪"};
+    for(const n of tl.notes){const k=noteKey(n);if(seen.has(k))continue;seen.add(k);const a=avg.get(k);if(!a||a.n<2)continue;
+      const bad=Math.abs(a.off)+(a.sd>50?a.sd:0)+(a.past?100:0)+(a.early&&a.late&&Math.min(a.early,a.late)>=a.n/4?60:0);if(Math.abs(a.off)<=30&&a.sd<=50&&!a.past&&bad<60)continue;
+      const name=n.sp?n.sp.l+(acc[n.sp.a||0]||"")+n.sp.o:String(n.midi);out.push({m:n.m,hand:n.staff>1?"LH":"RH",name,bad,a,text:"Measure "+(n.m+1)+" "+(n.staff>1?"LH":"RH")+" "+name+": "+a.desc+" · "+a.n+" tries"})}
+    return out.sort((x,y)=>y.bad-x.bad)}
   /* the average view's panel: pick a logged BPM */
-  function picker(src,bpm,onPick){const L=bpms(src);if(!L.length)return"<span>No timing logged for this yet. Play it with the metronome and live placement on.</span>";
+  function picker(src,bpm,onPick){const L=bpms(src);if(!L.length)return"<span>No timing logged for this yet. Play it with Feedback on.</span>";
     const cur=L.some(x=>Math.abs(x.bpm-bpm)<.05)?bpm:L[L.length-1].bpm;
     return`<label>Average at <select class="tp-bpm">${L.map(x=>`<option value="${x.bpm}"${Math.abs(x.bpm-cur)<.05?" selected":""}>${x.bpm} BPM (${x.tries} tr${x.tries>1?"ies":"y"})</option>`).join("")}</select></label>`}
   /* ---- own pace (no metronome; Carter, 2026-12-06): your tempo from a line fitted through your notes ----
@@ -81,27 +100,46 @@ const timingPlace=(()=>{
         /* judged against the notes before it and the notes after it as well: where the tempo turns (a slow-down starting),
            one side still fits it, so it reads as a tempo change, not a late note */
         const L=pts.slice(Math.max(0,i-(WIN-1)),i),Rt=pts.slice(i+1,i+AFTER+1),gl=L.length>=3?robust(L):null,gr=Rt.length>=3?robust(Rt):null;
-        let ms=res(g,q),best=g;for(const h of[gl,gr])if(h&&Math.abs(res(h,q))<Math.abs(ms)){ms=res(h,q);best=h}finals.push({notes:q.notes,ms,msq:best.b,m:q.m});out.push({notes:q.notes,ms,msq:best.b,final:true});
+        let ms=res(g,q),best=g;for(const h of[gl,gr])if(h&&Math.abs(res(h,q))<Math.abs(ms)){ms=res(h,q);best=h}finals.push({notes:q.notes,ms,msq:best.b,m:q.m,at:q.at});out.push({notes:q.notes,ms,msq:best.b,final:true});
         /* tempo change: a stretch played in proportion (every point near the line) whose tempo moved from the last one */
         /* it is logged once the new tempo has settled (two stretches in a row within 2%), from where it started moving */
         if(W2.every(x=>Math.abs(res(g,x))<=OUT)){
           if(!stretch)stretch={b:g.b};
           else if(Math.abs(g.b/stretch.b-1)>=CHANGE){if(!stretch.pend)stretch.pend={m:q.m};
-            if(stretch.lastB&&Math.abs(g.b/stretch.lastB-1)<.02){changes.push({m:stretch.pend.m,from:Math.round(60000/stretch.b),to:Math.round(60000/g.b)});stretch={b:g.b}}}
+            if(stretch.lastB&&Math.abs(g.b/stretch.lastB-1)<.02){changes.push({m:stretch.pend.m,end:q.m,from:Math.round(60000/stretch.b),to:Math.round(60000/g.b)});stretch={b:g.b}}}
           else stretch.pend=null;
           if(stretch)stretch.lastB=g.b}}
       return out}
     /* the notes just before a pause or jump that hadn't had their 3 notes after: judged against the notes before them */
     function settle(out){const W=pts.slice(-WIN),f=W.length>=MINPTS?robust(W):null;if(!f)return;
-      for(const q of pts)if(!q.done){q.done=true;const ms=res(f,q);finals.push({notes:q.notes,ms,msq:f.b,m:q.m});out.push({notes:q.notes,ms,msq:f.b,final:true})}}
+      for(const q of pts)if(!q.done){q.done=true;const ms=res(f,q);finals.push({notes:q.notes,ms,msq:f.b,m:q.m,at:q.at});out.push({notes:q.notes,ms,msq:f.b,final:true})}}
     /* where the music is: at your last note, gliding toward the next at your current tempo, never past the next note */
     function pos(){if(!last)return null;if(!prevB)return last.at;const nx=tl.notes.find(n=>n.at>last.at+1e-6),cap=nx?nx.at:last.at;return Math.min(cap,last.at+(performance.now()-last.t)/prevB)}
     /* the try's average tempo, rounded to 5 BPM (exact BPM can't repeat at your own pace) */
     function bpm(){const L=finals.map(x=>x.msq).sort((a,b)=>a-b);if(!L.length)return null;return Math.round(60000/L[L.length>>1]/5)*5}
     return{add,finish(){const out=[];settle(out);return out},pos,bpm,finals,changes,pauses,tl,get msq(){return prevB}}}
+  /* your tempo in each measure of one try (median of its notes' local tempo) */
+  function measureTempo(o){const by=new Map();for(const f of o.finals){if(!by.has(f.m))by.set(f.m,[]);by.get(f.m).push(60000/f.msq)}
+    const out=new Map();for(const[m,a]of by){a.sort((x,y)=>x-y);out.set(m,a[a.length>>1])}return out}
+  /* where you usually speed up or slow down (Carter, 2026-12-06): each measure's tempo against that try's average,
+     recent tries counting most (each earlier try half). Returns [{m, pct, n}] */
+  function usual(src){const s=load()[src];if(!s||!s.mt)return[];return Object.entries(s.mt).map(([m,a])=>{let w=0,sum=0;a.forEach((x,i)=>{const k=Math.pow(.5,a.length-1-i);w+=k;sum+=k*x[1]});
+    return{m:+m,pct:Math.round((sum/w-1)*100),n:a.length}}).sort((a,b)=>a.m-b.m)}
+  /* the tempo line for Results (Carter, 2026-12-06): your local tempo note by note across the try, your average dashed,
+     each note a dot coloured by how early or late it was (green within 30 ms, blue early, orange late) */
+  function tempoChart(o){const F=o.finals;if(F.length<4)return"";const b=o.bpm(),v=F.map(f=>60000/f.msq),lo=Math.min(b,...v)*.95,hi=Math.max(b,...v)*1.05,W=640,H=150,L=34,T=10,B=22;
+    const x=i=>L+(W-L-8)*i/(F.length-1),y=t=>T+(H-T-B)*(1-(t-lo)/(hi-lo||1)),col=ms=>Math.abs(ms)<=30?"#2e9d4f":ms<0?"#2f6fd6":"#e07b16";
+    let ticks="",lastM=null;F.forEach((f,i)=>{if(f.m!==lastM){lastM=f.m;ticks+=`<line x1="${x(i)}" x2="${x(i)}" y1="${T}" y2="${H-B}" stroke="#e4e4e4"/><text x="${x(i)}" y="${H-6}" font-size="10" text-anchor="middle" fill="#777">${f.m+1}</text>`}});
+    const pz=(o.pauses||[]).map(p=>{const i=F.findIndex(f=>f.m>=p.m);return i<0?"":`<text x="${x(i)}" y="${T+10}" font-size="10" text-anchor="middle" fill="#999">⏸</text>`}).join("");
+    return`<div class="tempoChart"><b>Your tempo through this try</b> <small>(measure numbers along the bottom; dashed = your average, ${b} BPM)</small>
+<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">${ticks}<line x1="${L}" x2="${W-8}" y1="${y(b)}" y2="${y(b)}" stroke="#999" stroke-dasharray="4 3"/>
+<text x="${L-4}" y="${y(hi/1.05)+4}" font-size="10" text-anchor="end" fill="#777">${Math.round(hi/1.05)}</text><text x="${L-4}" y="${y(lo/.95)+4}" font-size="10" text-anchor="end" fill="#777">${Math.round(lo/.95)}</text>
+<polyline fill="none" stroke="#7c3aed" stroke-width="2" points="${F.map((f,i)=>x(i)+","+y(v[i])).join(" ")}"/>${F.map((f,i)=>`<circle cx="${x(i)}" cy="${y(v[i])}" r="3.2" fill="${col(f.ms)}"><title>m${f.m+1}: ${Math.round(v[i])} BPM, ${Math.round(f.ms)} ms ${f.ms<0?"early":"late"}</title></circle>`).join("")}${pz}</svg></div>`}
   function logOwn(src,o,g){const b=o.bpm();if(!b||!o.finals.length)return null;const list=[];for(const f of o.finals)for(const n of f.notes)list.push({n,ms:f.ms});log(src,b,list,g);
+    {const d=load();if(d[src]){const mt=d[src].mt||(d[src].mt={}),avg=60000/o.finals.map(x=>x.msq).sort((a,b)=>a-b)[o.finals.length>>1];
+      for(const[m,v]of measureTempo(o))mt[m]=[...(mt[m]||[]),[Date.now(),Math.round(v/avg*1000)/1000]].slice(-10);store(d)}}
     if(o.changes.length){const d=load();if(d[src]){d[src].chg=(d[src].chg||[]).concat(o.changes.map(c=>({...c,t:Date.now(),bpm:b}))).slice(-100);store(d)}}
     return b}
-  return{smallest,grid,place,noteKey,log,bpms,averages,marks,liveMark,picker,load,KEY,ownPace,logOwn,fit,robust};
+  return{smallest,grid,place,noteKey,log,bpms,averages,marks,liveMark,picker,load,KEY,ownPace,logOwn,fit,robust,measureTempo,usual,tempoChart,describe,problemNotes};
 })();
 window.timingPlace=timingPlace;

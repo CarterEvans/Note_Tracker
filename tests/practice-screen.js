@@ -38,7 +38,9 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   ch("metro2",false);q("go").click();await w(50);tap(4);await w(50);out.clickWhilePlaying=[q("from").value,q("to").value,q("beat").textContent];if(q("from").value!=="5"||!/Measure 5/.test(q("beat").textContent))bad("clicking a measure while practicing didn't move there: "+out.clickWhilePlaying);
   /* a second tap while practicing ends the loop there (Carter, 2026-12-05): the restart after the first tap mustn't forget it */
   tap(6);await w(50);out.secondTap=[q("from").value,q("to").value];if(out.secondTap.join()!=="5,7")bad("second tap while practicing didn't end the loop there: "+out.secondTap);q("go").click();await w(50);q("whole2").click();
-  q("spots").click();out.spotsPanel=document.getElementById("prReview").innerText.slice(0,120);if(!/Problem spots/.test(out.spotsPanel))bad("Problem spots button shows nothing");
+  /* tapping the one looped measure again takes the loop away (Carter, 2026-12-06) */
+  tap(3);await w(50);tap(3);await w(50);out.untap=q("sect").textContent;if(out.untap!=="Whole piece")bad("tapping the looped measure again didn't take the loop away: "+out.untap);
+  q("tpavg").click();out.spotsPanel=document.getElementById("prReview").innerText.slice(0,120);if(!/Problem spots/.test(out.spotsPanel))bad("Problem spots button shows nothing");
   /* switches stay in step with setup */
   ch("live2",false);ch("size2","1.2");ch("play2","left");out.sync=[q("live").checked,q("size").value,q("play").value];if(q("live").checked||q("size").value!=="1.2"||q("play").value!=="left")bad("switches not in step with setup");
   /* piano plays the left hand at your own pace (computer sound here): count strikes */

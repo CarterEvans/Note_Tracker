@@ -625,7 +625,7 @@ const sight=(()=>{
   <fieldset><legend>Practice</legend><label>BPM <input id="sr-bpm" type="number" min="30" max="160" value="60"></label><label><input type="checkbox" id="sr-metro" checked> Metronome</label><label><input type="checkbox" id="sr-inf"> ∞ Infinite mode (new music until you stop)</label><br><label>Look first <select id="sr-look"><option value="0">no</option><option value="10" selected>10 s</option><option value="30">30 s</option></select></label><br><label><input type="checkbox" id="sr-live" checked> Live feedback</label><label><input type="checkbox" id="sr-names"> Note names afterward</label><br><label>Timing adjust (ms) <input id="sr-adj" type="number" step="10" value="0"></label></fieldset></div>
   <div id="sr-summary"></div><button id="sr-open" class="big">Practice ›</button><div id="sr-warn"></div>`;
   if(MX)MX.bind($("srSetupBody"));
-  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","style","lfam","mode","diff","qsync","rPat","rRhy","lPat","lRhy","bpm","look"],TICKS=["qall",...(MX?["qmx","qgap"]:[]),"ai","inf","extra","sevenths","closest","metro","live","tpl","names","blend","sync"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy","nv","nvR","nvL"];
+  const FIELDS=["cat","hand","key","sig","count","rightOct","rightLo","rightHi","leftOct","leftLo","leftHi","jump","together","prog","style","lfam","mode","diff","qsync","rPat","rRhy","lPat","lRhy","bpm","look"],TICKS=["qall",...(MX?["qmx","qgap"]:[]),"ai","inf","extra","sevenths","closest","metro","live","names","blend","sync"],GROUPS=["len","iv","qual","inv","lpat","rpat","rhy","nv","nvR","nvL"];
   const ticked=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)].filter(e=>e.checked).map(e=>e.value);
   /* ticked boxes the current category, style and time signature show; hidden ones keep their tick for later */
   const boxes=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)],shown=e=>e.parentElement.style.display!=="none";
@@ -859,7 +859,7 @@ const sight=(()=>{
     const go=()=>{clearInterval(looking);looking=null;const bpm=Math.min(160,Math.max(30,+q("bpm").value||60));
       run=tempoRun({tl:buildTimeline(at.score),bpm,metronome:()=>q("metro").checked,adjust:+q("adj").value||0,
         onBeat:c=>q("msg").textContent=c.count?"Count-in: "+countWord(c.n-1,at.beats):"Measure "+(c.m+1)+", beat "+c.n,onMeasure:m=>markMeasure(view,m),
-        onJudge:(kind,n,diff)=>{if(kind==="ok"&&diff!=null&&q("metro").checked){timed.push({n,ms:diff});if(q("tpl").checked)timingPlace.liveMark(view,n,diff,bpm)}
+        onJudge:(kind,n,diff)=>{if(kind==="ok"&&diff!=null&&q("metro").checked){timed.push({n,ms:diff});if(q("live").checked)timingPlace.liveMark(view,n,diff,bpm)}
           if(kind==="wrong"){const w={m:n.m,midi:n.midi,rel:n.at};wrong.push(w);if(q("live").checked)ghost(view,w,at.opts.hand)}
           if(!q("live").checked)return;if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}if(n.rel!==undefined){colorNote(view,n,kind==="ok"?"#1a9c58":"#d92d35");painted.push(n)}},
         onEnd:r=>{run=null;idle();try{timingPlace.log(tpSrc(at),bpm,timed,tpGrid(at))}catch(e){console.warn("timing log",e)}marks.clear();paint([...held.keys()]);q("msg").textContent="Press Start to retry, or Next for a new one with the same settings.";
@@ -881,16 +881,21 @@ const sight=(()=>{
   const tpSrc=at=>"sight:"+(at.tmId||(at.tmId=Date.now().toString(36)+Math.random().toString(36).slice(2,6)));
   const tpGrid=at=>at.tmGrid||(at.tmGrid=timingPlace.grid(buildTimeline(at.score)));
   function tpBpm(){return Math.min(160,Math.max(30,+q("bpm").value||60))}
-  function tpStart(at){if(avgOn)avgOff();if(!view||!window.setTiming)return;setTiming(view,q("tpl").checked&&q("metro").checked?timingPlace.marks(buildTimeline(at.score),tpBpm(),tpGrid(at),null):[])}
+  function tpStart(at){if(avgOn)avgOff();if(!view||!window.setTiming)return;setTiming(view,q("live").checked&&q("metro").checked?timingPlace.marks(buildTimeline(at.score),tpBpm(),tpGrid(at),null):[])}
   /* the average view turns live feedback off (Carter, 2026-12-06) and puts it back when it closes */
-  function avgOff(){avgOn=false;q("tpavg").classList.remove("on");q("tpbox").innerHTML="";if(avgLive!==null){q("live").checked=avgLive;avgLive=null;save()}}
-  function avgShow(){if(!view||!ex)return;setTiming(view,avgOn&&avgBpm?timingPlace.marks(buildTimeline(ex.score),avgBpm,tpGrid(ex),timingPlace.averages(tpSrc(ex),avgBpm)):[])}
+  function avgOff(){avgOn=false;q("tpavg").classList.remove("on");q("tpbox").innerHTML="";if(avgLive!==null){q("live").checked=q("live2").checked=avgLive;avgLive=null;save()}}
+  function avgShow(){if(!view||!ex)return;setTiming(view,avgOn&&avgBpm?timingPlace.marks(buildTimeline(ex.score),avgBpm,tpGrid(ex),timingPlace.averages(tpSrc(ex),avgBpm)):[]);
+    /* the notes whose timing needs work, in plain words (Carter, 2026-12-06) */
+    const box=q("tpbox"),old=box.querySelector(".tpList");if(old)old.remove();if(!avgOn||!avgBpm)return;const L=timingPlace.problemNotes(tpSrc(ex),avgBpm,buildTimeline(ex.score)).slice(0,6);
+    if(L.length)box.insertAdjacentHTML("beforeend",`<details class="tpList" open><summary>⏱ ${L.length} note${L.length>1?"s":""} to work on</summary><ul>${L.map(x=>"<li>"+x.text+"</li>").join("")}</ul></details>`)}
   q("tpavg").onclick=()=>{if(avgOn){avgOff();if(view)setTiming(view,[]);return}
     if(run||looking||again){q("msg").textContent="The average view is only for when you're not playing. Stop first.";return}
-    if(!ex)return;avgOn=true;q("tpl").checked=false;avgLive=q("live").checked;q("live").checked=false;save();for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();paint([...held.keys()]);if(view)clearGhosts(view);q("tpavg").classList.add("on");
+    if(!ex)return;avgOn=true;avgLive=q("live").checked;q("live").checked=q("live2").checked=false;save();for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();paint([...held.keys()]);if(view)clearGhosts(view);q("tpavg").classList.add("on");
     const box=q("tpbox");box.innerHTML=timingPlace.picker(tpSrc(ex),avgBpm||tpBpm());const sel=box.querySelector("select");
     if(sel){avgBpm=+sel.value;sel.onchange=()=>{avgBpm=+sel.value;avgShow()}}else avgBpm=null;avgShow()};
-  q("tpl").onchange=()=>{if(q("tpl").checked&&avgOn){avgOff();if(view)setTiming(view,[])}save();if(!q("tpl").checked&&view&&!run)setTiming(view,[])};
+  /* one Feedback switch (Carter, 2026-12-06): colours for right/wrong notes and the timing copies together */
+  q("live2").checked=q("live").checked;q("live").addEventListener("change",()=>{q("live2").checked=q("live").checked});
+  q("live2").onchange=()=>{q("live").checked=q("live2").checked;if(q("live").checked&&avgOn){avgOff();if(view)setTiming(view,[])}save();if(!q("live").checked&&view&&!run)setTiming(view,[])};
   /* ---- Listen: plays the exercise at the BPM shown (piano if connected, else the computer), ungraded, with the sheet following ---- */
   q("new").insertAdjacentHTML("afterend",`<button id="sr-listen" title="Hear the exercise. Nothing is scored.">🔊 Listen</button><select id="sr-lsound" title="Where the sound comes from"><option value="auto">piano if connected</option><option value="piano">piano</option><option value="computer">computer / headset</option></select>`);
   try{q("lsound").value=localStorage.getItem("srListenSound")||"auto"}catch(e){}
