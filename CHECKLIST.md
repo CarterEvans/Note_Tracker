@@ -382,3 +382,8 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Slow down gradually over a few measures, keeping the rhythm in proportion: the copies stay on their lines (not marked late). Press Stop: the message gives your average tempo and lists the tempo change, e.g. "m3 100→85".
 - [ ] After Stop, 📊 Average (metronome still off) lists your own-pace tempos in 5 BPM steps and shows the averages for that tempo.
 - [ ] Problem spots / jumping around the whole piece: after a jump, the timing starts fresh (no burst of early/late marks).
+
+## 44. Own pace moves on when you play your own version
+- [ ] Metronome off, a section of Make You Feel My Love: leave out a written note in a chord (e.g. the left-hand bass), or change one, then play the next chord. The app moves on with you; the next chord is not marked wrong, and the left-out note counts as missed.
+- [ ] Hit one stray note that happens to be in the next chord: the app stays where it is (one note never moves it).
+- [ ] Playing as written still runs through cleanly.
