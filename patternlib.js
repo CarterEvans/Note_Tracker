@@ -352,8 +352,8 @@ const patternLib=(()=>{
     live.timer=setTimeout(()=>flush(true),1500);if(live.notes.length>60)flush(false);
   }
   /* key releases and the sustain pedal, for how long each note was held (articulation in the pattern matrix) */
-  function release(midi){for(let i=live.notes.length-1;i>=0;i--){const n=live.notes[i];if(n.midi===midi){if(n.dur===null)n.dur=performance.now()-n.t;return}}}
-  function pedal(v){live.ped=!!v}
+  function release(midi){const t=performance.now();if(window.matrixTag&&matrixTag.release)matrixTag.release(midi,t);for(let i=live.notes.length-1;i>=0;i--){const n=live.notes[i];if(n.midi===midi){if(n.dur===null)n.dur=t-n.t;return}}}
+  function pedal(v){live.ped=!!v;if(window.matrixTag&&matrixTag.pedal)matrixTag.pedal(!!v,performance.now())}
   /* key names for statistics split by key */
   const PCN=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],keyName=f=>["Gb","Db","Ab","Eb","Bb","F","C","G","D","A","E","B","F#"][Math.max(-6,Math.min(6,f))+6]+" major";
   /* the major key the notes fit best; among keys that fit equally, the one whose tonic is the lowest or first note
@@ -379,7 +379,8 @@ const patternLib=(()=>{
         const on=seq.filter(q=>{const e=(q.t-seq[0].t)/unit,err=Math.abs(e-Math.round(e*2)/2)*unit;return err<=(typeof ONTIME!=="undefined"?ONTIME:ON0)}).length;
         /* the key it was played in (the one given, or the one the notes around it fit best) and the chord root it was played on */
         plays.push({date:Date.now(),src:ctx.src,p:x.p,r,hand:left?"left":"right",n:x.L,hit:x.hits.filter(Boolean).length,on,key:keyName(fifths),root:PCN[((x.R%12)+12)%12]})}}
-    if(plays.length&&window.stats&&stats.addPlays)stats.addPlays(plays);
+    /* counted only once the piece is over and analysed (matrix-tag.js end(); Carter, 2026-12-05) */
+    if(plays.length){if(window.matrixTag&&matrixTag.holdPlays)matrixTag.holdPlays(plays);else if(window.stats&&stats.addPlays)stats.addPlays(plays)}
     /* and the pattern matrix's reading: chords, links and melody lines */
     if(window.matrixTag)matrixTag.hear(use.map(n=>({t:n.t,midi:n.midi,left:n.left,dur:n.dur,v:n.v,ped:n.ped})),{src:ctx.src,bpm,auto:!!heard,fifths:ctx.fifths,beats:ctx.beats});
   }

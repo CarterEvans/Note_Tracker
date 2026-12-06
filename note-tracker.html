@@ -311,7 +311,7 @@ function list(){drop();const box=$("sheets");box.innerHTML="";if(!takes.length){
 function refresh(){if(open&&pl){pl.ui&&pl.tk.view.isConnected;const slot=$("sheets").querySelector(".pianoSlot");if(slot){slot.appendChild($("scroll"));sheetRender(pl.tk);show();paintPlay();center()}}}
 function leaveTab(){pause();$("freePiano").appendChild($("scroll"));render()}
 document.addEventListener("visibilitychange",()=>{if(document.hidden)pause()});
-addEventListener("pagehide",pause);
+addEventListener("pagehide",pause);addEventListener("pagehide",()=>{try{if(window.patternLib)patternLib.flush(true);if(window.matrixTag&&matrixTag.end)matrixTag.end()}catch(e){}});
 $("rec").onclick=()=>on_?stop():start();
 return{on:noteOn,off,pedal:pedalMark,stop(){stop();pause()},refresh,leaveTab,lit:()=>pl&&pl.playing?{notes:[...new Set([...pl.keys,...pl.sus])],ped:pl.ped}:null,clear(){stop();pause()}}})();
 ready=true;
@@ -485,7 +485,7 @@ q("wrong").onclick=()=>{if(!running||paused)return;if(waiting){if(!replay&&!befo
 setInterval(()=>{if(running&&!paused&&!waiting)q("time").textContent=((elapsed+performance.now()-t0)/1000).toFixed(1)},100);
 return{play,reset,enter:micStart,parse,build,SETS,ALL,WHITE}})();
 const center=()=>$("scroll").scrollLeft=($("scroll").scrollWidth-$("scroll").clientWidth)/2;
-function go(m){waiting_=null;growing=false;if(m==="home")m="free";menus();if(m==="free")tab("play");clearTimeout(pending);timed.stop();if(mode==="free")endChord();down.clear();held.clear();trainer.reset();timed.leaveTab();if(mode==="music"&&window.music)music.leave();if(mode==="sight"&&window.sight)sight.leave();if(mode==="improv"&&window.improv)improv.leave();if(mode==="mypat"&&window.myPatterns)myPatterns.leave();mode=m;
+function go(m){waiting_=null;if((mode==="free"||mode==="improv")&&m!==mode&&window.matrixTag&&matrixTag.end)try{if(window.patternLib)patternLib.flush(true);matrixTag.end()}catch(e){}growing=false;if(m==="home")m="free";menus();if(m==="free")tab("play");clearTimeout(pending);timed.stop();if(mode==="free")endChord();down.clear();held.clear();trainer.reset();timed.leaveTab();if(mode==="music"&&window.music)music.leave();if(mode==="sight"&&window.sight)sight.leave();if(mode==="improv"&&window.improv)improv.leave();if(mode==="mypat"&&window.myPatterns)myPatterns.leave();mode=m;
   for(const id of ["free","interval","music","statspage","sightpage","improvpage","mypatpage","patlibpage"]){const el=$(id);if(el)el.hidden=id!==({stats:"statspage",sight:"sightpage",improv:"improvpage",mypat:"mypatpage",patlib:"patlibpage"}[m]||m)}
   const slot={free:"freePiano",interval:"ivPiano",music:"musicPiano",sight:"sightPiano",improv:"improvPiano",mypat:"mypatPiano"}[m];if(slot&&$(slot))$(slot).appendChild($("scroll"));
   render();if(m==="free"){drawScore();if(!$("notation").hidden)timed.refresh()}if(m!=="home")center();if(m==="interval")trainer.enter();if(m==="music"&&window.music)music.enter();if(m==="stats"&&window.stats)stats.show();if(m==="sight"&&window.sight){sight.enter();center()}if(m==="improv"&&window.improv){improv.enter();center()}if(m==="mypat"&&window.myPatterns){myPatterns.enter();center()}if(m==="patlib"&&window.patternsPage)patternsPage.enter();where()}
@@ -524,6 +524,6 @@ render();drawScore();center();
 <script src="piano.js"></script><script src="learn.js"></script>
 <script src="falling.js"></script><script src="practice.js"></script>
 <script src="music.js"></script>
-<script src="patternlib.js"></script><script src="matrix.js"></script><script src="matrix-tag.js"></script><script src="corpus-links.js" defer></script><script src="coverage.js"></script><script src="phrases.js"></script><script src="shared-ratings.js"></script><script src="ai.js"></script><script src="sight.js"></script>
+<script src="patternlib.js"></script><script src="matrix.js"></script><script src="time-analysis.js"></script><script src="matrix-tag.js"></script><script src="corpus-links.js" defer></script><script src="coverage.js"></script><script src="phrases.js"></script><script src="shared-ratings.js"></script><script src="ai.js"></script><script src="sight.js"></script>
 <script src="improv.js"></script><script src="timing.js"></script><script src="pattern-sync.js"></script><script src="mypatterns.js"></script><script src="patternspage.js"></script>
 </body></html>

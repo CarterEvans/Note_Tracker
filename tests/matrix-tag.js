@@ -41,7 +41,7 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   const cl=[[60,64,67],[64,67,72],[67,72,76],[72,76,79]].flatMap((ch,i)=>ch.map(m2=>N(i*Q,m2)));
   x=T.read(cl,{src:"t",bpm:100,fifths:0});want("climb",[x.chords[0].cell.move,x.chords[0].cell.step],["climb","beat"]);
   /* 7. sight reading uses the played links: feed the I IV V I playing, then ask for "as players connect them" */
-  T.reset();T.hear(notes,{src:"test",bpm:100,fifths:0});T.settle();
+  T.reset();T.hear(notes,{src:"test",bpm:100,fifths:0});T.end();
   const base={chord:"dia3",inv:"0",space:"close",lead:"player",fig:"block",start:"bottom",move:"stay",step:"beat",harm:"1",rhy:"q",time:"4",feel:"straight",prog:"I-IV-V-I",key:"G",hand:"R"};
   const g=sightGen.generate({cat:"matrix",measures:4,mx:base});want("player links used",g.opts.linkUse,{used:3,total:3,corpus:{}});
   const g2=sightGen.generate({cat:"matrix",measures:4,mx:{...base,prog:"ii-V-I"}});want("no link for ii to V yet: nearest",g2.opts.linkUse.used<g2.opts.linkUse.total,true);
@@ -101,7 +101,7 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
   /* 13. live playing in pieces: a chord change across a pause still makes a link, key from the whole passage */
   {T.reset();localStorage.removeItem("mxLinks");const B=1e7,ch=(t,ms,lh)=>[...ms.map(m2=>N(B+t,m2)),N(B+t+5,lh,1),...ms.map(m2=>N(B+t+600,m2)),N(B+t+605,lh,1)];
     T.hear(ch(0,[60,64,67],48),{src:"free",bpm:100});const y=T.hear(ch(3000,[60,65,69],41),{src:"free",bpm:100});T.hear(ch(6000,[59,62,65,67],43),{src:"free",bpm:100});
-    T.settle();const L2=JSON.parse(localStorage.getItem("mxLinks")||"[]");want("links across pauses",L2.map(l=>l.from.deg+">"+l.to.deg),["0>3","3>4"]);
+    T.end();const L2=JSON.parse(localStorage.getItem("mxLinks")||"[]");want("links across pauses",L2.map(l=>l.from.deg+">"+l.to.deg),["0>3","3>4"]);
     want("F chord read as IV in C",y.chords.filter(c=>c.at>=B+3000).map(c=>c.deg),[3])}
   /* 14. rolled chords as the P-225 sends them (keys 15-20 ms apart, 50-70 ms in all), from Carter's live test */
   {const RAW=[[0,60,0],[19,64,0],[40,67,0],[54,48,1],[67,36,1],[1783,60,0],[1801,69,0],[1817,41,1],[1835,53,1],[1853,65,0],[3591,43,1],[3611,55,1],[3627,67,0],[3642,62,0],[3656,59,0],[5570,60,0],[5586,67,0],[5601,64,0],[5620,36,1],[5635,48,1]];
@@ -171,7 +171,7 @@ const r=await p.evaluate(()=>{const T=matrixTag,fails=[],want=(n,got,exp)=>{if(J
     want("voicing text",/^Voicing: E4 G4 C5 over C3/.test(T.voicingText(vo)),true)}
   /* 19. passages are kept and can be re-read (Carter: "be able to re read a pattern") */
   {T.reset();localStorage.removeItem("mxPassages");localStorage.removeItem("mxPlayed");const P0=9e6;
-    [[48,52,55,60,64,67],[53,57,60,65,69,72],[55,59,62,67,71,74],[48,52,55,60,64,67]].forEach((ch,i)=>T.hear(ch.map((m2,k)=>({t:P0+i*1000+k*6,midi:m2,left:m2<60?1:0,dur:900,v:60})),{src:"free",bpm:100}));T.settle();
+    [[48,52,55,60,64,67],[53,57,60,65,69,72],[55,59,62,67,71,74],[48,52,55,60,64,67]].forEach((ch,i)=>T.hear(ch.map((m2,k)=>({t:P0+i*1000+k*6,midi:m2,left:m2<60?1:0,dur:900,v:60})),{src:"free",bpm:100}));T.end();
     const ps=T.passages();want("one passage kept",[ps.length,ps[0].notes.length],[1,24]);
     want("its records carry the passage id",JSON.parse(localStorage.getItem("mxPlayed")).filter(x=>x.k==="chord").every(x=>x.ps===ps[0].id),true);
     const n0=JSON.parse(localStorage.getItem("mxPlayed")).filter(x=>x.ps===ps[0].id).length;
