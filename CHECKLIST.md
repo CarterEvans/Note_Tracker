@@ -391,3 +391,8 @@ Menu → Carter created patterns, with the piano connected.
 ## 45. Flats on the right line, first notes counted
 - [ ] Make You Feel My Love, 📊 Average (or ⏱ Placement while playing): copies of flat notes (A♭, B♭) sit on the same line as the written note, not a step lower as G♯/A♯.
 - [ ] Whole piece with problem spots on, metronome off: start from the very first chord and press Stop. 📊 Average shows a copy on that first chord too (the notes the app used to find where you are now count).
+
+## 46. Pauses kept out of the tempo, with their length
+- [ ] Metronome off, play a section steadily, stop for about 2 seconds in the middle, carry on at the same speed, press Stop. The message gives the same tempo you played at and adds "1 pause (longest about 2.0 s), left out of the tempo."
+- [ ] The notes just before the pause and the last notes of the run get copies too (with ⏱ Placement on).
+- [ ] Learn report: the measure says "paused (2.0 s)". ⚑ Problem spots: "1 pause (longest 2.0 s)".

@@ -197,8 +197,8 @@ const practice=(()=>{
     if(window.playhead)playhead(view,()=>own&&learn.active()&&own.tl===tl?{tl,pos:()=>{const p=own.pos();return p==null?-1:p}}:null)}
   function ownOnset(x){if(!own)return;const ups=own.add(x.s,x.t,x.k);if(!q("tpl").checked||!view||!view.tm)return;
     for(const u of ups)for(const n of u.notes)timingPlace.liveMark(view,n,u.ms,60000/u.msq)}
-  function ownFlush(){if(!own)return;const o=own;own=null;try{const b=timingPlace.logOwn("own:piece:"+piece.id,o,pieceGrid());
-    if(b)q("live-msg").textContent="Your average tempo: about "+b+" BPM."+(o.changes.length?" Tempo changes: "+o.changes.slice(-3).map(c=>"m"+(c.m+1)+" "+c.from+"→"+c.to).join(", ")+".":"")}catch(e){console.warn("own timing",e)}}
+  function ownFlush(){if(!own)return;const o=own;own=null;try{o.finish();const b=timingPlace.logOwn("own:piece:"+piece.id,o,pieceGrid());
+    if(b)q("live-msg").textContent="Your average tempo: about "+b+" BPM."+(o.changes.length?" Tempo changes: "+o.changes.slice(-3).map(c=>"m"+(c.m+1)+" "+c.from+"→"+c.to).join(", ")+".":"")+(o.pauses.length?" "+o.pauses.length+" pause"+(o.pauses.length>1?"s":"")+" (longest "+(Math.max(...o.pauses.map(p=>p.ms))/1000).toFixed(1)+" s), left out of the tempo.":"")}catch(e){console.warn("own timing",e)}}
   function startOwn(){const s=settings();spotting=q("spot2").checked&&s.whole;learning=true;
     if(spotting){learn.bgStop();startSpot()}else{learn.bgStart(spotOpts());learn.bgSeek(s.from-1,s.to-1);startLearn()}if(learn.active())ownStart()}
   /* the metronome switched while playing: stop what's running without its report and start the other way of practicing */

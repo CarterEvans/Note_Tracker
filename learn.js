@@ -83,7 +83,7 @@ const learn=(()=>{
     /* the other hand's notes sounding around a step (within a beat), for its bass octaves */
     const otherNear=s=>other.filter(n=>Math.abs(n.at-s.at)<=1);
     const has=(k,m)=>!!st[k]&&st[k].notes.some(n=>n.midi===m),isOther=(mm,m)=>[mm-1,mm,mm+1].some(x=>otherIn.has(x)&&otherIn.get(x).has(m));
-    const T={},TR={},tally=m=>T[m]||(T[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0,heldPed:0,notes:0,passes:[]});
+    const T={},TR={},tally=m=>T[m]||(T[m]={plays:0,wrong:0,missed:0,pause:0,pauseMs:[],uneven:0,heldPed:0,notes:0,passes:[]});
     /* a mistake counts in the session's totals and in this time through the measure (passes: one entry each time you
        come into it, kept so recent times through can count for more) */
     const bump=(m,f,d=1)=>{const x=tally(m);x[f]+=d;if(!x.passes.length)x.passes.push({wrong:0,missed:0,pause:0,uneven:0});const p=x.passes[x.passes.length-1];if(f in p)p[f]=Math.max(0,p[f]+d)};
@@ -114,7 +114,7 @@ const learn=(()=>{
     function started(k,t){on("onset",{s:st[k],t,k});
       if(prev&&prev.k===k-1){const d=st[k].at-st[k-1].at,dt=t-prev.t;
         if(d>0&&dt<HOLD){const pace=median(ratios.slice(-20)),want=pace*d,km=st[k].m,slow=ratios.length>=4&&dt>Math.max(2*want,want+700);
-          if(ratios.length>=4){if(slow)bump(km,"pause");else if(!uneven&&Math.abs(dt/want-1)>.5){bump(km,"uneven");uneven=true}
+          if(ratios.length>=4){if(slow){bump(km,"pause");tally(km).pauseMs.push(Math.round(dt-want))}else if(!uneven&&Math.abs(dt/want-1)>.5){bump(km,"uneven");uneven=true}
             /* the exact note-to-note move (Carter, 2026-12-04): this step's first key came late against your own steady pace */
             const late=dt>want*LATE_X&&dt-want>=LATE_MS,r=TR[k]||(TR[k]={n:0,late:0,ms:0,h:[]});r.n++;if(late){r.late++;r.ms+=dt-want}r.h.push([late?1:0,Math.round(dt-want)])}
           if(!slow){ratios.push(dt/d);if(ratios.length>40)ratios.shift()}}}
@@ -192,7 +192,7 @@ const learn=(()=>{
       for(const[j,r]of Object.entries(TR)){const a=st[j-1],b=st[j];if(!a||!b)continue;const o=d.t[j]||(d.t[j]={n:0,late:0,ms:0});
         o.m=b.m;o.fm=a.m;o.from=nm(a);o.to=nm(b);o.n+=r.n;o.late+=r.late;o.ms+=Math.round(r.ms);o.h=[...(o.h||[]),...r.h.map(x=>[Date.now(),...x])].slice(-20)}}
     for(const[m,x]of Object.entries(T)){if(!x.plays&&!x.wrong)continue;const o=d.m[m]||(d.m[m]={plays:0,wrong:0,missed:0,pause:0,uneven:0});
-      for(const f of["plays","wrong","missed","pause","uneven","heldPed"])o[f]=(o[f]||0)+Math.max(0,x[f]||0);o.last=Date.now();
+      for(const f of["plays","wrong","missed","pause","uneven","heldPed"])o[f]=(o[f]||0)+Math.max(0,x[f]||0);o.last=Date.now();if(x.pauseMs.length)o.pm=[...(o.pm||[]),...x.pauseMs].slice(-20);
       /* every time through, newest last: [when, wrong, skipped, pauses, uneven] (the last 30 are kept) */
       o.h=[...(o.h||[]),...x.passes.map(p=>[Date.now(),p.wrong,p.missed,p.pause,p.uneven])].slice(-30)}
     try{localStorage.setItem(SPOT_KEY,JSON.stringify(all))}catch(e){}return d}
@@ -221,15 +221,16 @@ const learn=(()=>{
   function judge(r){
     const {steps:st,log}=r,units=[],gaps=[];
     for(let k=1;k<st.length;k++){const a=log[k-1].time,b=log[k].first,d=st[k].at-st[k-1].at;if(a!==null&&b!==null&&d>0){const dt=b-a;if(dt<HOLD){units.push(dt/d);gaps.push({k,dt,d})}}}
-    const pace=median(units),M=new Map(),of=m=>M.get(m)||M.set(m,{m,steps:0,wrong:0,skipped:0,skippedNotes:[],played:[],hands:{R:0,L:0},hes:0,join:0,back:0,dev:[],apart:[]}).get(m);
+    /* a pause (Carter, 2026-12-06) is logged as a pause and its length kept out of your pace */
+    const isPause=(g,p)=>g.dt>Math.max(2*p*g.d,p*g.d+700),p0=median(units),pace=median(gaps.filter(g=>!isPause(g,p0)).map(g=>g.dt/g.d))||p0,M=new Map(),of=m=>M.get(m)||M.set(m,{m,steps:0,wrong:0,skipped:0,skippedNotes:[],played:[],hands:{R:0,L:0},hes:0,join:0,back:0,dev:[],apart:[],pauseMs:[]}).get(m);
     st.forEach((s,k)=>{const l=log[k];if(l.first===null&&!l.wrong.length&&!l.missed)return;const x=of(s.m);x.steps++;const sk=(l.skipped||[]).length||(l.missed?1:0),bad=l.wrong.length;x.wrong+=bad;x.skipped+=sk;x.skippedNotes.push(...(l.skipped||[]));x.played.push(...l.wrong);
       if(bad)for(const h of new Set(s.notes.map(n=>n.staff>1?"L":"R")))x.hands[h]+=bad;
       if(l.hands.R!==undefined&&l.hands.L!==undefined)x.apart.push(Math.abs(l.hands.R-l.hands.L))});
     for(const g of gaps){const s=st[g.k],x=of(s.m),want=pace*g.d;
-      if(g.dt>Math.max(2*want,want+700)){if(st[g.k-1].m!==s.m)x.join++;else x.hes++}else x.dev.push(Math.abs(g.dt/want-1))}
+      if(isPause(g,pace)){if(st[g.k-1].m!==s.m)x.join++;else x.hes++;x.pauseMs.push(Math.round(g.dt-want))}else x.dev.push(Math.abs(g.dt/want-1))}
     for(const[m,c]of Object.entries(r.back))of(+m).back+=c;
     const measures=[...M.values()].sort((a,b)=>a.m-b.m).map(x=>{const uneven=x.dev.length>=3&&avg(x.dev)>.35,apart=x.apart.length>=2&&avg(x.apart)>150,bad=x.wrong+x.back>=2||x.hes>=2;
-      return{m:x.m,wrong:x.wrong,skipped:x.skipped,skippedNotes:x.skippedNotes,played:x.played,hands:x.hands,hes:x.hes,join:x.join,back:x.back,uneven,apart,colour:bad?"red":x.wrong||x.skipped||x.back||x.hes||x.join||uneven||apart?"yellow":"green"}});
+      return{m:x.m,wrong:x.wrong,skipped:x.skipped,skippedNotes:x.skippedNotes,played:x.played,hands:x.hands,hes:x.hes,join:x.join,back:x.back,pauseMs:x.pauseMs,uneven,apart,colour:bad?"red":x.wrong||x.skipped||x.back||x.hes||x.join||uneven||apart?"yellow":"green"}});
     const clean=r.complete&&measures.every(x=>!x.wrong&&!x.skipped&&!x.back&&!x.hes&&!x.join);
     const times=log.map(l=>l.first).filter(v=>v!==null);let seconds=0;for(let k=1;k<times.length;k++){const d=times[k]-times[k-1];if(d<HOLD)seconds+=d/1000}
     return{measures,clean,pace:Math.round(pace),partial:!r.complete,seconds:Math.round(seconds)};
@@ -334,10 +335,12 @@ const learn=(()=>{
       /* where the playback is now in this time through, in beats (for falling notes) */
       pos(){const b=(performance.now()-t0)/msq;return isFinite(b)?b-vp*L:null},setSpeed(m){if(t0===Infinity){msq=m;return}const now=performance.now(),b=Math.max(0,(now-t0)/msq);msq=m;t0=now-b*msq},get pass(){return vp},usesPiano:!!out};stopListen();listening=h;return h;
   }
+  /* how long the pauses were: " (1.2 s)" or " (1.2 s, 3.0 s)" */
+  const secs=x=>x.pauseMs&&x.pauseMs.length?" ("+x.pauseMs.map(v=>(v/1000).toFixed(1)+" s").join(", ")+")":"";
   function report(){
     if(!last){ctx.panel("<p>No playing was detected, so nothing was saved.</p>");return}
     const{run,s,base}=last,list=load(),tips=advise(run,s,list),n=streak(list,s);
-    const why=x=>[x.wrong&&x.wrong+" wrong",x.skipped&&x.skipped+" skipped"+(x.skippedNotes&&x.skippedNotes.length?" ("+[...new Set(x.skippedNotes)].map(noteName).join(" ")+")":""),x.back&&"went back",x.hes&&"paused",x.join&&"stalled coming in",x.uneven&&"uneven rhythm",x.apart&&"hands apart"].filter(Boolean).join(", ")||"solid";
+    const why=x=>[x.wrong&&x.wrong+" wrong",x.skipped&&x.skipped+" skipped"+(x.skippedNotes&&x.skippedNotes.length?" ("+[...new Set(x.skippedNotes)].map(noteName).join(" ")+")":""),x.back&&"went back",x.hes&&"paused"+secs(x),x.join&&"stalled coming in"+(x.hes?"":secs(x)),x.uneven&&"uneven rhythm",x.apart&&"hands apart"].filter(Boolean).join(", ")||"solid";
     const speed=run.pace?Math.max(25,Math.min(120,Math.round(60000/run.pace/base*20)*5)):50;
     const box=ctx.panel("<h3>Measures "+s.from+"–"+s.to+", "+(s.hand==="both"?"both hands":s.hand+" hand")+"</h3><p><b>"+Math.min(n,NEED)+" of "+NEED+"</b> clean run-throughs in a row"+(run.pace?" · your pace: about "+Math.round(60000/run.pace)+" BPM":"")+"</p>"+
       "<div>"+run.measures.map(x=>"<div><span style='display:inline-block;width:12px;height:12px;border-radius:3px;background:"+COL[x.colour]+"'></span> Measure "+(x.m+1)+": "+why(x)+"</div>").join("")+"</div><h4>What to do next</h4>"+
@@ -404,7 +407,7 @@ const learn=(()=>{
   function spotReport(T,d,played,heard=0){
     const s=spot,P=problems(d),list=P.filter(x=>x.colour!=="green").sort((a,b)=>b.rate-a.rate||b.bad-a.bad).slice(0,8);paintMeasures(ctx.view,P);
     const sum=f=>Object.values(T||{}).reduce((a,x)=>a+Math.max(0,x[f]||0),0),pl=n=>n===1?"":"s";
-    const why=x=>[x.wrong&&x.wrong+" wrong note"+pl(x.wrong),x.missed&&x.missed+" skipped",x.pause&&x.pause+" pause"+pl(x.pause),x.uneven&&x.uneven+"× uneven"].filter(Boolean).join(", ");
+    const why=x=>[x.wrong&&x.wrong+" wrong note"+pl(x.wrong),x.missed&&x.missed+" skipped",x.pause&&x.pause+" pause"+pl(x.pause)+(x.pm&&x.pm.length?" (longest "+(Math.max(...x.pm.slice(-5))/1000).toFixed(1)+" s)":""),x.uneven&&x.uneven+"× uneven"].filter(Boolean).join(", ");
     const saved=m=>window.patternLib&&patternLib.mine.list().notes.some(p=>p.src&&p.src.piece===s.piece&&p.src.m===m);
     const box=ctx.panel("<h3>Problem spots: "+esc(s.name||"")+", "+(s.hand==="both"?"both hands":s.hand+" hand")+"</h3>"+
       (T===null?"":played?"<p>This time: "+heard+" notes heard, "+Object.values(T).filter(x=>x.plays).length+" measures played, "+sum("wrong")+" wrong note"+pl(sum("wrong"))+", "+sum("missed")+" skipped, "+sum("pause")+" pauses.</p>":"<p>"+(heard?heard+" notes heard, but they didn't match anywhere in the piece for this hand"+(spot.hand==="both"?"":" (check “I'm practicing” is set to the hand being played)")+".":"No playing was detected this time.")+"</p>")+
