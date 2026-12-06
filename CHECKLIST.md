@@ -349,3 +349,14 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Play short (staccato) quarter notes: no rests are counted. Leave a full beat or more of silence with the pedal up: a rest is counted. Same silence with the pedal down: no rest.
 - [ ] Hold the pedal while playing C, E, G, then B: "pedal builds C, Cmaj7". Hold it through C → D minor or over C C# D: a pedal clash is counted.
 - [ ] ↻ Re-read past playing shows the time summary under each piece.
+
+## 40. Music practice: timing note by note
+- [ ] Play a section with the metronome on. Under Results, **⏱ Timing, note by note** shows a dot per note (above the line = late, below = early, green within 30 ms; hover for the note), the **Timing score** (100% exact, 0% at 150 ms off) and **Accuracy with timing** (right notes and timing averaged).
+- [ ] Rush one note on purpose in 3 of 4 tries at the same speed: after the 3rd try it's listed under "Rushing or dragging". Play a note early, late, on time, late: it's listed as **shaky**.
+- [ ] Slowly fall behind the metronome over the section: **Drift** says so (significant from 100 ms).
+- [ ] Pause before a hard jump: it's listed under **Hesitations** with the two notes and the extra ms.
+- [ ] Play a both-hands chord with one hand clearly first: **Hands not together** says which hand and by how much (over 30 ms).
+- [ ] Let go of notes early / hold them into the next: listed under **Releases**.
+- [ ] Play a dotted eighth + sixteenth like a triplet: **Rhythm shape** says "like a triplet". Uneven sixteenths are flagged too.
+- [ ] With the pedal: lifting it well after the new bass note is listed under **Pedal timing**.
+- [ ] After many tries across pieces, **Where in the beat** names note kinds you're often early/late on (e.g. off-beat notes, sixteenths, left hand), and **Progress at N BPM** lists the average distance off per day.
