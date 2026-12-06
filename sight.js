@@ -877,16 +877,17 @@ const sight=(()=>{
   /* ---- timing placement (Carter, 2026-12-06; timing-place.js): ⏱ Placement shows each played note's copy where it was
      played (metronome on); 📊 Average, only when not playing, shows where each note lands on average at a logged BPM
      for this exercise (retries). Never both at once. Every timed note is logged per exact BPM. ---- */
-  var avgOn=false,avgBpm=null;
+  var avgOn=false,avgBpm=null,avgLive=null;
   const tpSrc=at=>"sight:"+(at.tmId||(at.tmId=Date.now().toString(36)+Math.random().toString(36).slice(2,6)));
   const tpGrid=at=>at.tmGrid||(at.tmGrid=timingPlace.grid(buildTimeline(at.score)));
   function tpBpm(){return Math.min(160,Math.max(30,+q("bpm").value||60))}
   function tpStart(at){if(avgOn)avgOff();if(!view||!window.setTiming)return;setTiming(view,q("tpl").checked&&q("metro").checked?timingPlace.marks(buildTimeline(at.score),tpBpm(),tpGrid(at),null):[])}
-  function avgOff(){avgOn=false;q("tpavg").classList.remove("on");q("tpbox").innerHTML=""}
+  /* the average view turns live feedback off (Carter, 2026-12-06) and puts it back when it closes */
+  function avgOff(){avgOn=false;q("tpavg").classList.remove("on");q("tpbox").innerHTML="";if(avgLive!==null){q("live").checked=avgLive;avgLive=null;save()}}
   function avgShow(){if(!view||!ex)return;setTiming(view,avgOn&&avgBpm?timingPlace.marks(buildTimeline(ex.score),avgBpm,tpGrid(ex),timingPlace.averages(tpSrc(ex),avgBpm)):[])}
   q("tpavg").onclick=()=>{if(avgOn){avgOff();if(view)setTiming(view,[]);return}
     if(run||looking||again){q("msg").textContent="The average view is only for when you're not playing. Stop first.";return}
-    if(!ex)return;avgOn=true;q("tpl").checked=false;save();q("tpavg").classList.add("on");
+    if(!ex)return;avgOn=true;q("tpl").checked=false;avgLive=q("live").checked;q("live").checked=false;save();for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();paint([...held.keys()]);if(view)clearGhosts(view);q("tpavg").classList.add("on");
     const box=q("tpbox");box.innerHTML=timingPlace.picker(tpSrc(ex),avgBpm||tpBpm());const sel=box.querySelector("select");
     if(sel){avgBpm=+sel.value;sel.onchange=()=>{avgBpm=+sel.value;avgShow()}}else avgBpm=null;avgShow()};
   q("tpl").onchange=()=>{if(q("tpl").checked&&avgOn){avgOff();if(view)setTiming(view,[])}save();if(!q("tpl").checked&&view&&!run)setTiming(view,[])};

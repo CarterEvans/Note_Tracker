@@ -282,15 +282,16 @@ const practice=(()=>{
      ⏱ Placement: while a try runs (metronome on), each played note's copy goes where it was played, snapped to the grid
      and stopped at the edge; the copies stay after the try. 📊 Average: only when not playing, a copy at each note's
      average at a chosen logged BPM. Every timed note's exact ms is logged per BPM whether or not either is on. */
-  let tmLast=null,avgOn=false,avgBpm=null,gridOf=null;
+  let tmLast=null,avgOn=false,avgBpm=null,gridOf=null,avgLive=null;
   const curBpm=()=>Math.round(score.tempo*q("speed").value/100*10)/10,src=()=>"piece:"+piece.id;
   function pieceGrid(){if(!gridOf||gridOf.score!==score)gridOf={score,g:timingPlace.grid(buildTimeline(score))};return gridOf.g}
   function sectionTl(){const s=settings();return buildTimeline(score,{from:s.from-1,to:s.to-1,repeats:s.repeats,hand:s.hand})}
   function liveTiming(n,diff){if(!view||!view.tm||!q("tpl").checked||!q("metro").checked||!tmLast)return;timingPlace.liveMark(view,n,diff,tmLast.bpm)}
-  function avgOff(){avgOn=false;q("tpavg").classList.remove("on");q("tpbox").innerHTML=""}
+  /* the average view turns live feedback off (Carter, 2026-12-06) and puts it back when it closes */
+  function avgOff(){avgOn=false;q("tpavg").classList.remove("on");q("tpbox").innerHTML="";if(avgLive!==null){q("live").checked=q("live2").checked=avgLive;avgLive=null;save();plain()}}
   function toggleAvg(){if(avgOn){avgOff();timingMarks();return}
     if(busy()){q("live-msg").textContent="The average view is only for when you're not playing. Stop first.";return}
-    avgOn=true;q("tpl").checked=false;save();q("tpavg").classList.add("on");q("live-msg").textContent="";
+    avgOn=true;q("tpl").checked=false;avgLive=q("live").checked;q("live").checked=q("live2").checked=false;save();plain();q("tpavg").classList.add("on");q("live-msg").textContent="";
     const box=q("tpbox");box.innerHTML=timingPlace.picker(src(),avgBpm||curBpm());const sel=box.querySelector("select");
     if(sel){avgBpm=+sel.value;sel.onchange=()=>{avgBpm=+sel.value;timingMarks()}}else avgBpm=null;
     timingMarks()}
@@ -348,7 +349,7 @@ const practice=(()=>{
     if(run){const r=run,loop=q("loop").checked;q("loop").checked=false;r.stop();q("loop").checked=loop}else if(waiting)idle()}
   $("toSetup").onclick=back;$("prClose").onclick=()=>showReview(false);
   return{
-    open(p,s,drawSheet){stop();tmLast=null;gridOf=null;avgOn=false;avgBpm=null;learn.clear();learning=false;piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
+    open(p,s,drawSheet){stop();if(avgOn)avgOff();tmLast=null;gridOf=null;avgOn=false;avgBpm=null;learn.clear();learning=false;piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
     preset(o){const n=score.measures.length;q("hand").value=o.hand;q("from").value=Math.max(1,Math.min(n,o.from));q("to").value=Math.max(1,Math.min(n,o.to));q("speed").value=o.speed;q("loop").checked=!!o.loop;sync();$("pr-note").textContent="Filled in from your practice suggestion."},
     refit,
     running:()=>!!(run||loopTimer||learn.active()),

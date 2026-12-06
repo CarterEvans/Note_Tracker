@@ -367,6 +367,7 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Play one note very late (more than half a beat, or more than the piece's shortest note): its copy stops at the edge with a red ring and an arrow, and hovering it shows the exact ms and "past the edge".
 - [ ] Turn the metronome off: no copies appear (placement needs a set BPM). Nothing is logged.
 - [ ] Stop, then press **📊 Average**: Placement switches off, an "Average at … BPM" picker lists only the BPMs you've played this piece at, and each note's copy sits at your average for that BPM (hover: average ms, tries, how many went past the edge). Change the BPM in the picker: the copies move.
+- [ ] Opening 📊 Average turns Feedback off (no right/wrong colours or red ghost notes over the view); closing it, or pressing Start, turns Feedback back on if it was on.
 - [ ] Press Start with the average view open: it closes. While playing, 📊 Average says to stop first.
 - [ ] Sight reading: the same ⏱ Placement and 📊 Average buttons sit next to Metronome; the average view covers retries of the current exercise.
 
