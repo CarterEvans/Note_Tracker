@@ -259,7 +259,7 @@ function drawTiming(view,t){
   if(!view.osmd)return;
   try{const staves=view.osmd.GraphicSheet.MeasureList[t.m],staff=staves[t.staff-1]?t.staff:1,gm=staves[staff-1],u=10*view.osmd.zoom,top=gm.PositionAndShape.AbsolutePosition.y*u;
     const x0=sheetX(view,t.m,t.rel);if(x0==null)return;const head=0,X0=x0*u+head;
-    const add=(cls,l,tp,w,h,title)=>{const e=document.createElement("div");e.className="tmk "+cls;Object.assign(e.style,{left:l+"px",top:tp+"px",width:w+"px",height:h+"px"});if(title)e.title=title;view.holder.appendChild(e);return e};
+    const add=(cls,l,tp,w,h,title)=>{const e=document.createElement("div");e.className="tmk "+cls;Object.assign(e.style,{left:l+"px",top:tp+"px",width:w+"px",height:h+"px"});if(title)e.dataset.tip=title;view.holder.appendChild(e);return e};
     add("tmLine",X0-.75,top-1.5*u,1.5,7*u);
     if(t.off==null)return;
     /* the spacing around the note itself (pixels per beat), so an offset never jumps across a bar line's padding */
@@ -275,9 +275,20 @@ function drawTiming(view,t){
     if(Math.abs(X1-X0)>=1)add("tmBar "+kind,Math.min(X0,X1),hy-1,Math.abs(X1-X0),2);
     for(let d=tl+2;d<=sp.d;d+=2)add("tmLedger "+kind,X1-1.05*u,y(d),2.1*u,1.2);
     for(let d=tl-10;d>=sp.d;d-=2)add("tmLedger "+kind,X1-1.05*u,y(d),2.1*u,1.2);
-    add("tmHead "+kind+(t.live?" live":"")+(pl.past?" past":""),X1-.62*u,hy-.5*u,1.25*u,u,tip);
+    /* hover the copy, or the written note itself, to read its timing in words (Carter, 2026-12-06) */
+    const nm=t.sp?t.sp.l+({"-2":"𝄫","-1":"♭","1":"♯","2":"𝄪"}[t.sp.a||0]||"")+t.sp.o:"",
+      head2="Measure "+(t.m+1)+" "+(staff>1?"left hand":"right hand")+(nm?", "+nm:""),full=head2+"\n"+(t.desc&&!t.live?t.desc[0].toUpperCase()+t.desc.slice(1)+"\n":"")+tip.replace("\n"+(t.desc||"\u0000"),"");
+    add("tmHead "+kind+(t.live?" live":"")+(pl.past?" past":""),X1-.62*u,hy-.5*u,1.25*u,u,full);
+    if(!t.live)add("tmHot",X0-1.1*u,hy-1.1*u,2.2*u,2.2*u,full);
     if(pl.past){const e=add("tmPast "+kind,pl.q<0?X1-1.9*u:X1+.7*u,hy-.75*u,1.2*u,1.5*u,tip);e.textContent=pl.q<0?"‹":"›";e.style.fontSize=1.5*u+"px";e.style.lineHeight=1.5*u+"px"}}catch(e){console.warn("timing mark",e)}
 }
+/* the hover box for timing marks: shows at once, follows the mouse */
+(()=>{let box=null;const hide=()=>{if(box)box.hidden=true};
+  document.addEventListener("mousemove",e=>{const t=e.target.closest&&e.target.closest(".tmk[data-tip]");if(!t){hide();return}
+    if(!box){box=document.createElement("div");box.className="tmTip";document.body.appendChild(box)}
+    if(box.dataset.for!==t.dataset.tip){box.dataset.for=t.dataset.tip;const[h,...rest]=t.dataset.tip.split("\n");box.innerHTML="";const b=document.createElement("b");b.textContent=h;box.appendChild(b);for(const r of rest){const d=document.createElement("div");d.textContent=r;box.appendChild(d)}}
+    box.hidden=false;const W=box.offsetWidth,H=box.offsetHeight;box.style.left=Math.min(innerWidth-W-8,e.clientX+14)+"px";box.style.top=(e.clientY+18+H>innerHeight?e.clientY-H-10:e.clientY+18)+"px"});
+  document.addEventListener("scroll",hide,true)})();
 function wipeTiming(view){if(view&&view.box)view.box.querySelectorAll(".tmk").forEach(e=>e.remove())}
 function setTiming(view,list){if(!view)return;view.tm=list||[];wipeTiming(view);for(const t of view.tm)drawTiming(view,t)}
 function wipeGhosts(view){if(view&&view.box)view.box.querySelectorAll(".ghost,.ghostName").forEach(e=>e.remove())}
