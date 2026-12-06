@@ -420,3 +420,7 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Music practice → click a piece: it opens straight on the practice screen with the piano (no setup page). "‹ Library" goes back to the list.
 - [ ] ⚙ Options (top bar) opens a panel with: Follow repeat signs, Follow tempo changes, Wait for the right note, Timing adjust, loop end (straight back / count in / pause), pause length, times through, piano volume. Changes are remembered.
 - [ ] "Practise this" from What to practise still opens the piece with its hand, measures and speed set.
+
+## 50. One-hand highlight, sheet size in Options
+- [ ] Pick "right hand" (or left) on the practice screen: the measure highlight, loop shading, playhead and measure colours cover only that hand's staff. "both hands" covers both.
+- [ ] ⚙ Options → Sheet music → Size changes the sheet size straight away and is remembered.
