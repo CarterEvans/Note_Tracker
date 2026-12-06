@@ -409,3 +409,9 @@ Menu → Carter created patterns, with the piano connected.
 
 ## 48. Hover a note for its timing in words
 - [ ] ⚑ Problem spots (not playing): move the mouse over a written note (or its coloured copy). A dark box appears at once with the measure, hand and note (e.g. "Measure 3 right hand, A♭4") and the plain words ("About an eighth of a beat late on average (45 ms), shaky"), then the ms and number of tries.
+
+## 49. One slip doesn't wreck a note's timing average
+- [ ] Play a passage with the metronome until a note is on time (within 30 ms) 3+ times in a row, then miss it once badly. Open ⚑ Problem spots: that note's average barely moves and shows a grey "· 1 slip".
+- [ ] Play it on time twice more, then late 3 times in a row: the slips now count fully and the note shows as late.
+- [ ] A streak at a faster BPM doesn't protect the same note at a slower BPM.
+- [ ] Hover the note: the tooltip says how many slips were counted only a little.

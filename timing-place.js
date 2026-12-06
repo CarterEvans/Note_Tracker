@@ -25,35 +25,65 @@ const timingPlace=(()=>{
   const bpmKey=b=>String(Math.round(b*10)/10);
   function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}}
   function store(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){console.warn("timing log",e)}}
+  /* The shield (Carter, 2026-12-06): one slip shouldn't wreck a note's average, a pattern should show.
+     Per note, per exact BPM (a faster BPM never protects a slower one). "Clean" = that note within ON_TIME ms and not
+     past the edge. Clean plays in a row earn a level; each level has a health. While a level holds, a slip only counts
+     a share in the average (SHARE) and costs health (small/significant/way off); each clean play heals REGEN. Health
+     at 0 = the slips were a pattern: they count fully and the level is gone. Each IDLE_DAYS without playing the note
+     at that BPM costs IDLE_LOSS health; if that empties it, the level only drops by one. Health and levels are only
+     the maths behind the average: the screen shows the average and a grey slip count.
+     Every number is a starting value (doc "Note Tracker: values you can tweak"). */
+  const SHIELD={ON_TIME:30,SMALL_X:2,
+    LEVELS:[{run:3,health:3,share:1/2},{run:5,health:4,share:1/4},{run:10,health:5,share:1/8},{run:20,health:6,share:1/16}],
+    DMG_SMALL:.5,DMG_SIG:1,DMG_WAY:2,REGEN:.5,IDLE_DAYS:7,IDLE_LOSS:1};
+  const DAY=864e5;
+  /* the log entry is [when, ms, past, share counted (1 when left out), held (a slip waiting to be called one-off or pattern)];
+     the note's shield is [level, clean run, health, last played] */
+  function shieldStep(sh,e,a){const S=SHIELD,L=S.LEVELS;let[lv,run,hp,last]=sh;
+    if(lv&&last){hp-=S.IDLE_LOSS*(e[0]-last)/(S.IDLE_DAYS*DAY);while(lv&&hp<=0){lv--;hp=lv?L[lv-1].health:0;run=lv?Math.min(run,L[lv-1].run):0}}
+    const ms=Math.abs(e[1]),clean=ms<=S.ON_TIME&&!e[2];
+    if(clean){run++;e[3]=1;if(lv){hp=Math.min(L[lv-1].health,hp+S.REGEN);if(hp>=L[lv-1].health-.05)for(const x of a)x[4]=0}
+      let nl=0;L.forEach((x,i)=>{if(run>=x.run)nl=i+1});if(nl>lv){lv=nl;hp=L[lv-1].health}}
+    else{run=0;if(!lv)e[3]=1;else{e[3]=L[lv-1].share;e[4]=1;hp-=e[2]?S.DMG_WAY:ms>S.ON_TIME*S.SMALL_X?S.DMG_SIG:S.DMG_SMALL;
+        if(hp<=0){for(const x of a)if(x[4]){x[3]=1;x[4]=0}e[3]=1;e[4]=0;lv=0;hp=0}}}
+    return[lv,run,Math.round(hp*1000)/1000,e[0]]}
   /* one try's notes: [{n (timeline note), ms}] */
-  function log(src,bpm,list,g){if(!src||!bpm||!list.length)return;const d=load(),msq=60000/bpm,t=Date.now();
-    const s=d[src]||(d[src]={t,b:{}});s.t=t;const b=s.b[bpmKey(bpm)]||(s.b[bpmKey(bpm)]={});
-    for(const{n,ms}of list){const k=noteKey(n),a=b[k]||(b[k]=[]);a.push([t,Math.round(ms),place(ms/msq,g).past?1:0]);if(a.length>PER_NOTE)a.splice(0,a.length-PER_NOTE)}
+  function log(src,bpm,list,g,when){if(!src||!bpm||!list.length)return;const d=load(),msq=60000/bpm,t=when||Date.now();
+    const s=d[src]||(d[src]={t,b:{}});s.t=t;const bk=bpmKey(bpm),b=s.b[bk]||(s.b[bk]={}),shs=(s.sh||(s.sh={}))[bk]||(s.sh[bk]={});
+    for(const{n,ms}of list){const k=noteKey(n),a=b[k]||(b[k]=[]),e=[t,Math.round(ms),place(ms/msq,g).past?1:0,1,0];a.push(e);
+      shs[k]=shieldStep(shs[k]||[0,0,0,0],e,a);if(a.length>PER_NOTE)a.splice(0,a.length-PER_NOTE)}
     /* sight exercises are many and one-off: keep the latest ones */
     const sights=Object.keys(d).filter(k=>k.startsWith("sight:")).sort((x,y)=>d[x].t-d[y].t);while(sights.length>MAX_SIGHT)delete d[sights.shift()];
     store(d)}
   /* BPMs logged for a source, with how many tries at each */
   function bpms(src){const s=load()[src];if(!s)return[];return Object.entries(s.b).map(([b,ns])=>({bpm:+b,tries:Math.max(0,...Object.values(ns).map(a=>a.length))})).sort((a,b)=>a.bpm-b.bpm)}
   /* per note at one BPM: average ms, tries, how many went past the edge */
-  function averages(src,bpm){const s=load()[src],m=new Map();if(!s||!s.b[bpmKey(bpm)])return m;
-    for(const[k,a]of Object.entries(s.b[bpmKey(bpm)])){const ms=a.map(x=>x[1]),off=ms.reduce((t,x)=>t+x,0)/ms.length,sd=Math.sqrt(ms.reduce((t,x)=>t+(x-off)**2,0)/ms.length);
-      m.set(k,{off:Math.round(off),n:a.length,past:a.filter(x=>x[2]).length,sd:Math.round(sd),early:ms.filter(x=>x<-30).length,late:ms.filter(x=>x>30).length,ok:ms.filter(x=>Math.abs(x)<=30).length,desc:describe(ms,60000/bpm,a.filter(x=>x[2]).length)})}return m}
+  function averages(src,bpm){const s=load()[src],m=new Map();if(!s||!s.b[bpmKey(bpm)])return m;const shs=(s.sh||{})[bpmKey(bpm)]||{};
+    for(const[k,a]of Object.entries(s.b[bpmKey(bpm)])){const ms=a.map(x=>x[1]),w=a.map(x=>x[3]===undefined?1:x[3]),W=w.reduce((t,x)=>t+x,0)||1,
+        off=ms.reduce((t,x,i)=>t+w[i]*x,0)/W,sd=Math.sqrt(ms.reduce((t,x,i)=>t+w[i]*(x-off)**2,0)/W),slips=w.filter(x=>x<1).length,
+        past=a.filter(x=>x[2]&&!(x[3]<1)).length,sh=shs[k]||[0,0,0,0];
+      m.set(k,{off:Math.round(off),n:a.length,past,sd:Math.round(sd),slips,level:sh[0],run:sh[1],health:sh[2],
+        early:ms.filter((x,i)=>x<-SHIELD.ON_TIME&&w[i]===1).length,late:ms.filter((x,i)=>x>SHIELD.ON_TIME&&w[i]===1).length,ok:ms.filter(x=>Math.abs(x)<=SHIELD.ON_TIME).length,
+        desc:describe(ms,60000/bpm,past,w)})}return m}
   /* plain words for a note's timing (Carter, 2026-12-06): "about an eighth of a beat late on average, shaky" */
   const FR=[[1/16,"a sixteenth of a beat"],[1/8,"an eighth of a beat"],[1/4,"a quarter of a beat"],[1/3,"a third of a beat"],[1/2,"half a beat"],[3/4,"three quarters of a beat"],[1,"a whole beat"],[1.5,"a beat and a half"],[2,"two beats"]];
   function beats(ms,msq){const q=Math.abs(ms)/msq;let best=FR[0];for(const f of FR)if(Math.abs(Math.log(q/f[0]))<Math.abs(Math.log(q/best[0])))best=f;return(q>2.5?"more than two beats":"about "+best[1])}
-  function describe(ms,msq,past){if(!ms.length)return"";const n=ms.length,off=ms.reduce((t,x)=>t+x,0)/n,sd=Math.sqrt(ms.reduce((t,x)=>t+(x-off)**2,0)/n),
-      early=ms.filter(x=>x<-30).length,late=ms.filter(x=>x>30).length,parts=[];
-    parts.push(Math.abs(off)<=30?"on time on average":beats(off,msq)+" "+(off<0?"early":"late")+" on average ("+Math.abs(Math.round(off))+" ms)");
+  /* w: how much each try counts (slips under a shield count a share); a slip's early/late isn't a pattern yet */
+  function describe(ms,msq,past,w){if(!ms.length)return"";w=w||ms.map(()=>1);const T=SHIELD.ON_TIME,W=w.reduce((t,x)=>t+x,0)||1,n=w.filter(x=>x===1).length,
+      off=ms.reduce((t,x,i)=>t+w[i]*x,0)/W,sd=Math.sqrt(ms.reduce((t,x,i)=>t+w[i]*(x-off)**2,0)/W),
+      early=ms.filter((x,i)=>x<-T&&w[i]===1).length,late=ms.filter((x,i)=>x>T&&w[i]===1).length,parts=[];
+    parts.push(Math.abs(off)<=T?"on time on average":beats(off,msq)+" "+(off<0?"early":"late")+" on average ("+Math.abs(Math.round(off))+" ms)");
     if(n>=3){if(early&&late&&Math.min(early,late)>=Math.max(1,n/4))parts.push("inconsistent: sometimes early, sometimes late");
       else if(sd>50)parts.push("shaky (varies by about "+Math.round(sd)+" ms)");
-      else if(Math.abs(off)>30&&(off<0?early:late)>=Math.ceil(n*.75))parts.push(off<0?"rushed nearly every time":"dragged nearly every time");
-      else if(sd<20&&Math.abs(off)<=30)parts.push("steady")}
+      else if(Math.abs(off)>T&&(off<0?early:late)>=Math.ceil(n*.75))parts.push(off<0?"rushed nearly every time":"dragged nearly every time");
+      else if(sd<20&&Math.abs(off)<=T)parts.push("steady")}
     if(past)parts.push("way off "+past+" time"+(past>1?"s":""));
     return parts.join(", ")}
+  const slipText=a=>a&&a.slips?a.slips+" slip"+(a.slips>1?"s":""):"";
   /* the marks for setTiming: a line at every written note; with avg, a copy at the average */
   function marks(tl,bpm,g,avg){const msq=60000/bpm,seen=new Set(),out=[];
     for(const n of tl.notes){const k=noteKey(n);if(seen.has(k))continue;seen.add(k);const a=avg&&avg.get(k);
-      out.push({m:n.m,rel:n.rel,staff:n.staff>1?2:1,midi:n.midi,sp:n.sp,desc:a?a.desc:"",off:a?a.off:null,q:a?a.off/msq:0,n:a?a.n:0,pastN:a?a.past:0,grid:g})}
+      out.push({m:n.m,rel:n.rel,staff:n.staff>1?2:1,midi:n.midi,sp:n.sp,desc:a?a.desc:"",slips:a?a.slips:0,off:a?a.off:null,q:a?a.off/msq:0,n:a?a.n:0,pastN:a?a.past:0,grid:g})}
     return out}
   /* live: put one played note's copy where it was played */
   function liveMark(view,n,ms,bpm){if(!view||!view.tm||!window.setTiming)return;const t=view.tm.find(x=>x.m===n.m&&Math.abs(x.rel-n.rel)<.01&&x.midi===n.midi);if(!t)return;
@@ -61,8 +91,8 @@ const timingPlace=(()=>{
   /* the notes whose timing needs work at one BPM, worst first, in plain words */
   function problemNotes(src,bpm,tl){const avg=averages(src,bpm),seen=new Set(),out=[],names="CDEFGAB",acc={"-2":"𝄫","-1":"♭","0":"","1":"♯","2":"𝄪"};
     for(const n of tl.notes){const k=noteKey(n);if(seen.has(k))continue;seen.add(k);const a=avg.get(k);if(!a||a.n<2)continue;
-      const bad=Math.abs(a.off)+(a.sd>50?a.sd:0)+(a.past?100:0)+(a.early&&a.late&&Math.min(a.early,a.late)>=a.n/4?60:0);if(Math.abs(a.off)<=30&&a.sd<=50&&!a.past&&bad<60)continue;
-      const name=n.sp?n.sp.l+(acc[n.sp.a||0]||"")+n.sp.o:String(n.midi);out.push({m:n.m,hand:n.staff>1?"LH":"RH",name,bad,a,text:"Measure "+(n.m+1)+" "+(n.staff>1?"LH":"RH")+" "+name+": "+a.desc+" · "+a.n+" tries"})}
+      const bad=Math.abs(a.off)+(a.sd>50?a.sd:0)+(a.past?100:0)+(a.early&&a.late&&Math.min(a.early,a.late)>=a.n/4?60:0);if(Math.abs(a.off)<=SHIELD.ON_TIME&&a.sd<=50&&!a.past&&bad<60)continue;
+      const name=n.sp?n.sp.l+(acc[n.sp.a||0]||"")+n.sp.o:String(n.midi);out.push({m:n.m,hand:n.staff>1?"LH":"RH",name,bad,a,text:"Measure "+(n.m+1)+" "+(n.staff>1?"LH":"RH")+" "+name+": "+a.desc+" · "+a.n+" tries"+(a.slips?' <span class="tpSlip">· '+slipText(a)+"</span>":"")})}
     return out.sort((x,y)=>y.bad-x.bad)}
   /* the average view's panel: pick a logged BPM */
   function picker(src,bpm,onPick){const L=bpms(src);if(!L.length)return"<span>No timing logged for this yet. Play it with Feedback on.</span>";
@@ -140,6 +170,6 @@ const timingPlace=(()=>{
       for(const[m,v]of measureTempo(o))mt[m]=[...(mt[m]||[]),[Date.now(),Math.round(v/avg*1000)/1000]].slice(-10);store(d)}}
     if(o.changes.length){const d=load();if(d[src]){d[src].chg=(d[src].chg||[]).concat(o.changes.map(c=>({...c,t:Date.now(),bpm:b}))).slice(-100);store(d)}}
     return b}
-  return{smallest,grid,place,noteKey,log,bpms,averages,marks,liveMark,picker,load,KEY,ownPace,logOwn,fit,robust,measureTempo,usual,tempoChart,describe,problemNotes};
+  return{SHIELD,shieldStep,slipText,smallest,grid,place,noteKey,log,bpms,averages,marks,liveMark,picker,load,KEY,ownPace,logOwn,fit,robust,measureTempo,usual,tempoChart,describe,problemNotes};
 })();
 window.timingPlace=timingPlace;
