@@ -340,3 +340,12 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Click **↻ Re-read** on an older stretch: the readout above shows that stretch again (Chords, Chord, Voicing, Line, Form), read with the current rules, and the row says "(re-read)".
 - [ ] Matrix coverage afterwards counts the re-read chords once (the old reading is replaced, not added).
 - [ ] **↻ Re-read all** re-reads every kept stretch (the newest 40).
+
+## 39. Free play: saved only after the piece is over, with a time analysis
+- [ ] Play a few chords in Free play. The **Chord:** line names each chord instantly (no "(so far)").
+- [ ] While you keep playing, Statistics → Patterns and 🗺 Matrix coverage don't change.
+- [ ] Stop for 8 seconds (or leave Free play). A **Time (whole piece):** line appears: BPM (and range), time signature and pickup found from how hard you pressed, number of bars, where you sped up or slowed down, rests, how long you held notes (%), rolled chords, chords built with the pedal and pedal clashes. Patterns and Matrix coverage now include the piece.
+- [ ] Play quarter notes with beat 1 of every 3 louder: it says 3/4. Every 4th louder: 4/4. Start with one soft note before the first loud one: "pickup of 1 beat".
+- [ ] Play short (staccato) quarter notes: no rests are counted. Leave a full beat or more of silence with the pedal up: a rest is counted. Same silence with the pedal down: no rest.
+- [ ] Hold the pedal while playing C, E, G, then B: "pedal builds C, Cmaj7". Hold it through C → D minor or over C C# D: a pedal clash is counted.
+- [ ] ↻ Re-read past playing shows the time summary under each piece.
