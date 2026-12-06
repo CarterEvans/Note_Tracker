@@ -25,7 +25,7 @@ const learn=(()=>{
     reset();
     const has=(k,m)=>st[k]&&st[k].notes.some(n=>n.midi===m);
     function accept(m,t){const s=st[i],l=log[i];for(const n of s.notes)if(n.midi===m){got.set(n,t);const h=n.staff>1?"L":"R";if(l.hands[h]===undefined)l.hands[h]=t;on("ok",n)}
-      if(l.first===null)l.first=t;if(s.notes.every(n=>got.has(n))){l.time=t;i++;got=new Map();on("step",st[i])}}
+      if(l.first===null){l.first=t;on("onset",{s,t,k:i})}if(s.notes.every(n=>got.has(n))){l.time=t;i++;got=new Map();on("step",st[i])}}
     const finish=complete=>{const r={steps:st,log,back,reached:i,complete};reset();done(r)};
     return{steps:st,reset,
       current:()=>st[i],
@@ -92,7 +92,7 @@ const learn=(()=>{
     function advance(){if(loop&&pos===loop.z){pos=loop.a;got=new Set();lastPos=pos;prev=null;lastM=-1;enter(pos);on("step",st[pos]);return}
       pos++;got=new Set();lastPos=pos;if(pos>=st.length){pos=-1;lastM=-1;prev=null;on("end")}else{enter(pos);on("step",st[pos])}}
     /* the first key of step k went down at t: compare the time since the step before with your own pace */
-    function started(k,t){
+    function started(k,t){on("onset",{s:st[k],t,k});
       if(prev&&prev.k===k-1){const d=st[k].at-st[k-1].at,dt=t-prev.t;
         if(d>0&&dt<HOLD){const pace=median(ratios.slice(-20)),want=pace*d,km=st[k].m,slow=ratios.length>=4&&dt>Math.max(2*want,want+700);
           if(ratios.length>=4){if(slow)bump(km,"pause");else if(!uneven&&Math.abs(dt/want-1)>.5){bump(km,"uneven");uneven=true}
@@ -337,7 +337,7 @@ const learn=(()=>{
     if(!tl.notes.length){c.msg("There are no notes for that hand in those measures.");return false}
     const s={piece:c.piece.id,name:c.piece.name,hand:c.hand,from:c.from,to:c.to};
     f=follower(tl.notes,{wait:c.wait,
-      on:(kind,x,from)=>{const live=!ctx.live||ctx.live();if(kind==="ok"){accompany(x);if(live){colorNote(ctx.view,x,"#1a9c58");painted.push(x)}}else if(kind==="wrong"){if(live){ghost(ctx.view,{...x,rel:x.at},s.hand);ctx.msg("✗ "+noteName(x.midi))}}
+      on:(kind,x,from)=>{if(kind==="onset"){if(ctx.onset)ctx.onset(x);return}const live=!ctx.live||ctx.live();if(kind==="ok"){accompany(x);if(live){colorNote(ctx.view,x,"#1a9c58");painted.push(x)}}else if(kind==="wrong"){if(live){ghost(ctx.view,{...x,rel:x.at},s.hand);ctx.msg("✗ "+noteName(x.midi))}}
         /* went back to an earlier spot: clear the marks so only the new try shows (Carter, 2026-12-04) */
         else if(kind==="back"){paintMeasures(ctx.view,[]);if(from-x.m<=SMALL)clearFrom(x);else clearNotes();ctx.msg("Going again from measure "+(x.m+1)+".")}else{ctx.msg("");point(x)}},
       done:r=>{if(!r)return;const run=judge(r),list=load();list.push({date:Date.now(),...s,...run});keep(list);runs++;last={run,s,base:tl.base};
@@ -359,6 +359,7 @@ const learn=(()=>{
     spot={piece:c.piece.id,name:c.piece.name,hand:c.hand};spotM=-1;
     const show=x=>{if(!x)return;if(x.m!==spotM){clearNotes();spotM=x.m}point(x)};
     sp=spotter(tl.notes,{other:tl.other,on:(kind,x)=>{
+      if(kind==="onset"){if(ctx.onset)ctx.onset(x);return}
       const live=!ctx.live||ctx.live();
       if(kind==="ok"){accompany(x);if(live){colorNote(ctx.view,x,"#1a9c58");painted.push(x)}}
       else if(kind==="wrong"){if(!live)return;ghost(ctx.view,{...x,rel:x.at},c.hand);ctx.msg("✗ "+noteName(x.midi)+" (measure "+(x.m+1)+")")}

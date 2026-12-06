@@ -375,3 +375,10 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Music practice with the metronome on: press Start. After the count-in a purple bar runs across each measure, exactly where the music is, moving bar to bar and line to line. It disappears when you stop or between looped passes with a pause.
 - [ ] Metronome off (own pace): no bar.
 - [ ] Sight reading with Metronome ticked: the same bar runs across the exercise.
+
+## 43. Own pace timing (metronome off)
+- [ ] Metronome off, ⏱ Placement on, press Start and play a section at a steady speed: copies of your notes appear on the sheet, measured against your own tempo (not the written one). The purple playhead sits at your last note and glides toward the next.
+- [ ] Play one note clearly late while keeping the rest steady: only that note's copy moves right. A copy can shift a little once you've played 3 more notes (the app decides with hindsight).
+- [ ] Slow down gradually over a few measures, keeping the rhythm in proportion: the copies stay on their lines (not marked late). Press Stop: the message gives your average tempo and lists the tempo change, e.g. "m3 100→85".
+- [ ] After Stop, 📊 Average (metronome still off) lists your own-pace tempos in 5 BPM steps and shows the averages for that tempo.
+- [ ] Problem spots / jumping around the whole piece: after a jump, the timing starts fresh (no burst of early/late marks).
