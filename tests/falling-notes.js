@@ -25,6 +25,20 @@ const r=await p.evaluate(async()=>{localStorage.removeItem("prView");const out={
   const rc=cv.getBoundingClientRect(),bars=buildTimeline(score,{hand:"both"}).bars,ppb=rc.height/8,cur=falling.stats().pos||0;
   const yb=rc.top+rc.height-4-((bars[1].at+.5)-cur)*ppb;cv.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,clientX:rc.left+200,clientY:yb}));await w(100);
   out.tapped=[q("from").value,q("to").value];if(q("from").value!=="2"||q("to").value!=="2")bad("tapping bar 2 didn't loop it: "+out.tapped);
+  /* listening: the notes move at a steady rate with the playback (no easing) */
+  q("whole2").click();await w(50);document.getElementById("pr-lsound").value="computer";q("listen").click();
+  for(let i=0;i<60&&!(learn.listening()&&learn.listenPos()>0);i++)await w(100);
+  const L=[];for(let i=0;i<4;i++){await w(250);L.push([falling.stats().pos,learn.listenPos()])}learn.stopListen();await w(100);
+  out.listen=L.map(x=>x.map(v=>+(+v).toFixed(2)));const steps=L.slice(1).map((x,i)=>x[0]-L[i][0]);
+  if(!L.every(([a,b])=>Math.abs(a-b)<.15))bad("falling notes don't follow the listening playback: "+JSON.stringify(out.listen));
+  if(!(Math.min(...steps)>.2&&Math.max(...steps)-Math.min(...steps)<.25))bad("falling notes don't move at a steady rate while listening: "+steps);
+  /* the scroll bar on the right: drag it halfway, let go, and practice starts from that measure */
+  {const r=cv.getBoundingClientRect(),x=r.right-9,ev=(t,y)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:x,clientY:y,pointerId:1}));
+   ev("pointerdown",r.top+10);ev("pointermove",r.top+r.height*.5);await w(80);const mid=falling.stats().pos;ev("pointerup",r.top+r.height*.5);await w(100);
+   out.scrolled=[mid,q("from").value,q("to").value];if(!(+q("from").value>8&&+q("from").value<26&&q("to").value==="32"))bad("dragging the scroll bar halfway didn't start from the middle: "+out.scrolled)}
+  /* pedal marks become down/up spans */
+  {const xml=`<?xml version="1.0"?><score-partwise><part-list><score-part id="P1"><part-name>P</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><direction><direction-type><pedal type="start"/></direction-type></direction><note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration></note><direction><direction-type><pedal type="change"/></direction-type></direction><note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration></note><direction><direction-type><pedal type="stop"/></direction-type></direction><note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration></note></measure></part></score-partwise>`;
+   out.pedals=buildTimeline(parseScore(xml)).pedals;if(JSON.stringify(out.pedals)!=="[[0,2],[2,3]]")bad("pedal marks read wrong: "+JSON.stringify(out.pedals))}
   document.getElementById("prView").click();await w(200);out.off=[falling.on(),document.getElementById("sheetBox").style.visibility];if(falling.on()||document.getElementById("sheetBox").style.visibility)bad("switching back didn't show the sheet");
   return out});
 await p.evaluate(()=>{document.getElementById("prView").click()});await p.waitForTimeout(400);await p.screenshot({path:'/tmp/falling.png'});

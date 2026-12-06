@@ -41,11 +41,13 @@ function parseScore(xml){
   function readPart(pt,forcedStaff){
     let div=1,beats=4,type=4,dyn="",fifths=0;const clef={1:["G",2,0],2:["F",4,0]};
     return [...pt.children].filter(m=>m.tagName==="measure").map(m=>{
-      let t=0,max=0,prev=0;const tempos=[],notes=[],clefs=[1,2].map(n=>({at:0,staff:n,c:[...clef[n]]})),info={tempos,clefs,number:m.getAttribute("number"),notes,forward:false,backward:false,ending:null,endingStop:false};
+      let t=0,max=0,prev=0;const tempos=[],notes=[],clefs=[1,2].map(n=>({at:0,staff:n,c:[...clef[n]]})),info={tempos,clefs,pedals:[],number:m.getAttribute("number"),notes,forward:false,backward:false,ending:null,endingStop:false};
       for(const el of m.children){
         const snd=el.tagName==="sound"?el:el.tagName==="direction"?el.querySelector("sound[tempo]"):null;if(snd&&+snd.getAttribute("tempo")>0)tempos.push({at:t,bpm:+snd.getAttribute("tempo")});
         if(el.tagName==="attributes"){if(el.querySelector("key fifths"))fifths=num(el,"key fifths");for(const c of el.querySelectorAll("clef")){const n=forcedStaff||+c.getAttribute("number")||1,v=[c.querySelector("sign").textContent,num(c,"line"),num(c,"clef-octave-change")];clef[n]=v;clefs.push({at:t,staff:n,c:v})}if(el.querySelector("divisions"))div=num(el,"divisions");if(el.querySelector("time beats")){beats=num(el,"time beats");type=num(el,"time beat-type")}}
-        else if(el.tagName==="direction"){const d=el.querySelector("dynamics");if(d&&d.firstElementChild)dyn=d.firstElementChild.tagName}
+        else if(el.tagName==="direction"){const d=el.querySelector("dynamics");if(d&&d.firstElementChild)dyn=d.firstElementChild.tagName;
+          /* sustain pedal marks (for the falling notes view): start = down, stop = up, change = up and down again */
+          const pd=el.querySelector("pedal"),off=el.querySelector(":scope > offset");if(pd)info.pedals.push({at:t+(off?+off.textContent/div:0),type:pd.getAttribute("type")})}
         else if(el.tagName==="backup")t-=num(el,"duration")/div;
         else if(el.tagName==="forward"){t+=num(el,"duration")/div;max=Math.max(max,t)}
         else if(el.tagName==="barline"){const r=el.querySelector("repeat");if(r)info[r.getAttribute("direction")]=true;
@@ -57,14 +59,14 @@ function parseScore(xml){
           const p=el.querySelector("pitch");if(!p)continue;
           const midi=(num(p,"octave")+1)*12+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[p.querySelector("step").textContent]+num(p,"alter");
           const ties=[...el.querySelectorAll(":scope > tie")].map(x=>x.getAttribute("type"));
-          notes.push({at,dur,midi,staff:forcedStaff||num(el,"staff")||1,tieStart:ties.includes("start"),tieStop:ties.includes("stop"),dyn});
+          notes.push({at,dur,midi,sp:{l:p.querySelector("step").textContent,a:num(p,"alter"),o:num(p,"octave")},staff:forcedStaff||num(el,"staff")||1,tieStart:ties.includes("start"),tieStop:ties.includes("stop"),dyn});
         }
       }
       info.fifths=fifths;info.length=max||beats*4/type;info.beats=beats;info.type=type;return info;
     });
   }
   const measures=readPart(part,second?1:0);
-  if(second)readPart(second,2).forEach((m,i)=>{if(measures[i]){measures[i].notes.push(...m.notes);measures[i].clefs.push(...m.clefs.filter(c=>c.staff===2))}});
+  if(second)readPart(second,2).forEach((m,i)=>{if(measures[i]){measures[i].notes.push(...m.notes);measures[i].pedals.push(...m.pedals);measures[i].clefs.push(...m.clefs.filter(c=>c.staff===2))}});
   const sound=doc.querySelector("sound[tempo]"),pm=doc.querySelector("per-minute");
   const title=(doc.querySelector("work-title")||doc.querySelector("movement-title")||doc.querySelector("credit-words"));
   const composer=doc.querySelector('creator[type="composer"]');
@@ -91,7 +93,7 @@ function playOrder(measures,repeats){
 function buildTimeline(score,{from=0,to=score.measures.length-1,repeats=false,hand="both",tempos=false}={}){
   /* tempo in force at the start of each written measure */
   let now=score.tempo,base=null;const starts=score.measures.map(m=>{const s=now;for(const c of m.tempos||[])now=c.bpm;return s});
-  const notes=[],other=[],bars=[],open={};let t=0;
+  const notes=[],other=[],bars=[],pedals=[],open={};let t=0;
   for(const i of playOrder(score.measures,repeats)){
     if(i<from||i>to)continue;
     const m=score.measures[i],changes=tempos?m.tempos||[]:[];
@@ -99,11 +101,12 @@ function buildTimeline(score,{from=0,to=score.measures.length-1,repeats=false,ha
     /* stretch written time so that slower passages take longer, measured in beats at the opening tempo */
     const warp=x=>{let from=0,bpm=opening,sum=0;for(const c of changes){if(c.at>=x)break;sum+=(c.at-from)*base/bpm;from=c.at;bpm=c.bpm}return sum+(x-from)*base/bpm};
     const length=warp(m.length);bars.push({i,at:t,length,written:m.length,warp,beats:m.beats,type:m.type});
+    for(const p of m.pedals||[])pedals.push({at:t+warp(Math.max(0,Math.min(m.length,p.at))),type:p.type});
     for(const n of [...m.notes].sort((a,b)=>a.at-b.at)){
       const key=n.staff+":"+n.midi;
       const dur=warp(n.at+n.dur)-warp(n.at);
       if(n.tieStop&&open[key]){open[key].dur+=dur;if(!n.tieStart)delete open[key];continue}
-      const x={at:t+warp(n.at),dur,midi:n.midi,staff:n.staff,m:i,rel:n.at,dyn:n.dyn};
+      const x={at:t+warp(n.at),dur,midi:n.midi,staff:n.staff,m:i,rel:n.at,dyn:n.dyn,sp:n.sp};
       if(n.tieStart)open[key]=x;
       const mine=hand==="both"||(hand==="right"?n.staff===1:n.staff>1);
       (mine?notes:other).push(x);
@@ -111,7 +114,10 @@ function buildTimeline(score,{from=0,to=score.measures.length-1,repeats=false,ha
     t+=length;
   }
   const by=(a,b)=>a.at-b.at||a.midi-b.midi;
-  return{notes:notes.sort(by),other:other.sort(by),bars,length:t,base:base||score.tempo};
+  /* pedal marks as spans [down, up] in beats: a "change" lifts and presses again; one left down ends with the section */
+  const spans=[];let down=null;for(const p of pedals.sort((a,b)=>a.at-b.at)){if(p.type==="start"){if(down===null)down=p.at}else if(p.type==="stop"){if(down!==null)spans.push([down,p.at]);down=null}else if(p.type==="change"){if(down!==null)spans.push([down,p.at]);down=p.at}}
+  if(down!==null)spans.push([down,t]);
+  return{notes:notes.sort(by),other:other.sort(by),bars,pedals:spans,length:t,base:base||score.tempo};
 }
 
 let osmdLoading=null;
@@ -163,6 +169,21 @@ function markMeasure(view,i){
     if(!hl.isConnected)view.holder.appendChild(hl);
     for(const k in r)hl.style[k]=r[k]+"px";follow(view,view.holder.offsetTop+r.top,r.height)}}
 }
+/* playhead (Carter, 2026-12-06): with a BPM set, a bar runs across each measure showing exactly where the music is.
+   get() returns the running try ({tl, pos()}) or null; the bar goes when it returns null. */
+function playhead(view,get){
+  if(!view||!view.osmd||view.ph)return;const bar=document.createElement("div");bar.className="playhead";bar.hidden=true;view.holder.appendChild(bar);view.ph=bar;
+  const step=()=>{const r=view.ph===bar&&bar.isConnected?get():null;if(!r){bar.remove();if(view.ph===bar)view.ph=null;return}
+    try{const p=r.pos(),tl=r.tl;let b=null;for(const x of tl.bars)if(p>=x.at)b=x;
+      if(p<0||!b||p>tl.length){bar.hidden=true}else{const rel=Math.min(b.written??b.length,(p-b.at)*((b.written??b.length)/(b.length||1))),x=sheetX(view,b.i,rel),box=measureBox(view,b.i);
+        if(x==null||!box)bar.hidden=true;else{const u=10*view.osmd.zoom;Object.assign(bar.style,{left:(x*u-1)+"px",top:box.top+"px",height:box.height+"px"});bar.hidden=false}}}catch(e){bar.hidden=true}
+    requestAnimationFrame(step)};
+  requestAnimationFrame(step)}
+/* tempo bands (Carter, 2026-12-06): a light band over measures where you slowed down or sped up, labelled on its first
+   measure (e.g. "↘ 96 → 84"). list: [{from, to, label, kind:"slow"|"fast"}] */
+function setTempoBands(view,list){if(!view||!view.holder)return;view.holder.querySelectorAll(".tempoBand").forEach(e=>e.remove());view.tb=list||[];
+  for(const b of view.tb)for(let i=b.from;i<=b.to;i++){const r=measureBox(view,i);if(!r)continue;const d=document.createElement("div");d.className="tempoBand "+(b.kind||"slow");
+    for(const k in r)d.style[k]=r[k]+"px";if(i===b.from&&b.label){const l=document.createElement("span");l.className="tbLabel";l.textContent=b.label;d.appendChild(l)}view.holder.appendChild(d)}}
 /* shade the chosen measures */
 function shadeMeasures(view,from,to){
   if(!view||!view.box)return;
@@ -200,7 +221,8 @@ function drawGhost(view,g){
   try{
     const staves=view.osmd.GraphicSheet.MeasureList[g.m],staff=staves[g.staff-1]?g.staff:1,gm=staves[staff-1],u=10*view.osmd.zoom,box=gm.PositionAndShape;
     const pts=[];for(const x of staves.filter(Boolean))for(const e of x.staffEntries||[])if(e.relInMeasureTimestamp)pts.push([e.relInMeasureTimestamp.RealValue*4,e.PositionAndShape.AbsolutePosition.x]);
-    pts.sort((a,b)=>a[0]-b[0]);const end=[m.length,box.AbsolutePosition.x+box.Size.width];
+    /* one x per time: a whole-measure rest in the other staff sits mid-bar, so take the leftmost entry at each time */
+  pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);for(let i=pts.length-1;i>0;i--)if(Math.abs(pts[i][0]-pts[i-1][0])<1e-6)pts.splice(i,1);const end=[m.length,box.AbsolutePosition.x+box.Size.width];
     let x;if(!pts.length)x=box.AbsolutePosition.x+box.Size.width*g.rel/m.length;
     else{let lo=pts[0],hi=end;for(const p of pts){if(p[0]<=g.rel)lo=p;else{hi=p;break}}x=hi[0]>lo[0]?lo[1]+(hi[1]-lo[1])*Math.max(0,Math.min(1,(g.rel-lo[0])/(hi[0]-lo[0]))):lo[1]}
     const clef=m.clefs.filter(c=>c.staff===staff&&c.at<=g.rel+.01).pop(),top=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
@@ -227,7 +249,8 @@ function sheetX(view,m,rel,depth=0){
   if(rel<0&&m>0&&ms[m-1]&&depth<2)return sheetX(view,m-1,sc.measures[m-1].length+rel,depth+1);
   const staves=ms[m].filter(Boolean),box=staves[0].PositionAndShape,pts=[];
   for(const x of staves)for(const e of x.staffEntries||[])if(e.relInMeasureTimestamp)pts.push([e.relInMeasureTimestamp.RealValue*4,e.PositionAndShape.AbsolutePosition.x]);
-  pts.sort((a,b)=>a[0]-b[0]);const end=[bar.length,box.AbsolutePosition.x+box.Size.width];
+  /* one x per time: a whole-measure rest in the other staff sits mid-bar, so take the leftmost entry at each time */
+  pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);for(let i=pts.length-1;i>0;i--)if(Math.abs(pts[i][0]-pts[i-1][0])<1e-6)pts.splice(i,1);const end=[bar.length,box.AbsolutePosition.x+box.Size.width];
   if(!pts.length)return box.AbsolutePosition.x+box.Size.width*Math.max(0,rel)/bar.length;
   if(rel<pts[0][0])return pts[0][1]-(pts[0][0]-rel)/Math.max(.25,pts[0][0])*Math.max(0,pts[0][1]-box.AbsolutePosition.x);
   let lo=pts[0],hi=end;for(const p of pts){if(p[0]<=rel+1e-6)lo=p;else{hi=p;break}}
@@ -236,26 +259,41 @@ function drawTiming(view,t){
   if(!view.osmd)return;
   try{const staves=view.osmd.GraphicSheet.MeasureList[t.m],staff=staves[t.staff-1]?t.staff:1,gm=staves[staff-1],u=10*view.osmd.zoom,top=gm.PositionAndShape.AbsolutePosition.y*u;
     const x0=sheetX(view,t.m,t.rel);if(x0==null)return;const head=0,X0=x0*u+head;
-    const add=(cls,l,tp,w,h,title)=>{const e=document.createElement("div");e.className="tmk "+cls;Object.assign(e.style,{left:l+"px",top:tp+"px",width:w+"px",height:h+"px"});if(title)e.title=title;view.holder.appendChild(e);return e};
+    const add=(cls,l,tp,w,h,title)=>{const e=document.createElement("div");e.className="tmk "+cls;Object.assign(e.style,{left:l+"px",top:tp+"px",width:w+"px",height:h+"px"});if(title)e.dataset.tip=title;view.holder.appendChild(e);return e};
     add("tmLine",X0-.75,top-1.5*u,1.5,7*u);
     if(t.off==null)return;
     /* the spacing around the note itself (pixels per beat), so an offset never jumps across a bar line's padding */
     const len=view.score.measures[t.m].length,step=t.rel+.5<=len-.001?.5:-.5,xs=sheetX(view,t.m,t.rel+step),ppq=xs==null?2*u:Math.max(.5*u,Math.abs(xs-x0)*u/Math.abs(step));
-    const X1=X0+t.q*ppq,kind=Math.abs(t.off)<=30?"ok":t.off<0?"early":"late";
-    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+(t.live?" (this try)":" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":""));
+    /* snapped to the grid (1/8 of the piece's smallest division) and stopped at the edge (timing-place.js) */
+    const pl=t.grid&&window.timingPlace?timingPlace.place(t.q,t.grid):{q:t.q,past:false};
+    const X1=X0+pl.q*ppq,kind=Math.abs(t.off)<=30?"ok":t.off<0?"early":"late";
+    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+(t.live?" (this try)":" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":""))+(pl.past?" · past the edge, shown at the edge":"")+(t.pastN?" · "+t.pastN+" tr"+(t.pastN>1?"ies":"y")+" past the edge":"")+(t.desc&&!t.live?"\n"+t.desc:"");
     /* a copy of the note, on its own line or space, moved sideways in proportion to how early or late it was (Carter) */
-    const bar=view.score.measures[t.m],sp=spell(t.midi,bar.fifths||0),clef=(bar.clefs||[]).filter(c=>c.staff===staff&&c.at<=t.rel+.01).pop(),tl=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
+    /* on the line or space the score writes it (a written A♭ sits on A, not G♯; Carter, 2026-12-06) */
+    const bar=view.score.measures[t.m],sp=t.sp?{d:t.sp.o*7+"CDEFGAB".indexOf(t.sp.l)}:spell(t.midi,bar.fifths||0),clef=(bar.clefs||[]).filter(c=>c.staff===staff&&c.at<=t.rel+.01).pop(),tl=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
     const box=gm.PositionAndShape,y=d=>(box.AbsolutePosition.y+(tl-d)*.5)*u,hy=y(sp.d);
     if(Math.abs(X1-X0)>=1)add("tmBar "+kind,Math.min(X0,X1),hy-1,Math.abs(X1-X0),2);
     for(let d=tl+2;d<=sp.d;d+=2)add("tmLedger "+kind,X1-1.05*u,y(d),2.1*u,1.2);
     for(let d=tl-10;d>=sp.d;d-=2)add("tmLedger "+kind,X1-1.05*u,y(d),2.1*u,1.2);
-    add("tmHead "+kind+(t.live?" live":""),X1-.62*u,hy-.5*u,1.25*u,u,tip)}catch(e){console.warn("timing mark",e)}
+    /* hover the copy, or the written note itself, to read its timing in words (Carter, 2026-12-06) */
+    const nm=t.sp?t.sp.l+({"-2":"𝄫","-1":"♭","1":"♯","2":"𝄪"}[t.sp.a||0]||"")+t.sp.o:"",
+      head2="Measure "+(t.m+1)+" "+(staff>1?"left hand":"right hand")+(nm?", "+nm:""),full=head2+"\n"+(t.desc&&!t.live?t.desc[0].toUpperCase()+t.desc.slice(1)+"\n":"")+tip.replace("\n"+(t.desc||"\u0000"),"");
+    add("tmHead "+kind+(t.live?" live":"")+(pl.past?" past":""),X1-.62*u,hy-.5*u,1.25*u,u,full);
+    if(!t.live)add("tmHot",X0-1.1*u,hy-1.1*u,2.2*u,2.2*u,full);
+    if(pl.past){const e=add("tmPast "+kind,pl.q<0?X1-1.9*u:X1+.7*u,hy-.75*u,1.2*u,1.5*u,tip);e.textContent=pl.q<0?"‹":"›";e.style.fontSize=1.5*u+"px";e.style.lineHeight=1.5*u+"px"}}catch(e){console.warn("timing mark",e)}
 }
+/* the hover box for timing marks: shows at once, follows the mouse */
+(()=>{let box=null;const hide=()=>{if(box)box.hidden=true};
+  document.addEventListener("mousemove",e=>{const t=e.target.closest&&e.target.closest(".tmk[data-tip]");if(!t){hide();return}
+    if(!box){box=document.createElement("div");box.className="tmTip";document.body.appendChild(box)}
+    if(box.dataset.for!==t.dataset.tip){box.dataset.for=t.dataset.tip;const[h,...rest]=t.dataset.tip.split("\n");box.innerHTML="";const b=document.createElement("b");b.textContent=h;box.appendChild(b);for(const r of rest){const d=document.createElement("div");d.textContent=r;box.appendChild(d)}}
+    box.hidden=false;const W=box.offsetWidth,H=box.offsetHeight;box.style.left=Math.min(innerWidth-W-8,e.clientX+14)+"px";box.style.top=(e.clientY+18+H>innerHeight?e.clientY-H-10:e.clientY+18)+"px"});
+  document.addEventListener("scroll",hide,true)})();
 function wipeTiming(view){if(view&&view.box)view.box.querySelectorAll(".tmk").forEach(e=>e.remove())}
 function setTiming(view,list){if(!view)return;view.tm=list||[];wipeTiming(view);for(const t of view.tm)drawTiming(view,t)}
 function wipeGhosts(view){if(view&&view.box)view.box.querySelectorAll(".ghost,.ghostName").forEach(e=>e.remove())}
 function clearGhosts(view){wipeGhosts(view);if(view&&view.ghosts)view.ghosts.length=0}
-function redrawGhosts(view){wipeGhosts(view);for(const g of view.ghosts||[])drawGhost(view,g);if(view&&view.tm)setTiming(view,view.tm)}
+function redrawGhosts(view){wipeGhosts(view);for(const g of view.ghosts||[])drawGhost(view,g);if(view&&view.tm)setTiming(view,view.tm);if(view&&view.tb)setTempoBands(view,view.tb)}
 
 /* full screen button shared by the practice screens */
 function toggleFull(){if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch(()=>{})}}

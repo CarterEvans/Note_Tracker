@@ -85,7 +85,7 @@ function tempoRun({tl,bpm,metronome,playback=[],volume=64,adjust,countIn=true,st
     const el=performance.now()-t0-adjust,upto=stopped?el-HIT:Infinity,exp=expected.filter((e,i)=>e.ms<=upto||taken.has(i));
     const idle=idleBars(tl.bars,exp,played,msq),here=ms=>idle.some(b=>ms>=b.a-1&&ms<b.z-1),dur=Math.min(el,tl.length*msq);
     const r=grade(exp.filter(e=>!here(e.ms)),played);r.partial=stopped;r.pedal=pedals;r.bpm=Math.round(bpm*10)/10;r.msq=Math.round(msq*10)/10;r.away=Math.round(idle.reduce((s,b)=>s+Math.max(0,Math.min(b.z,dur)-b.a),0)/1000);r.seconds=Math.max(0,Math.round(dur/1000)-r.away);onEnd(r)}
-  return{stop(){finish(true)},
+  return{tl,stop(){finish(true)},
     /* where the music is now, in quarter beats from the section start (negative during the count-in) */
     pos(){return(performance.now()-t0-(adjust||0))/msq},
     off(midiNote){if(over)return;const ms=noteTime()-t0-adjust;for(let i=played.length-1;i>=0;i--)if(played[i].midi===midiNote){if(played[i].end==null)played[i].end=ms;break}},
@@ -108,7 +108,7 @@ const resultHTML=(r,title="Results")=>{
 const practice=(()=>{
   let learning=false,spotting=false,piece,score,view=null,make=null,run=null,next=null,marks=new Map(),painted=[],misses=[],loopTimer=null,token=0,pass=0,drag=null,anchor=null,dragged=false;
   const q=i=>$("pr-"+i);
-  const SAVED=[["hand","value"],["speed","value"],["metro","checked"],["live","checked"],["play","value"],["vol","value"],["mode","value"],["wait","value"],["times","value"],["size","value"],["tempos","checked"],["wait4","checked"],["lloop","checked"],["lspeed","value"],["lsound","value"],["spot2","checked"]];
+  const SAVED=[["hand","value"],["speed","value"],["metro","checked"],["live","checked"],["play","value"],["vol","value"],["mode","value"],["wait","value"],["times","value"],["size","value"],["tempos","checked"],["wait4","checked"],["lloop","checked"],["lspeed","value"],["lsound","value"],["tpl","checked"]];
   const onStage=()=>!$("songStage").hidden;
   function build(){
     const n=score.measures.length;
@@ -132,7 +132,7 @@ const practice=(()=>{
     /* one thin row (Carter, 2026-12-04): measures are chosen by clicking the sheet, sheet size and listen sound live in ⚙ Settings */
     $("prRun").innerHTML=`<button id="pr-go" class="big">▶ Start</button><div class="kbLcd"><div id="pr-beat"></div><div id="pr-live-msg"></div></div>
     <div class="kbGroup" id="pr-led" title="Click a measure on the sheet to focus on it; click another (or drag, or shift-click) to loop a range. ✕ goes back to the whole piece."><span id="pr-sect"></span><button type="button" id="pr-whole2" title="Back to the whole piece">✕</button><select id="pr-hand2" title="Hand"><option value="both">both hands</option><option value="right">right hand</option><option value="left">left hand</option></select></div>
-    <div class="kbGroup" id="pr-tog">${led("metro2","Metronome","On: count-in, set speed, timing graded. Off: no metronome, the app follows your own pace.")}<span id="pr-mspeed" title="Metronome speed"><input id="pr-speed2" type="range" min="25" max="120" step="5"> <b class="pr-bpm"></b></span>${led("live2","Feedback","Colours for right and wrong notes as you play. Off: no colours at all.")}${led("spot2","Spots","Log mistakes per measure in the background, whatever you practice",true)}<button type="button" id="pr-spots" title="List the problem spots">⚑</button><button id="pr-res" hidden>Results</button></div>
+    <div class="kbGroup" id="pr-tog">${led("metro2","Metronome","On: count-in, set speed, timing graded. Off: no metronome, the app follows your own pace.")}<span id="pr-mspeed" title="Metronome speed"><input id="pr-speed2" type="range" min="25" max="120" step="5"> <b class="pr-bpm"></b></span>${led("live2","Feedback","Colours for right and wrong notes as you play, and a copy of each note you play placed by how early (left) or late (right) you were (at your own pace, against your own tempo), with bands where you slowed down or sped up. Off: nothing is drawn.")}<input type="checkbox" id="pr-spot2" hidden checked><span class="tpBox"><input type="checkbox" id="pr-tpl" hidden><button type="button" id="pr-tpavg" class="tpAvg" title="Problem spots: the list of measures that give you trouble, and on the sheet where each note lands on average at a chosen BPM (at your own pace, also the measures you usually take slower or faster). The sheet view is only for when you're not playing.">⚑ Problem spots</button><span id="pr-tpbox"></span></span><button id="pr-res" hidden>Results</button></div>
     <div class="kbGroup"><select id="pr-play2" title="Piano plays along: the piano (or the computer) plays these notes with you. With the metronome off it plays the other hand's notes as you reach each one."><option value="none">Piano: off</option><option value="right">Piano: right</option><option value="left">Piano: left</option><option value="both">Piano: both</option></select><span id="pr-lbox" class="listenBox" title="Hear the section played so you can follow along. Nothing is scored."><button id="pr-listen">🔊 Listen</button>${led("lloop","Repeat","Listen again and again")}</span></div>`;
     $("prTools").innerHTML="";$("prTools").hidden=true;
     $("prReview").innerHTML="";
@@ -142,11 +142,12 @@ const practice=(()=>{
     q("speed").oninput=()=>sync();q("speed2").oninput=()=>{q("speed").value=q("speed2").value;sync()};
     q("speed2").onchange=()=>{save();if(run||loopTimer)restart()};
     q("metro").onchange=()=>sync();q("metro2").onchange=()=>{q("metro").checked=q("metro2").checked;save();switchMode()};
-    q("live2").onchange=()=>{q("live").checked=q("live2").checked;save();plain()};q("size2").onchange=()=>{q("size").value=q("size2").value;save();refit()};
+    q("live2").onchange=()=>{q("live").checked=q("tpl").checked=q("live2").checked;save();plain();q("tpl").onchange()};q("size2").onchange=()=>{q("size").value=q("size2").value;save();refit()};
     q("spot2").onchange=()=>{save();if(!q("spot2").checked)learn.bgStop();else if(busy()&&!spotting)learn.bgStart({piece,score,hand:q("hand").value})};
-    q("spots").onclick=showSpots;
+    /* ⏱ Placement folded into Feedback (Carter, 2026-12-06): tpl is a hidden copy of the Feedback switch */
+    q("tpl").onchange=()=>{q("tpl").checked=q("live").checked;if(q("tpl").checked&&avgOn)avgOff();save();if(own&&learn.active()){setTiming(view,q("tpl").checked?timingPlace.marks(own.tl,60,pieceGrid(),null):[]);return}timingMarks()};q("tpavg").onclick=toggleAvg;
     q("play2").onchange=()=>{q("play").value=q("play2").value;save();if(run||loopTimer){learn.bgStop();learn.bgStart(spotOpts());restart()}else if(learn.active()){learn.clear();startOwn()}};
-    q("go").onclick=()=>{if(learn.listening())stopListening();busy()?stop():q("metro").checked?(learn.bgStart(spotOpts()),learn.bgSeek(settings().from-1,settings().to-1),begin()):startOwn()};
+    q("go").onclick=()=>{if(learn.listening())stopListening();if(!busy()&&avgOn){avgOff();timingMarks()}busy()?stop():q("metro").checked?(learn.bgStart(spotOpts()),learn.bgSeek(settings().from-1,settings().to-1),begin()):startOwn()};
     q("open").onclick=()=>enter();q("learned").textContent=window.learn?learn.summary(piece.id):"";q("res").onclick=()=>showReview(true);
     anchor=null;q("from").oninput=q("to").oninput=shade;q("all").onclick=()=>{if(run||loopTimer)return;q("from").value=1;q("to").value=n;q("loop").checked=false;anchor=null;shade()};
     q("size").onchange=refit;
@@ -157,15 +158,15 @@ const practice=(()=>{
   }
   function save(){try{localStorage.setItem("prPrefs",JSON.stringify(Object.fromEntries(SAVED.map(([id,k])=>[id,q(id)[k]]))))}catch(e){}}
   /* live feedback off: the stage shows no colours (sheet highlights, measure marks, pressed keys stay neutral) */
-  function plain(){$("songStage").classList.toggle("nocolor",!q("live").checked);try{timingMarks(undefined,undefined,!!run)}catch(e){}if(!q("live").checked&&view){clearMarks();if(!busy())learn.clear()}paint([...held.keys()])}
-  function sync(){q("speed2").value=q("speed").value;q("metro2").checked=q("metro").checked;q("live2").checked=q("live").checked;q("size2").value=q("size").value;q("play2").value=q("play").value;document.querySelectorAll(".pr-bpm").forEach(e=>e.textContent=e.closest("#prKb")?Math.round(score.tempo*q("speed").value/100)+" BPM":q("speed").value+"% ("+Math.round(score.tempo*q("speed").value/100)+" BPM)")}
+  function plain(){$("songStage").classList.toggle("nocolor",!q("live").checked);if(!q("live").checked&&view){clearMarks();if(!busy())learn.clear()}paint([...held.keys()])}
+  function sync(){q("speed2").value=q("speed").value;if(q("tpl"))q("tpl").checked=q("live").checked;q("metro2").checked=q("metro").checked;q("live2").checked=q("live").checked;q("size2").value=q("size").value;q("play2").value=q("play").value;document.querySelectorAll(".pr-bpm").forEach(e=>e.textContent=e.closest("#prKb")?Math.round(score.tempo*q("speed").value/100)+" BPM":q("speed").value+"% ("+Math.round(score.tempo*q("speed").value/100)+" BPM)")}
   function screen(stage){$("songSetup").hidden=stage;$("songStage").hidden=!stage}
   /* the sheet is drawn the first time the practice screen opens, when its size is known */
   function startLearn(){
     if(!view){q("live-msg").textContent="The sheet music is still loading.";return}
     const s=settings();clearMarks();anchor=null;shade();$("prReview").innerHTML="";showReview(false);
     const panel=h=>{$("prReview").innerHTML=h;q("res").hidden=false;showReview(true);return $("prReview")};
-    if(learn.begin({piece,score,view,hand:s.hand,from:s.from,to:s.to,wait:()=>q("wait4").checked,live:()=>q("live").checked,accomp:accomp(s.from,s.to),msq:60000/(score.tempo*q("speed").value/100),msg:t=>q("live-msg").textContent=t,beat:t=>q("beat").textContent=t,panel,
+    if(learn.begin({piece,score,view,hand:s.hand,from:s.from,to:s.to,onset:ownOnset,wait:()=>q("wait4").checked,live:()=>q("live").checked,accomp:accomp(s.from,s.to),msq:60000/(score.tempo*q("speed").value/100),msg:t=>q("live-msg").textContent=t,beat:t=>q("beat").textContent=t,panel,
       end:()=>setTimeout(stop,0),
       setSection:(hand,a,b)=>{learn.clear();spotting=false;q("hand").value=hand;select(a-1,b-1);showReview(false);q("live-msg").textContent="Section set to measures "+a+"–"+b+" ("+hand+"). Press Start."},
       refine:(hand,a,b,speed)=>{learn.clear();learn.bgStop();q("metro").checked=true;q("hand").value=hand;select(a-1,b-1);q("speed").value=speed;sync();showReview(false);mode_();q("live-msg").textContent="Metronome on at "+speed+"%: press Start."}}))q("go").textContent="■ Stop";
@@ -175,7 +176,7 @@ const practice=(()=>{
     if(!view){q("live-msg").textContent="The sheet music is still loading.";return}
     const s=settings();clearMarks();anchor=null;shade();$("prReview").innerHTML="";showReview(false);
     const panel=h=>{$("prReview").innerHTML=h;q("res").hidden=false;showReview(true);return $("prReview")};
-    if(learn.spot({piece,score,view,hand:s.hand,live:()=>q("live").checked,accomp:accomp(),msq:60000/(score.tempo*q("speed").value/100),msg:t=>q("live-msg").textContent=t,beat:t=>q("beat").textContent=t,panel,
+    if(learn.spot({piece,score,view,hand:s.hand,onset:ownOnset,live:()=>q("live").checked,accomp:accomp(),msq:60000/(score.tempo*q("speed").value/100),msg:t=>q("live-msg").textContent=t,beat:t=>q("beat").textContent=t,panel,
       setSection:(hand,a,b)=>{learn.clear();spotting=false;q("hand").value=hand;select(a-1,b-1);showReview(false);q("live-msg").textContent="Learn mode: measures "+a+"–"+b+" ("+hand+"). Press Start."},
       refine:()=>{}}))q("go").textContent="■ Stop";
   }
@@ -188,8 +189,22 @@ const practice=(()=>{
   /* at your own pace the piano can only play the hand you aren't playing: its notes sound as you reach each step */
   function accomp(from,to){const who=q("play").value,h=q("hand").value,other=h==="right"?"left":h==="left"?"right":null;
     if(who==="none"||!other||(who!=="both"&&who!==other))return[];return buildTimeline(score,from?{from:from-1,to:to-1,hand:other}:{hand:other}).notes}
+  /* own pace timing (Carter, 2026-12-06): your tempo from a line fitted through your notes (timing-place.js ownPace);
+     placement copies, the playhead and the log work as with the metronome, logged under your average tempo (5 BPM steps) */
+  let own=null;
+  /* tempo changes as bands over the measures (Carter, 2026-12-06) */
+  const changeBands=ch=>ch.map(c=>({from:c.m,to:Math.max(c.m,c.end??c.m),kind:c.to<c.from?"slow":"fast",label:(c.to<c.from?"↘ ":"↗ ")+c.from+" → "+c.to}));
+  function tempoBands(list){if(view&&window.setTempoBands)setTempoBands(view,list)}
+  function ownStart(){ownFlush();if(!view||!window.timingPlace)return;const s=settings(),tl=spotting?buildTimeline(score,{hand:s.hand}):buildTimeline(score,{from:s.from-1,to:s.to-1,hand:s.hand});
+    own=timingPlace.ownPace(tl);if(avgOn)avgOff();tempoBands([]);setTiming(view,q("tpl").checked?timingPlace.marks(tl,60,pieceGrid(),null):[]);
+    if(window.playhead)playhead(view,()=>own&&learn.active()&&own.tl===tl?{tl,pos:()=>{const p=own.pos();return p==null?-1:p}}:null)}
+  function ownOnset(x){if(!own)return;const nc=own.changes.length,ups=own.add(x.s,x.t,x.k);if(!q("tpl").checked||!view||!view.tm)return;if(own.changes.length!==nc)tempoBands(changeBands(own.changes));
+    for(const u of ups)for(const n of u.notes)timingPlace.liveMark(view,n,u.ms,60000/u.msq)}
+  function ownFlush(){if(!own)return;const o=own;own=null;try{o.finish();const b=timingPlace.logOwn("own:piece:"+piece.id,o,pieceGrid());
+    if(b)q("live-msg").textContent="Your average tempo: about "+b+" BPM."+(o.changes.length?" Tempo changes: "+o.changes.slice(-3).map(c=>"m"+(c.m+1)+" "+c.from+"→"+c.to).join(", ")+".":"")+(o.pauses.length?" "+o.pauses.length+" pause"+(o.pauses.length>1?"s":"")+" (longest "+(Math.max(...o.pauses.map(p=>p.ms))/1000).toFixed(1)+" s), left out of the tempo.":"");
+    tempoBands(changeBands(o.changes));const ch=timingPlace.tempoChart(o);if(ch&&$("prReview")){$("prReview").insertAdjacentHTML("afterbegin",ch);showReview(true)}}catch(e){console.warn("own timing",e)}}
   function startOwn(){const s=settings();spotting=q("spot2").checked&&s.whole;learning=true;
-    if(spotting){learn.bgStop();startSpot()}else{learn.bgStart(spotOpts());learn.bgSeek(s.from-1,s.to-1);startLearn()}}
+    if(spotting){learn.bgStop();startSpot()}else{learn.bgStart(spotOpts());learn.bgSeek(s.from-1,s.to-1);startLearn()}if(learn.active())ownStart()}
   /* the metronome switched while playing: stop what's running without its report and start the other way of practicing */
   function switchMode(){learning=!q("metro").checked;mode_();if(!busy())return;
     if(learn.active())learn.clear();else{clearTimeout(loopTimer);loopTimer=null;if(next){next.cancel();next=null}if(run){run.cancel();run=null}}
@@ -216,15 +231,33 @@ const practice=(()=>{
     q("live-msg").textContent="Play along if you like. Nothing is scored."+(l.usesPiano?"":" Sound is coming from the computer.")}
   function mode_(){learning=!q("metro").checked;syncLoop();q("mspeed").hidden=learning;$("prRun").classList.toggle("learning",learning)}
   /* ---- falling notes instead of the sheet (Carter, 2026-12-05) ---- */
-  let fallKey="",fallTl=null,fallAt=null;
+  let fallKey="",fallTl=null,fallAt=null,wholeKey="",wholeTl=null,fallIdle=null,fallDrag=null;
   const fallingOn=()=>localStorage.getItem("prView")==="falling";
-  function fallLine(){const s=settings(),own=learn.active(),key=[piece&&piece.id,s.from,s.to,own?spotting:"t",s.repeats,q("tempos").checked].join();
+  /* the whole piece, written order: what the scroll bar runs along, and what shows while nothing is playing */
+  function whole(){const k=piece&&piece.id;if(k!==wholeKey){wholeKey=k;wholeTl=buildTimeline(score,{hand:"both"})}return wholeTl}
+  const playing=()=>!!(run||next||learn.active()||learn.listening());
+  function fallLine(){if(!playing()||fallDrag!==null)return whole();const s=settings(),own=learn.active(),key=[piece&&piece.id,s.from,s.to,own?spotting:"t",s.repeats,q("tempos").checked].join();
     if(key!==fallKey){fallKey=key;fallTl=own&&spotting?buildTimeline(score,{hand:"both"}):own?buildTimeline(score,{from:s.from-1,to:s.to-1,hand:"both"}):buildTimeline(score,{from:s.from-1,to:s.to-1,repeats:s.repeats,tempos:q("tempos").checked,hand:"both"})}return fallTl}
-  function fallPos(){if(next&&next.pos()>=0)return next.pos();if(run)return run.pos();if(learn.active()){const w=learn.where();if(w)fallAt=w.at;return fallAt}fallAt=null;return null}
+  const barAt=m=>{const b=whole().bars.find(b=>b.i===m);return b?b.at:0};
+  /* listening and the metronome move at a steady rate (a note touches the line as it starts and its top passes the line as
+     it ends); at your own pace the notes wait for you and glide to the next one */
+  function fallPos(){if(fallDrag!==null)return fallDrag;
+    if(learn.listening()){const p=learn.listenPos();return p}
+    if(next&&next.pos()>=0)return next.pos();if(run)return run.pos();
+    if(learn.active()){const w=learn.where();if(w)fallAt=w.at;return fallAt}
+    fallAt=null;return fallIdle!==null?fallIdle:barAt(settings().from-1)}
+  /* the same moment on the whole-piece line (for the scroll bar) */
+  function fallWhole(){const p=fallPos();if(p==null)return null;if(!playing()||fallDrag!==null)return p;const b=fallLine().bars.find(b=>p>=b.at&&p<b.at+b.length)||fallLine().bars[p<0?0:fallLine().bars.length-1];return b?barAt(b.i)+Math.max(0,p-b.at):p}
+  /* the scroll bar: drag to look through the piece, let go to start from that measure (Carter, 2026-12-06) */
+  function fallDrop(at){fallDrag=null;const w=whole(),b=w.bars.find(b=>at>=b.at&&at<b.at+b.length)||w.bars[at<=0?0:w.bars.length-1];if(!b)return;
+    const n=score.measures.length,m=b.i+1,to=+q("to").value||n;fallIdle=b.at;anchor=null;q("from").value=m;q("to").value=to>=m?to:n;q("loop").checked=!(m===1&&+q("to").value===n);
+    if(learn.listening()){shade();save();listenNow()}else{picked();shade()}q("live-msg").textContent="From measure "+m+"."+(playing()?"":" Press Start, or 🔊 Listen.")}
   function viewMode(){const on=fallingOn()&&onStage();$("prView").textContent=fallingOn()?"🎼 Sheet music":"▼ Falling notes";$("sheetBox").style.visibility=on?"hidden":"";
-    if(on)falling.show({box:$("sheetBox"),keys:()=>document.querySelector("#musicPiano #piano"),notes:()=>fallLine().notes,bars:()=>fallLine().bars,hand:()=>q("hand").value,pos:fallPos,smooth:true,
+    if(on)falling.show({box:$("sheetBox"),keys:()=>document.querySelector("#musicPiano #piano"),notes:()=>fallLine().notes,bars:()=>fallLine().bars,pedals:()=>fallLine().pedals||[],hand:()=>q("hand").value,pos:fallPos,
+      smooth:()=>learn.active()&&!learn.listening()&&fallDrag===null,
       beats:()=>({fit:8,"0.7":11,"0.9":8,"1.2":6,"1.5":5})[q("size").value]||8,plain:()=>!q("live").checked,tap:m=>tapMeasure(m),
-      idle:()=>"Notes fall onto the keys: play each one as it reaches the line. Tap a bar to loop it. Press Start."});else falling.hide()}
+      scroll:{total:()=>whole().length,at:fallWhole,drag:at=>{fallDrag=Math.max(0,Math.min(whole().length,at))},drop:at=>fallDrop(Math.max(0,Math.min(whole().length-.01,at)))},
+      idle:()=>playing()?"":"Notes fall onto the keys: play each one as it reaches the line. Tap a bar to loop it, or drag the bar on the right to move through the piece. Press Start."});else falling.hide()}
   $("prView").onclick=()=>{localStorage.setItem("prView",fallingOn()?"sheet":"falling");viewMode()};
   function enter(){mode_();plain();screen(true);viewMode();showReview(false);q("live-msg").textContent=midi?(learning?"Metronome off: the app follows your pace. "+(settings().whole&&q("spot2").checked?"Play anywhere in the piece.":"Drag on the sheet to choose measures."):"Metronome on: press Start for a count-in.")+" Press Start.":"Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";center();
     if(view){refit();return}const t=++token;make().then(x=>{if(t===token){view=x;refit()}})}
@@ -250,30 +283,46 @@ const practice=(()=>{
   addEventListener("pointerup",()=>{if(!drag)return;const d=drag;drag=null;if(dragged){picked();return}
     tapMeasure(d.from)});
   /* one tap loops that measure, a second tap ends the loop there (Carter, 2026-12-05) */
-  function tapMeasure(m){if(anchor===null){anchor=m;select(m,m);picked();q("live-msg").textContent+=" Tap another measure to end the loop there, ✕ for the whole piece."}else{select(anchor,m);anchor=null;picked()}}
+  /* tapping the one measure that's looped takes the loop away (Carter, 2026-12-06) */
+  function tapMeasure(m){const n=score.measures.length;if(+q("from").value===m+1&&+q("to").value===m+1&&n>1){anchor=null;q("whole2").onclick();q("live-msg").textContent="Loop taken away: the whole piece.";return}
+    if(anchor===null){anchor=m;select(m,m);picked();q("live-msg").textContent+=" Tap another measure to end the loop there, ✕ for the whole piece."}else{select(anchor,m);anchor=null;picked()}}
   /* measures picked on the sheet: while practicing, carry on with them straight away */
   function picked(){const keep=anchor;if(busy())editLoop();else{save();syncLoop()}anchor=keep}
   function settings(){const n=score.measures.length,clamp=v=>Math.min(n,Math.max(1,Math.round(+v)||1));let a=clamp(q("from").value),b=clamp(q("to").value);if(a>b)[a,b]=[b,a];q("from").value=a;q("to").value=b;
     return{mode:"tempo",hand:q("hand").value,from:a,to:b,speed:+q("speed").value,repeats:q("rep").checked,metronome:q("metro").checked,whole:a===1&&b===n}}
   function clearMarks(){for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();misses=[];clearGhosts(view);paint([...held.keys()])}
-  function begin(){pass=0;$("prReview").innerHTML="";showReview(false);start()}
+  function begin(){pass=0;tempoBands([]);$("prReview").innerHTML="";showReview(false);start()}
   /* a speed change starts the section again; the interrupted try isn't saved */
   function restart(){clearTimeout(loopTimer);loopTimer=null;if(next){next.cancel();next=null}if(run){run.cancel();run=null}begin()}
-  /* timing marks on the sheet (Carter): with feedback on, a line through each note where it should be played and a mark
-     where your average timing for it falls, from your tries of this section at this speed */
-  let tmLast=null;
-  /* live: while a try runs, each played note's copy goes exactly where it was played (this try only) */
-  function liveTiming(n,diff){if(!view||!view.tm||!q("live").checked||!tmLast||!window.setTiming)return;
-    if(!n){for(const t of view.tm){t.off=null;t.live=false}setTiming(view,view.tm);return}
-    const t=view.tm.find(x=>x.m===n.m&&Math.abs(x.rel-n.rel)<.01&&x.midi===n.midi);if(!t)return;const bpm=tmLast.tl.base*tmLast.s.speed/100;
-    t.off=Math.round(diff);t.q=diff/(60000/bpm);t.live=true;t.n=0;setTiming(view,view.tm)}
-  function timingMarks(tl,s,live){if(tl)tmLast={tl,s};if(!view)return;if(!q("live").checked||!tmLast||!window.setTiming){if(window.setTiming)setTiming(view,[]);return}
-    const{tl:T,s:S}=tmLast,bpm=Math.round(T.base*S.speed/100*10)/10,msq=60000/bpm,by=new Map();
-    const hist=(window.stats&&stats.data?stats.data().songs:[]).filter(x=>x.piece===piece.id&&x.hand===S.hand&&x.from===S.from&&x.to===S.to&&x.notes&&x.bpm&&Math.abs(x.bpm-bpm)<.6);
-    if(window.timingStats)for(const r of hist)for(const n of timingStats.rows(r)){const k=n.m+"|"+n.hand+"|"+n.midi+"|"+Math.round((n.rel||0)*100);if(!by.has(k))by.set(k,[]);by.get(k).push(n.off)}
-    const seen=new Set(),list=[];for(const n of T.notes){const hand=n.staff>1?"L":"R",k=n.m+"|"+hand+"|"+n.midi+"|"+Math.round(n.rel*100);if(seen.has(k))continue;seen.add(k);
-      const o=live?null:by.get(k),off=o&&o.length?Math.round(o.reduce((a,b)=>a+b,0)/o.length):null;list.push({m:n.m,rel:n.rel,staff:n.staff>1?2:1,midi:n.midi,off,q:off==null?0:off/msq,n:o?o.length:0})}
-    setTiming(view,list)}
+  /* timing placement on the sheet (Carter, 2026-12-06; timing-place.js): two buttons, never on together.
+     ⏱ Placement: while a try runs (metronome on), each played note's copy goes where it was played, snapped to the grid
+     and stopped at the edge; the copies stay after the try. 📊 Average: only when not playing, a copy at each note's
+     average at a chosen logged BPM. Every timed note's exact ms is logged per BPM whether or not either is on. */
+  let tmLast=null,avgOn=false,avgBpm=null,gridOf=null,avgLive=null;
+  const curBpm=()=>Math.round(score.tempo*q("speed").value/100*10)/10,src=()=>(q("metro").checked?"":"own:")+"piece:"+piece.id;
+  function pieceGrid(){if(!gridOf||gridOf.score!==score)gridOf={score,g:timingPlace.grid(buildTimeline(score))};return gridOf.g}
+  function sectionTl(){const s=settings();return buildTimeline(score,{from:s.from-1,to:s.to-1,repeats:s.repeats,hand:s.hand})}
+  function liveTiming(n,diff){if(!view||!view.tm||!q("tpl").checked||!q("metro").checked||!tmLast)return;timingPlace.liveMark(view,n,diff,tmLast.bpm)}
+  /* the average view turns live feedback off (Carter, 2026-12-06) and puts it back when it closes */
+  function avgOff(){const was=avgOn;avgOn=false;tempoBands([]);if(was&&/Problem spots/.test($("prReview").querySelector("h3")?.textContent||"")){$("prReview").innerHTML="";showReview(false)}q("tpavg").classList.remove("on");q("tpbox").innerHTML="";if(avgLive!==null){q("live").checked=q("live2").checked=q("tpl").checked=avgLive;avgLive=null;save();plain()}}
+  function toggleAvg(){if(avgOn){avgOff();timingMarks();return}
+    /* ⚑ Problem spots and the average view are one button (Carter, 2026-12-06): while playing it shows the list only */
+    if(busy()){showSpots();q("live-msg").textContent="The timing on the sheet shows once you stop.";return}
+    avgOn=true;q("tpl").checked=false;avgLive=q("live").checked;q("live").checked=q("live2").checked=false;save();plain();q("tpavg").classList.add("on");q("live-msg").textContent="";
+    const box=q("tpbox");box.innerHTML=timingPlace.picker(src(),avgBpm||curBpm());const sel=box.querySelector("select");
+    if(sel){avgBpm=+sel.value;sel.onchange=()=>{avgBpm=+sel.value;timingMarks();timingList()}}else avgBpm=null;
+    timingMarks();showSpots();timingList()}
+  /* the notes whose timing needs work at the chosen BPM, in plain words (Carter, 2026-12-06), above the problem spots list */
+  function timingList(){const box=$("prReview");const old=box.querySelector(".tpList");if(old)old.remove();if(!avgOn||!avgBpm)return;
+    const L=timingPlace.problemNotes(src(),avgBpm,sectionTl()).slice(0,8);
+    box.insertAdjacentHTML("afterbegin",`<div class="tpList"><b>⏱ Timing at ${avgBpm} BPM</b>`+(L.length?"<ul>"+L.map(x=>"<li>"+x.text+"</li>").join("")+"</ul>":"<p>No notes with timing trouble at this BPM yet.</p>")+"</div>");showReview(true)}
+  /* starting: lines where each note should be played (placement on); idle: the average view, or this try's copies stay */
+  function timingMarks(tl,s,live){if(tl)tmLast={tl,s,bpm:tl.base*s.speed/100};if(!view||!window.setTiming||!window.timingPlace)return;
+    if(live){if(avgOn)avgOff();setTiming(view,q("tpl").checked&&q("metro").checked?timingPlace.marks(tl,tmLast.bpm,pieceGrid(),null):[]);return}
+    if(avgOn){setTiming(view,avgBpm?timingPlace.marks(sectionTl(),avgBpm,pieceGrid(),timingPlace.averages(src(),avgBpm)):[]);
+      /* own pace: measures you usually take slower or faster than your average for the piece (5% or more, 2+ tries) */
+      tempoBands(src().startsWith("own:")?timingPlace.usual(src()).filter(x=>x.n>=2&&Math.abs(x.pct)>=5).map(x=>({from:x.m,to:x.m,kind:x.pct<0?"slow":"fast",label:"usually "+(x.pct<0?"↘ "+(-x.pct)+"% slower":"↗ "+x.pct+"% faster")})):[]);return}
+    if(!q("tpl").checked)setTiming(view,[])}
   function idle(){learn.bgStop();q("go").textContent="▶ Start";q("beat").textContent="";marks.clear();paint([...held.keys()])}
   /* one pass through the section. With startAt, it follows the previous pass without a break. */
   function start(startAt){
@@ -284,25 +333,26 @@ const practice=(()=>{
     if(!chained){
       if(!midi)q("live-msg").textContent="Connect your piano first (home screen → Connect piano). You can still click the keys to try it.";else q("live-msg").textContent=playback.length&&!midiOut()?"No piano output found, so there is no playback.":"";
       clearMarks();anchor=null;shade();markMeasure(view,tl.bars[0].i);q("go").textContent="■ Stop";timingMarks(tl,s,true)}
-    let fresh=chained,mine;const wrong=[];
+    let fresh=chained,mine;const wrong=[],timed=[];
     const again=()=>q("loop").checked&&(+q("times").value===0||number<+q("times").value);
     mine=tempoRun({tl,bpm:tl.base*s.speed/100,metronome:()=>q("metro").checked,playback,volume:+q("vol").value,adjust:+q("adj").value||0,countIn:!chained,startAt,
       onNearEnd:end=>{if(run===mine&&!next&&q("mode").value==="instant"&&again())next=start(end)},
       onBeat:c=>q("beat").textContent=c.count?"Count-in: "+countWord(c.n-1,tl.bars[0].beats):"Measure "+(c.m+1)+", beat "+c.n+(q("loop").checked?" · time "+number:""),
       onMeasure:m=>{if(fresh){fresh=false;clearMarks()}markMeasure(view,m)},
       onJudge:(kind,n,diff)=>{
+        if(kind==="ok"&&diff!=null&&q("metro").checked)timed.push({n,ms:diff});
         if(kind==="wrong"){const w={m:n.m,midi:n.midi,rel:n.at};wrong.push(w);if(q("live").checked)ghost(view,w,s.hand)}
+        if(kind==="ok"&&diff!=null)liveTiming(n,diff);
         if(!q("live").checked)return;
         if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}
         if(n.rel!==undefined){colorNote(view,n,kind==="ok"?"#1a9c58":"#d92d35");painted.push(n)}
-        if(kind==="ok"&&diff!=null)liveTiming(n,diff);
         q("live-msg").textContent=kind==="ok"?(Math.abs(diff)<=ONTIME?"✓ on time":diff<0?"✓ a little early":"✓ a little late"):kind==="wrong"?"✗ wrong note: "+name(n.midi):"✗ missed "+name(n.midi)+" in measure "+(n.m+1)},
-      onEnd:r=>{if(mine!==run)return;review(r,s);try{if(!next)timingMarks()}catch(e){}
+      onEnd:r=>{if(mine!==run)return;review(r,s);try{timingPlace.log(src(),tl.base*s.speed/100,timed,pieceGrid());if(!next)timingMarks()}catch(e){console.warn("timing log",e)}
         if(next){run=next;next=null;return}
         run=null;
         if(!r.partial&&again()){const pause=q("mode").value==="pause"?Math.min(30,Math.max(1,+q("wait").value||3))*1000:100;q("beat").textContent="Looping…";loopTimer=setTimeout(()=>start(),pause)}
         else{idle();if(r.expected)showReview(true)}}});
-    if(!chained)run=mine;
+    if(!chained){run=mine;if(window.playhead&&q("metro").checked)playhead(view,()=>next&&next.pos()>=0?next:run)}
     return mine;
   }
   function review(r,s){
@@ -316,13 +366,13 @@ const practice=(()=>{
     if(info&&info.praise)stats.cheer(info.praise);
   }
   function stop(){
-    if(learn.active()){learn.stop();learn.bgStop();q("go").textContent="▶ Start";return}
+    if(learn.active()){learn.stop();learn.bgStop();ownFlush();q("go").textContent="▶ Start";return}
     clearTimeout(loopTimer);const waiting=loopTimer;loopTimer=null;
     if(next){const n=next;next=null;n.cancel()}
     if(run){const r=run,loop=q("loop").checked;q("loop").checked=false;r.stop();q("loop").checked=loop}else if(waiting)idle()}
   $("toSetup").onclick=back;$("prClose").onclick=()=>showReview(false);
   return{
-    open(p,s,drawSheet){stop();tmLast=null;learn.clear();learning=false;piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
+    open(p,s,drawSheet){stop();if(avgOn)avgOff();tmLast=null;gridOf=null;avgOn=false;avgBpm=null;learn.clear();learning=false;piece=p;score=s;make=drawSheet;view=null;token++;$("sheetBox").innerHTML="";build();showReview(false);screen(false)},
     preset(o){const n=score.measures.length;q("hand").value=o.hand;q("from").value=Math.max(1,Math.min(n,o.from));q("to").value=Math.max(1,Math.min(n,o.to));q("speed").value=o.speed;q("loop").checked=!!o.loop;sync();$("pr-note").textContent="Filled in from your practice suggestion."},
     refit,
     running:()=>!!(run||loopTimer||learn.active()),

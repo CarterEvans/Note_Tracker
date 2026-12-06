@@ -818,7 +818,7 @@ const sight=(()=>{
   function screen(stage){$("srSetup").hidden=stage;$("srStage").hidden=!stage}
   function showReview(on){$("srPanel").hidden=!on||!$("sr-review").innerHTML;q("res").hidden=!$("sr-review").innerHTML}
   function names(){if(!ex)return"";const t=buildTimeline(ex.score),line=h=>ex.score.measures.map((m,i)=>{const g={};t.notes.filter(n=>n.m===i&&(n.staff===1)===h).forEach(n=>(g[n.rel]=g[n.rel]||[]).push(N[n.midi%12]));return Object.keys(g).sort((a,b)=>a-b).map(k=>g[k].join("+")).join(" ")||"rest"}).join(" | ");return"<p><b>Right:</b> "+line(true)+"<br><b>Left:</b> "+line(false)+"</p>"}
-  function draw(){const t=++token;view=null;drawn=showSheet($("srSheet"),ex.xml,ex.score).then(v=>{if(t===token){view=v;sizeSheet(view,"fit")}})}
+  function draw(){const t=++token;view=null;if(avgOn)avgOff();drawn=showSheet($("srSheet"),ex.xml,ex.score).then(v=>{if(t===token){view=v;sizeSheet(view,"fit")}})}
   /* a new exercise with whatever the settings say; false if they can't make one */
   function fresh(){
     stop();let made;try{made=G.generate(options())}catch(e){q("warn").textContent=e.message;q("msg").textContent=e.message;return false}
@@ -855,13 +855,14 @@ const sight=(()=>{
   function cancel(){clearInterval(looking);looking=null;if(run){run.cancel();run=null}idle()}
   function start(){
     if(!ex)return;for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();clearGhosts(view);q("review").innerHTML="";showReview(false);q("go").textContent="■ Stop";
-    let left=+q("look").value;const look=left,wrong=[],at=ex;
+    let left=+q("look").value;const look=left,wrong=[],at=ex,timed=[];tpStart(at);
     const go=()=>{clearInterval(looking);looking=null;const bpm=Math.min(160,Math.max(30,+q("bpm").value||60));
       run=tempoRun({tl:buildTimeline(at.score),bpm,metronome:()=>q("metro").checked,adjust:+q("adj").value||0,
         onBeat:c=>q("msg").textContent=c.count?"Count-in: "+countWord(c.n-1,at.beats):"Measure "+(c.m+1)+", beat "+c.n,onMeasure:m=>markMeasure(view,m),
-        onJudge:(kind,n)=>{if(kind==="wrong"){const w={m:n.m,midi:n.midi,rel:n.at};wrong.push(w);if(q("live").checked)ghost(view,w,at.opts.hand)}
+        onJudge:(kind,n,diff)=>{if(kind==="ok"&&diff!=null&&q("metro").checked){timed.push({n,ms:diff});if(q("live").checked)timingPlace.liveMark(view,n,diff,bpm)}
+          if(kind==="wrong"){const w={m:n.m,midi:n.midi,rel:n.at};wrong.push(w);if(q("live").checked)ghost(view,w,at.opts.hand)}
           if(!q("live").checked)return;if(kind!=="missed"){marks.set(n.midi,kind==="ok"?"#2fbf71":"#e5484d");paint([...held.keys()])}if(n.rel!==undefined){colorNote(view,n,kind==="ok"?"#1a9c58":"#d92d35");painted.push(n)}},
-        onEnd:r=>{run=null;idle();marks.clear();paint([...held.keys()]);q("msg").textContent="Press Start to retry, or Next for a new one with the same settings.";
+        onEnd:r=>{run=null;idle();try{timingPlace.log(tpSrc(at),bpm,timed,tpGrid(at))}catch(e){console.warn("timing log",e)}marks.clear();paint([...held.keys()]);q("msg").textContent="Press Start to retry, or Next for a new one with the same settings.";
           if(!q("live").checked)for(const w of wrong)ghost(view,w,at.opts.hand);
           if(!r.expected||!(r.correct+r.wrong+r.extra)){q("msg").textContent="No playing was detected, so nothing was saved.";return}
           /* only the first full try at an exercise counts as sight reading */
@@ -870,9 +871,31 @@ const sight=(()=>{
           q("review").innerHTML=resultHTML(r,at.tried&&!info?"Retry (not counted in sight-reading stats)":"First read")+(info?info.html:"")+(q("names").checked?names():"");
           if(q("inf").checked&&!r.partial&&(r.correct||r.wrong||r.extra)){const last=r.accuracy;if(info&&info.praise)stats.cheer(info.praise);
             again=setTimeout(()=>{again=null;if(fresh())drawn.then(()=>{if(mode==="sight"&&onStage()&&!run){start();q("msg").textContent="Last one: "+last+"%. Next exercise. Press Stop to finish."}})},900);q("go").textContent="■ Stop";return}
-          showReview(true);if(info&&info.praise)stats.cheer(info.praise)}})};
+          showReview(true);if(info&&info.praise)stats.cheer(info.praise)}});if(window.playhead&&q("metro").checked)playhead(view,()=>run)};
     if(left){q("msg").textContent="Study the music: "+left+"s";looking=setInterval(()=>{if(--left<=0)go();else q("msg").textContent="Study the music: "+left+"s"},1000)}else go();
   }
+  /* ---- timing placement (Carter, 2026-12-06; timing-place.js): ⏱ Placement shows each played note's copy where it was
+     played (metronome on); 📊 Average, only when not playing, shows where each note lands on average at a logged BPM
+     for this exercise (retries). Never both at once. Every timed note is logged per exact BPM. ---- */
+  var avgOn=false,avgBpm=null,avgLive=null;
+  const tpSrc=at=>"sight:"+(at.tmId||(at.tmId=Date.now().toString(36)+Math.random().toString(36).slice(2,6)));
+  const tpGrid=at=>at.tmGrid||(at.tmGrid=timingPlace.grid(buildTimeline(at.score)));
+  function tpBpm(){return Math.min(160,Math.max(30,+q("bpm").value||60))}
+  function tpStart(at){if(avgOn)avgOff();if(!view||!window.setTiming)return;setTiming(view,q("live").checked&&q("metro").checked?timingPlace.marks(buildTimeline(at.score),tpBpm(),tpGrid(at),null):[])}
+  /* the average view turns live feedback off (Carter, 2026-12-06) and puts it back when it closes */
+  function avgOff(){avgOn=false;q("tpavg").classList.remove("on");q("tpbox").innerHTML="";if(avgLive!==null){q("live").checked=q("live2").checked=avgLive;avgLive=null;save()}}
+  function avgShow(){if(!view||!ex)return;setTiming(view,avgOn&&avgBpm?timingPlace.marks(buildTimeline(ex.score),avgBpm,tpGrid(ex),timingPlace.averages(tpSrc(ex),avgBpm)):[]);
+    /* the notes whose timing needs work, in plain words (Carter, 2026-12-06) */
+    const box=q("tpbox"),old=box.querySelector(".tpList");if(old)old.remove();if(!avgOn||!avgBpm)return;const L=timingPlace.problemNotes(tpSrc(ex),avgBpm,buildTimeline(ex.score)).slice(0,6);
+    if(L.length)box.insertAdjacentHTML("beforeend",`<details class="tpList" open><summary>⏱ ${L.length} note${L.length>1?"s":""} to work on</summary><ul>${L.map(x=>"<li>"+x.text+"</li>").join("")}</ul></details>`)}
+  q("tpavg").onclick=()=>{if(avgOn){avgOff();if(view)setTiming(view,[]);return}
+    if(run||looking||again){q("msg").textContent="The average view is only for when you're not playing. Stop first.";return}
+    if(!ex)return;avgOn=true;avgLive=q("live").checked;q("live").checked=q("live2").checked=false;save();for(const n of painted)colorNote(view,n,null);painted=[];marks.clear();paint([...held.keys()]);if(view)clearGhosts(view);q("tpavg").classList.add("on");
+    const box=q("tpbox");box.innerHTML=timingPlace.picker(tpSrc(ex),avgBpm||tpBpm());const sel=box.querySelector("select");
+    if(sel){avgBpm=+sel.value;sel.onchange=()=>{avgBpm=+sel.value;avgShow()}}else avgBpm=null;avgShow()};
+  /* one Feedback switch (Carter, 2026-12-06): colours for right/wrong notes and the timing copies together */
+  q("live2").checked=q("live").checked;q("live").addEventListener("change",()=>{q("live2").checked=q("live").checked});
+  q("live2").onchange=()=>{q("live").checked=q("live2").checked;if(q("live").checked&&avgOn){avgOff();if(view)setTiming(view,[])}save();if(!q("live").checked&&view&&!run)setTiming(view,[])};
   /* ---- Listen: plays the exercise at the BPM shown (piano if connected, else the computer), ungraded, with the sheet following ---- */
   q("new").insertAdjacentHTML("afterend",`<button id="sr-listen" title="Hear the exercise. Nothing is scored.">🔊 Listen</button><select id="sr-lsound" title="Where the sound comes from"><option value="auto">piano if connected</option><option value="piano">piano</option><option value="computer">computer / headset</option></select>`);
   try{q("lsound").value=localStorage.getItem("srListenSound")||"auto"}catch(e){}

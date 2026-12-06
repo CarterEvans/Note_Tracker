@@ -361,3 +361,51 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] With the pedal: lifting it well after the new bass note is listed under **Pedal timing**.
 - [ ] After many tries across pieces, **Where in the beat** names note kinds you're often early/late on (e.g. off-beat notes, sixteenths, left hand), and **Progress at N BPM** lists the average distance off per day.
 - [ ] With **Feedback** on, start a section: a thin blue line runs through every note at the point it should be played. While you play, a coloured copy of each note you hit appears on its line or space exactly where you played it (left of the line = early, blue; right = late, orange; green within 30 ms; hover for the ms). When the try ends (or before you start), the copies move to your average timing for each note at that speed (hover shows the number of tries). Feedback off hides them.
+
+## 41. Timing placement: grid, edge, log per BPM, two buttons
+- [ ] Music practice, metronome on: turn on **⏱ Placement** (control bar) and play a section. A copy of each note you hit appears on its line or space, moved left (early) or right (late) in proportion to how far off you were, snapped to a grid of 1/8 of the piece's smallest note. Placement works without **Feedback** on.
+- [ ] Play one note very late (more than half a beat, or more than the piece's shortest note): its copy stops at the edge with a red ring and an arrow, and hovering it shows the exact ms and "past the edge".
+- [ ] Turn the metronome off: no copies appear (placement needs a set BPM). Nothing is logged.
+- [ ] Stop, then press **📊 Average**: Placement switches off, an "Average at … BPM" picker lists only the BPMs you've played this piece at, and each note's copy sits at your average for that BPM (hover: average ms, tries, how many went past the edge). Change the BPM in the picker: the copies move.
+- [ ] Opening 📊 Average turns Feedback off (no right/wrong colours or red ghost notes over the view); closing it, or pressing Start, turns Feedback back on if it was on.
+- [ ] Press Start with the average view open: it closes. While playing, 📊 Average says to stop first.
+- [ ] Sight reading: the same ⏱ Placement and 📊 Average buttons sit next to Metronome; the average view covers retries of the current exercise.
+
+## 42. Playhead
+- [ ] Music practice with the metronome on: press Start. After the count-in a purple bar runs across each measure, exactly where the music is, moving bar to bar and line to line. It disappears when you stop or between looped passes with a pause.
+- [ ] Metronome off (own pace): no bar.
+- [ ] Sight reading with Metronome ticked: the same bar runs across the exercise.
+
+## 43. Own pace timing (metronome off)
+- [ ] Metronome off, ⏱ Placement on, press Start and play a section at a steady speed: copies of your notes appear on the sheet, measured against your own tempo (not the written one). The purple playhead sits at your last note and glides toward the next.
+- [ ] Play one note clearly late while keeping the rest steady: only that note's copy moves right. A copy can shift a little once you've played 3 more notes (the app decides with hindsight).
+- [ ] Slow down gradually over a few measures, keeping the rhythm in proportion: the copies stay on their lines (not marked late). Press Stop: the message gives your average tempo and lists the tempo change, e.g. "m3 100→85".
+- [ ] After Stop, 📊 Average (metronome still off) lists your own-pace tempos in 5 BPM steps and shows the averages for that tempo.
+- [ ] Problem spots / jumping around the whole piece: after a jump, the timing starts fresh (no burst of early/late marks).
+
+## 44. Own pace moves on when you play your own version
+- [ ] Metronome off, a section of Make You Feel My Love: leave out a written note in a chord (e.g. the left-hand bass), or change one, then play the next chord. The app moves on with you; the next chord is not marked wrong. Press Stop: the measure says "1 skipped (C3)" (the note you left out), separate from wrong notes; a changed note is 1 wrong + 1 skipped.
+- [ ] Hit one stray note that happens to be in the next chord: the app stays where it is (one note never moves it).
+- [ ] Playing as written still runs through cleanly.
+
+## 45. Flats on the right line, first notes counted
+- [ ] Make You Feel My Love, 📊 Average (or ⏱ Placement while playing): copies of flat notes (A♭, B♭) sit on the same line as the written note, not a step lower as G♯/A♯.
+- [ ] Whole piece with problem spots on, metronome off: start from the very first chord and press Stop. 📊 Average shows a copy on that first chord too (the notes the app used to find where you are now count).
+
+## 46. Pauses kept out of the tempo, with their length
+- [ ] Metronome off, play a section steadily, stop for about 2 seconds in the middle, carry on at the same speed, press Stop. The message gives the same tempo you played at and adds "1 pause (longest about 2.0 s), left out of the tempo."
+- [ ] The notes just before the pause and the last notes of the run get copies too (with ⏱ Placement on).
+- [ ] Learn report: the measure says "paused (2.0 s)". ⚑ Problem spots: "1 pause (longest 2.0 s)".
+
+## 47. Tempo showing, one Feedback switch, one Problem spots button
+- [ ] Practice screen: no ⏱ Placement and no Spots switch any more. Feedback on = right/wrong colours and the timing copies; off = nothing drawn. Problem spots are always logged.
+- [ ] Metronome off, Feedback on: slow down on purpose for a few measures (keeping the rhythm). A light orange band with "↘ 100 → 85" appears over those measures (blue "↗" for speeding up). It stays after Stop and goes when you Start again.
+- [ ] After Stop (metronome off): Results start with "Your tempo through this try": a purple line, your average dashed, each note a dot (green on time, blue early, orange late); hover a dot for its tempo and ms. ⏸ marks a pause.
+- [ ] ⚑ Problem spots (one button now): when not playing, it shows the copies at each note's average on the sheet, "⏱ Timing at N BPM" with plain words (e.g. "about an eighth of a beat late on average (45 ms), shaky"), then the problem spots list. While playing it shows only the list. Clicking it again closes it and Feedback comes back on.
+- [ ] Hover a copy in that view: the tooltip has the same plain words.
+- [ ] Metronome off, after 2+ tries: ⚑ Problem spots labels measures you usually take slower or faster than your average ("usually ↘ 8% slower").
+- [ ] Tap a measure to loop it, tap the same measure again: the loop goes (whole piece).
+- [ ] Sight reading: the stage has Feedback (instead of ⏱ Placement) and ⚑ Problem spots shows "⏱ N notes to work on" under the BPM picker.
+
+## 48. Hover a note for its timing in words
+- [ ] ⚑ Problem spots (not playing): move the mouse over a written note (or its coloured copy). A dark box appears at once with the measure, hand and note (e.g. "Measure 3 right hand, A♭4") and the plain words ("About an eighth of a beat late on average (45 ms), shaky"), then the ms and number of tries.

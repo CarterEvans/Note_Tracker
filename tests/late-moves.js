@@ -22,7 +22,7 @@ const r=await p.evaluate(async()=>{
   if(L.length>1)bad("moves played on time were listed too");
   if(L[0]&&(L[0].ms<250||L[0].ms>450))bad("lateness should be about 350 ms, got "+L[0].ms);
   await music.goTo("minuet",{hand:"right",from:1,to:32,speed:60});document.getElementById("pr-open").click();await new Promise(r=>setTimeout(r,1500));
-  document.getElementById("pr-spots").click();const txt=document.getElementById("prReview").innerText;out.panel=(txt.match(/⏱[^]*?ms late/)||[""])[0];
+  document.getElementById("pr-tpavg").click();const txt=document.getElementById("prReview").innerText;out.panel=(txt.match(/⏱[^]*?ms late/)||[""])[0];
   if(!/B4 → C5 came late 3 of the last 3 times/.test(txt))bad("the problem spots panel doesn't show the late move");
   const lb=document.querySelector("[data-lloop]");if(lb){lb.click();out.looped=[document.getElementById("pr-from").value,document.getElementById("pr-to").value];if(out.looped.join()!=="6,6")bad("Loop it didn't pick measure 6")}else bad("no Loop it button");
   return out});
