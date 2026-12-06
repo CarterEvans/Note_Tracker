@@ -306,7 +306,9 @@ const learn=(()=>{
     function finish(){if(over)return;over=true;clearInterval(timer);unlight();
       if(out)try{const later=performance.now()+AHEAD+20;for(const m of sent){out.send([128,m,0]);out.send([128,m,0],later)}}catch(e){}lift();
       if(syn)syn.stop();if(ac)setTimeout(()=>ac.close(),400);if(listening&&listening.stop===finish)listening=null;onEnd&&onEnd()}
-    const h={stop:finish,setSpeed(m){if(t0===Infinity){msq=m;return}const now=performance.now(),b=Math.max(0,(now-t0)/msq);msq=m;t0=now-b*msq},get pass(){return vp},usesPiano:!!out};stopListen();listening=h;return h;
+    const h={stop:finish,
+      /* where the playback is now in this time through, in beats (for falling notes) */
+      pos(){const b=(performance.now()-t0)/msq;return isFinite(b)?b-vp*L:null},setSpeed(m){if(t0===Infinity){msq=m;return}const now=performance.now(),b=Math.max(0,(now-t0)/msq);msq=m;t0=now-b*msq},get pass(){return vp},usesPiano:!!out};stopListen();listening=h;return h;
   }
   function report(){
     if(!last){ctx.panel("<p>No playing was detected, so nothing was saved.</p>");return}
@@ -411,6 +413,7 @@ const learn=(()=>{
   function summary(piece){const l=learned(load(),piece);return l.length?"Learned: "+l.map(x=>"measures "+x.from+"–"+x.to+" ("+x.hand+")").join(", "):""}
   return{begin,stop,clear,report,listen,stopListen,listening:()=>!!listening,lit:()=>listening?[...litKeys]:[],setListenSpeed:m=>{if(listening)listening.setSpeed(m)},note(m){if(sp)sp.note(m);else if(f)f.note(m)},pedal(d){if(sp)sp.pedal(d)},bgStart,bgStop,bgNote(m){if(bg)bg.s.note(m)},bgSeek(m,to){if(bg)bg.s.seek(m,to)},bgPedal(d){if(bg)bg.s.pedal(d)},spots,active:()=>!!(f||sp),spot:spotBegin,spotter,problems,lateMoves,
     /* the step you're due to play next (for falling notes): {at, m} in the running timeline */
+    listenPos:()=>listening&&listening.pos?listening.pos():null,
     where:()=>{const s=sp?sp.at():f?f.current():null;return s?{at:s.at,m:s.m}:null},summary,follower,judge,advise,streak,load};
 })();
 window.learn=learn;
