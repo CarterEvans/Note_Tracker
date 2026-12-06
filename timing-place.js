@@ -64,12 +64,15 @@ const timingPlace=(()=>{
     for(let pass=0;pass<2&&Q.length>3;pass++){const r=Q.map(p=>Math.abs(p.t-(f.a+f.b*p.at))),i=r.indexOf(Math.max(...r)),o=r.filter((_,j)=>j!==i).sort((a,b)=>a-b),med=o[o.length>>1]||0;
       if(!(r[i]>OUT||(r[i]>30&&r[i]>3*med+10)))break;Q=Q.filter((_,j)=>j!==i);const g=fit(Q);if(!g)break;f=g}
     return f}
-  function ownPace(tl){let pts=[],last=null,prevB=null,stretch=null;const finals=[],changes=[];
+  function ownPace(tl){let pts=[],last=null,prevB=null,stretch=null;const finals=[],changes=[],pauses=[];
     const res=(f,p)=>p.t-(f.a+f.b*p.at);
     /* returns the updates to draw: [{notes, ms, msq, final}] */
     function add(step,t,k){const out=[];
       if(last){const want=prevB?prevB*Math.max(0,step.at-last.at):0;
-        if(k!==last.k+1||t-last.t>30000||(prevB&&t-last.t>Math.max(2*want,want+700))){pts=[];stretch=null}}
+        const pause=k===last.k+1&&prevB&&t-last.t>Math.max(2*want,want+700);
+        /* a pause (Carter, 2026-12-06): logged as a pause with its length, and kept out of the tempo (a fresh fit starts after it) */
+        if(pause&&t-last.t<=30000)pauses.push({m:step.m,ms:Math.round(t-last.t-want)});
+        if(k!==last.k+1||t-last.t>30000||pause){settle(out);pts=[];stretch=null}}
       const p={at:step.at,t,k,m:step.m,notes:step.notes,done:false};pts.push(p);last=p;
       const W=pts.slice(-WIN);if(W.length<MINPTS)return out;const f=robust(W);if(!f)return out;prevB=f.b;
       out.push({notes:p.notes,ms:res(f,p),msq:f.b,final:false});
@@ -88,11 +91,14 @@ const timingPlace=(()=>{
           else stretch.pend=null;
           if(stretch)stretch.lastB=g.b}}
       return out}
+    /* the notes just before a pause or jump that hadn't had their 3 notes after: judged against the notes before them */
+    function settle(out){const W=pts.slice(-WIN),f=W.length>=MINPTS?robust(W):null;if(!f)return;
+      for(const q of pts)if(!q.done){q.done=true;const ms=res(f,q);finals.push({notes:q.notes,ms,msq:f.b,m:q.m});out.push({notes:q.notes,ms,msq:f.b,final:true})}}
     /* where the music is: at your last note, gliding toward the next at your current tempo, never past the next note */
     function pos(){if(!last)return null;if(!prevB)return last.at;const nx=tl.notes.find(n=>n.at>last.at+1e-6),cap=nx?nx.at:last.at;return Math.min(cap,last.at+(performance.now()-last.t)/prevB)}
     /* the try's average tempo, rounded to 5 BPM (exact BPM can't repeat at your own pace) */
     function bpm(){const L=finals.map(x=>x.msq).sort((a,b)=>a-b);if(!L.length)return null;return Math.round(60000/L[L.length>>1]/5)*5}
-    return{add,pos,bpm,finals,changes,tl,get msq(){return prevB}}}
+    return{add,finish(){const out=[];settle(out);return out},pos,bpm,finals,changes,pauses,tl,get msq(){return prevB}}}
   function logOwn(src,o,g){const b=o.bpm();if(!b||!o.finals.length)return null;const list=[];for(const f of o.finals)for(const n of f.notes)list.push({n,ms:f.ms});log(src,b,list,g);
     if(o.changes.length){const d=load();if(d[src]){d[src].chg=(d[src].chg||[]).concat(o.changes.map(c=>({...c,t:Date.now(),bpm:b}))).slice(-100);store(d)}}
     return b}

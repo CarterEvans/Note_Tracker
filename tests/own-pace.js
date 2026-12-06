@@ -13,6 +13,11 @@ const fs=require('fs'),path=require('path'),{chromium}=require('playwright');con
  if(a.bpm!==100||a.chg.length)bad.push("steady 100 BPM: "+a.bpm+" "+JSON.stringify(a.chg));
  t=[];let c=1000;for(let i=0;i<30;i++){t.push(c);c+=i<12?300:353}const b=run(t);
  if(b.fin.some(x=>Math.abs(x[1])>20))bad.push("a slow-down in proportion shouldn't read as late notes: "+JSON.stringify(b.fin));
+ {const o=TP.ownPace(tl);let c=1000;for(let i=0;i<24;i++){o.add({at:i*.5,m:Math.floor(i/6),notes:[{i}]},c,i);c+=i===11?2300:300}o.finish();
+  if(o.pauses.length!==1||Math.abs(o.pauses[0].ms-2000)>60)bad.push("a 2 s hold-up should be one pause of about 2.0 s: "+JSON.stringify(o.pauses));
+  if(o.bpm()!==100)bad.push("a pause must stay out of the tempo: "+o.bpm());
+  if(o.finals.length!==24)bad.push("every note should get its verdict, including the ones just before the pause and at the end: "+o.finals.length);
+  if(o.finals.some(x=>Math.abs(x.ms)>15))bad.push("notes around a pause read on time: "+JSON.stringify(o.finals.map(x=>Math.round(x.ms))))}
  if(b.chg.length!==1||b.chg[0].from!==100||Math.abs(b.chg[0].to-85)>1)bad.push("slow-down 100→85 should be one tempo change: "+JSON.stringify(b.chg))}
 (async()=>{const br=await chromium.launch();const p=await br.newPage({viewport:{width:1300,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.route('https://cdn.jsdelivr.net/**',rt=>/opensheetmusicdisplay/.test(rt.request().url())&&process.env.OSMD?rt.fulfill({path:process.env.OSMD}):rt.fulfill({status:404,body:''}));
