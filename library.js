@@ -179,6 +179,11 @@ function playhead(view,get){
         if(x==null||!box)bar.hidden=true;else{const u=10*view.osmd.zoom;Object.assign(bar.style,{left:(x*u-1)+"px",top:box.top+"px",height:box.height+"px"});bar.hidden=false}}}catch(e){bar.hidden=true}
     requestAnimationFrame(step)};
   requestAnimationFrame(step)}
+/* tempo bands (Carter, 2026-12-06): a light band over measures where you slowed down or sped up, labelled on its first
+   measure (e.g. "↘ 96 → 84"). list: [{from, to, label, kind:"slow"|"fast"}] */
+function setTempoBands(view,list){if(!view||!view.holder)return;view.holder.querySelectorAll(".tempoBand").forEach(e=>e.remove());view.tb=list||[];
+  for(const b of view.tb)for(let i=b.from;i<=b.to;i++){const r=measureBox(view,i);if(!r)continue;const d=document.createElement("div");d.className="tempoBand "+(b.kind||"slow");
+    for(const k in r)d.style[k]=r[k]+"px";if(i===b.from&&b.label){const l=document.createElement("span");l.className="tbLabel";l.textContent=b.label;d.appendChild(l)}view.holder.appendChild(d)}}
 /* shade the chosen measures */
 function shadeMeasures(view,from,to){
   if(!view||!view.box)return;
@@ -262,7 +267,7 @@ function drawTiming(view,t){
     /* snapped to the grid (1/8 of the piece's smallest division) and stopped at the edge (timing-place.js) */
     const pl=t.grid&&window.timingPlace?timingPlace.place(t.q,t.grid):{q:t.q,past:false};
     const X1=X0+pl.q*ppq,kind=Math.abs(t.off)<=30?"ok":t.off<0?"early":"late";
-    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+(t.live?" (this try)":" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":""))+(pl.past?" · past the edge, shown at the edge":"")+(t.pastN?" · "+t.pastN+" tr"+(t.pastN>1?"ies":"y")+" past the edge":"");
+    const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+(t.live?" (this try)":" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":""))+(pl.past?" · past the edge, shown at the edge":"")+(t.pastN?" · "+t.pastN+" tr"+(t.pastN>1?"ies":"y")+" past the edge":"")+(t.desc&&!t.live?"\n"+t.desc:"");
     /* a copy of the note, on its own line or space, moved sideways in proportion to how early or late it was (Carter) */
     /* on the line or space the score writes it (a written A♭ sits on A, not G♯; Carter, 2026-12-06) */
     const bar=view.score.measures[t.m],sp=t.sp?{d:t.sp.o*7+"CDEFGAB".indexOf(t.sp.l)}:spell(t.midi,bar.fifths||0),clef=(bar.clefs||[]).filter(c=>c.staff===staff&&c.at<=t.rel+.01).pop(),tl=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
@@ -277,7 +282,7 @@ function wipeTiming(view){if(view&&view.box)view.box.querySelectorAll(".tmk").fo
 function setTiming(view,list){if(!view)return;view.tm=list||[];wipeTiming(view);for(const t of view.tm)drawTiming(view,t)}
 function wipeGhosts(view){if(view&&view.box)view.box.querySelectorAll(".ghost,.ghostName").forEach(e=>e.remove())}
 function clearGhosts(view){wipeGhosts(view);if(view&&view.ghosts)view.ghosts.length=0}
-function redrawGhosts(view){wipeGhosts(view);for(const g of view.ghosts||[])drawGhost(view,g);if(view&&view.tm)setTiming(view,view.tm)}
+function redrawGhosts(view){wipeGhosts(view);for(const g of view.ghosts||[])drawGhost(view,g);if(view&&view.tm)setTiming(view,view.tm);if(view&&view.tb)setTempoBands(view,view.tb)}
 
 /* full screen button shared by the practice screens */
 function toggleFull(){if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch(()=>{})}}

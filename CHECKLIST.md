@@ -396,3 +396,13 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Metronome off, play a section steadily, stop for about 2 seconds in the middle, carry on at the same speed, press Stop. The message gives the same tempo you played at and adds "1 pause (longest about 2.0 s), left out of the tempo."
 - [ ] The notes just before the pause and the last notes of the run get copies too (with ⏱ Placement on).
 - [ ] Learn report: the measure says "paused (2.0 s)". ⚑ Problem spots: "1 pause (longest 2.0 s)".
+
+## 47. Tempo showing, one Feedback switch, one Problem spots button
+- [ ] Practice screen: no ⏱ Placement and no Spots switch any more. Feedback on = right/wrong colours and the timing copies; off = nothing drawn. Problem spots are always logged.
+- [ ] Metronome off, Feedback on: slow down on purpose for a few measures (keeping the rhythm). A light orange band with "↘ 100 → 85" appears over those measures (blue "↗" for speeding up). It stays after Stop and goes when you Start again.
+- [ ] After Stop (metronome off): Results start with "Your tempo through this try": a purple line, your average dashed, each note a dot (green on time, blue early, orange late); hover a dot for its tempo and ms. ⏸ marks a pause.
+- [ ] ⚑ Problem spots (one button now): when not playing, it shows the copies at each note's average on the sheet, "⏱ Timing at N BPM" with plain words (e.g. "about an eighth of a beat late on average (45 ms), shaky"), then the problem spots list. While playing it shows only the list. Clicking it again closes it and Feedback comes back on.
+- [ ] Hover a copy in that view: the tooltip has the same plain words.
+- [ ] Metronome off, after 2+ tries: ⚑ Problem spots labels measures you usually take slower or faster than your average ("usually ↘ 8% slower").
+- [ ] Tap a measure to loop it, tap the same measure again: the loop goes (whole piece).
+- [ ] Sight reading: the stage has Feedback (instead of ⏱ Placement) and ⚑ Problem spots shows "⏱ N notes to work on" under the BPM picker.
