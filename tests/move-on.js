@@ -14,7 +14,8 @@ const r=await p.evaluate(()=>{const out={bad:[]},bad=t=>out.bad.push(t);
   const run=(keys)=>{let res=null;const ev=[];let t=0;const f=learn.follower(notes,{wait:()=>true,now:()=>t+=100,on:(k,x)=>ev.push(k),done:r=>{if(!res)res=r}});for(const k of keys)f.note(k);const at=f.current();f.stop();return{at:at?at.at:null,res,ev}};
   /* own version: the chord without its bass C3, then the next chord */
   let a=run([60,64,67,62,67,71,72]);out.a=a.at;if(a.at!==3)bad("left out the bass C3, played on: should be at step 3, is at "+a.at);
-  if(a.res&&a.res.log[0].wrong.length)bad("notes of the next chord counted wrong: "+JSON.stringify(a.res.log[0].wrong));if(a.res&&!a.res.log[0].missed)bad("the left-out chord isn't marked missed");
+  if(a.res&&a.res.log[0].wrong.length)bad("notes of the next chord counted wrong: "+JSON.stringify(a.res.log[0].wrong));if(a.res&&JSON.stringify(a.res.log[0].skipped)!=="[48]")bad("the left-out bass C3 should be logged skipped: "+JSON.stringify(a.res&&a.res.log[0].skipped));
+  {const j=learn.judge?learn.judge(a.res):null;if(j){const m0=j.measures.find(x=>x.m===0);out.judged=m0;if(!m0||m0.skipped!==1||m0.wrong)bad("judged: measure 1 should show 1 skipped, 0 wrong: "+JSON.stringify(m0))}}
   /* a changed note (E4 → Eb4) in the first chord, then on */
   let c=run([48,60,63,67,62,67,71]);out.c=c.at;if(c.at!==2)bad("changed note then the next chord: should be at step 2, is at "+c.at);
   /* one stray note that happens to be in the next chord: stays */

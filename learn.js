@@ -11,7 +11,7 @@ const learn=(()=>{
   /* clean runs in a row, newest first */
   function streak(list,s){let n=0;for(const a of list.filter(x=>sameSection(x,s)).reverse()){
     /* a run you started over without a mistake neither counts nor breaks the streak */
-    if(!a.clean&&a.partial&&(a.measures||[]).every(x=>!x.wrong&&!x.back&&!x.hes&&!x.join))continue;if(!a.clean)break;n++}return n}
+    if(!a.clean&&a.partial&&(a.measures||[]).every(x=>!x.wrong&&!x.skipped&&!x.back&&!x.hes&&!x.join))continue;if(!a.clean)break;n++}return n}
   function learned(list,piece){const out=new Map();for(const a of list)if(a.piece===piece&&streak(list,a)>=NEED)out.set(a.hand+"|"+a.from+"|"+a.to,{hand:a.hand,from:a.from,to:a.to});return[...out.values()].sort((a,b)=>a.from-b.from)}
 
   /* ---- following ---- */
@@ -21,7 +21,9 @@ const learn=(()=>{
   const octaveOf=(m,near)=>m<60&&near.some(n=>n.staff>1&&n.midi!==m&&(n.midi-m)%12===0&&Math.abs(n.midi-m)<=24);
   function follower(notes,{wait=()=>true,now=()=>noteTime(),on=()=>{},done=()=>{}}={}){
     const st=steps(notes);let i,got,log,back,jump,rs=null,fwd=[];
-    function reset(){i=0;got=new Map();jump=null;back={};fwd=[];log=st.map(()=>({time:null,first:null,wrong:[],missed:false,hands:{}}))}
+    function reset(){i=0;got=new Map();jump=null;back={};fwd=[];log=st.map(()=>({time:null,first:null,wrong:[],missed:false,skipped:[],hands:{}}))}
+    /* a step passed without some of its written notes: they are logged as skipped (Carter, 2026-12-06), not as wrong */
+    function skip(j,g){const l=log[j];if(!l)return;l.missed=true;for(const n of st[j].notes)if(!(g&&g.has(n))&&!l.skipped.includes(n.midi))l.skipped.push(n.midi)}
     reset();
     const has=(k,m)=>st[k]&&st[k].notes.some(n=>n.midi===m);
     function accept(m,t){fwd=[];const s=st[i],l=log[i];for(const n of s.notes)if(n.midi===m){got.set(n,t);const h=n.staff>1?"L":"R";if(l.hands[h]===undefined)l.hands[h]=t;on("ok",n)}
@@ -29,8 +31,8 @@ const learn=(()=>{
     const finish=complete=>{const r={steps:st,log,back,reached:i,complete};reset();done(r)};
     function moveOn(m,t){fwd.push({m,t});if(fwd.length>6)fwd.shift();
       const hit=ahead();if(!hit)return false;const old=i;for(const b of hit.use.slice(0,-1)){const w=log[old].wrong,x=w.lastIndexOf(b.m);if(x>=0)w.splice(x,1)}
-      for(let j=old;j<hit.k;j++)log[j].missed=true;i=hit.k;got=new Map();const B=hit.use;fwd=[];on("ahead",{to:st[i],from:st[old],midis:B.map(b=>b.m)});
-      for(const b of B){if(i>=st.length)break;if(!st[i].notes.some(n=>n.midi===b.m&&!got.has(n))){log[i].missed=true;i++;got=new Map();on("step",st[i]);if(!st[i])break}accept(b.m,b.t)}
+      for(let j=old;j<hit.k;j++)skip(j,j===old?got:null);i=hit.k;got=new Map();const B=hit.use;fwd=[];on("ahead",{to:st[i],from:st[old],midis:B.map(b=>b.m)});
+      for(const b of B){if(i>=st.length)break;if(!st[i].notes.some(n=>n.midi===b.m&&!got.has(n))){skip(i,got);i++;got=new Map();on("step",st[i]);if(!st[i])break}accept(b.m,b.t)}
       if(i>=st.length)finish(true);return true}
     /* the latest notes (newest last) read in order as steps k, k+1… a step may be partial before moving on */
     function ahead(){for(let n=Math.min(fwd.length,4);n>=2;n--){const B=fwd.slice(-n);
@@ -62,7 +64,7 @@ const learn=(()=>{
         const l=log[i];l.wrong.push(m);on("wrong",{midi:m,m:s.m,at:s.notes[0].rel});
         jump=null;for(let k=i;k>=0;k--)if((k===0||st[k-1].m!==st[k].m)&&k<i&&has(k,m)){jump={to:k,note:m,t,whole:st[k].notes.length===1,marks:[l.wrong]};break}
         if(!wait()){let k=-1;for(let j=i+1;j<=i+3;j++)if(has(j,m)){k=j;break}
-          if(k>0){l.wrong.pop();for(let j=i;j<k;j++)log[j].missed=true;i=k;got=new Map();accept(m,t)}else{l.missed=true;i++;got=new Map();on("step",st[i])}
+          if(k>0){l.wrong.pop();for(let j=i;j<k;j++)skip(j,j===i?got:null);i=k;got=new Map();accept(m,t)}else{skip(i,got);i++;got=new Map();on("step",st[i])}
           if(i>=st.length)finish(true)}},
       stop(){rs=null;if(i>0||log.some(l=>l.wrong.length||l.first!==null))finish(false);else{reset();done(null)}}
     };
@@ -214,16 +216,16 @@ const learn=(()=>{
   function judge(r){
     const {steps:st,log}=r,units=[],gaps=[];
     for(let k=1;k<st.length;k++){const a=log[k-1].time,b=log[k].first,d=st[k].at-st[k-1].at;if(a!==null&&b!==null&&d>0){const dt=b-a;if(dt<HOLD){units.push(dt/d);gaps.push({k,dt,d})}}}
-    const pace=median(units),M=new Map(),of=m=>M.get(m)||M.set(m,{m,steps:0,wrong:0,played:[],hands:{R:0,L:0},hes:0,join:0,back:0,dev:[],apart:[]}).get(m);
-    st.forEach((s,k)=>{const l=log[k];if(l.first===null&&!l.wrong.length&&!l.missed)return;const x=of(s.m);x.steps++;const bad=l.wrong.length+(l.missed&&!l.wrong.length?1:0);x.wrong+=bad;x.played.push(...l.wrong);
+    const pace=median(units),M=new Map(),of=m=>M.get(m)||M.set(m,{m,steps:0,wrong:0,skipped:0,skippedNotes:[],played:[],hands:{R:0,L:0},hes:0,join:0,back:0,dev:[],apart:[]}).get(m);
+    st.forEach((s,k)=>{const l=log[k];if(l.first===null&&!l.wrong.length&&!l.missed)return;const x=of(s.m);x.steps++;const sk=(l.skipped||[]).length||(l.missed?1:0),bad=l.wrong.length;x.wrong+=bad;x.skipped+=sk;x.skippedNotes.push(...(l.skipped||[]));x.played.push(...l.wrong);
       if(bad)for(const h of new Set(s.notes.map(n=>n.staff>1?"L":"R")))x.hands[h]+=bad;
       if(l.hands.R!==undefined&&l.hands.L!==undefined)x.apart.push(Math.abs(l.hands.R-l.hands.L))});
     for(const g of gaps){const s=st[g.k],x=of(s.m),want=pace*g.d;
       if(g.dt>Math.max(2*want,want+700)){if(st[g.k-1].m!==s.m)x.join++;else x.hes++}else x.dev.push(Math.abs(g.dt/want-1))}
     for(const[m,c]of Object.entries(r.back))of(+m).back+=c;
     const measures=[...M.values()].sort((a,b)=>a.m-b.m).map(x=>{const uneven=x.dev.length>=3&&avg(x.dev)>.35,apart=x.apart.length>=2&&avg(x.apart)>150,bad=x.wrong+x.back>=2||x.hes>=2;
-      return{m:x.m,wrong:x.wrong,played:x.played,hands:x.hands,hes:x.hes,join:x.join,back:x.back,uneven,apart,colour:bad?"red":x.wrong||x.back||x.hes||x.join||uneven||apart?"yellow":"green"}});
-    const clean=r.complete&&measures.every(x=>!x.wrong&&!x.back&&!x.hes&&!x.join);
+      return{m:x.m,wrong:x.wrong,skipped:x.skipped,skippedNotes:x.skippedNotes,played:x.played,hands:x.hands,hes:x.hes,join:x.join,back:x.back,uneven,apart,colour:bad?"red":x.wrong||x.skipped||x.back||x.hes||x.join||uneven||apart?"yellow":"green"}});
+    const clean=r.complete&&measures.every(x=>!x.wrong&&!x.skipped&&!x.back&&!x.hes&&!x.join);
     const times=log.map(l=>l.first).filter(v=>v!==null);let seconds=0;for(let k=1;k<times.length;k++){const d=times[k]-times[k-1];if(d<HOLD)seconds+=d/1000}
     return{measures,clean,pace:Math.round(pace),partial:!r.complete,seconds:Math.round(seconds)};
   }
@@ -235,7 +237,7 @@ const learn=(()=>{
     if(n>=NEED){add("Learned: "+n+" clean run-throughs in a row. You're ready to refine it with the metronome.",s.hand,s.from,s.to);
       const next=learned(list,s.piece).find(x=>x.hand===s.hand&&(x.to===s.from-1||x.from===s.to+1));
       if(next)add("Measures "+next.from+"–"+next.to+" are learned too. Practice them together.",s.hand,Math.min(next.from,s.from),Math.max(next.to,s.to));return out}
-    const weight=x=>3*x.wrong+3*x.back+2*x.hes+2*x.join+(x.uneven?1:0)+(x.apart?1:0),worst=[...run_].filter(x=>weight(x)>0).sort((a,b)=>weight(b)-weight(a));
+    const weight=x=>3*x.wrong+(x.skipped||0)+3*x.back+2*x.hes+2*x.join+(x.uneven?1:0)+(x.apart?1:0),worst=[...run_].filter(x=>weight(x)>0).sort((a,b)=>weight(b)-weight(a));
     for(const x of worst.slice(0,3)){const no=x.m+1;
       if(x.wrong||x.back){const common=x.played.sort((a,b)=>x.played.filter(v=>v===b).length-x.played.filter(v=>v===a).length)[0],{R,L}=x.hands,one=s.hand==="both"&&(R>=2*L+1||L>=2*R+1)?(R>L?"right":"left"):null;
         add("Measure "+no+": "+(x.wrong?x.wrong+" wrong note"+(x.wrong>1?"s":"")+(common!==undefined?" (you played "+noteName(common)+")":""):"you went back to retry")+". "+(one?"The "+one+" hand is causing it, so loop that hand alone.":"Loop just this measure until it feels easy, then add its neighbours."),one||s.hand,no,no)}
@@ -330,7 +332,7 @@ const learn=(()=>{
   function report(){
     if(!last){ctx.panel("<p>No playing was detected, so nothing was saved.</p>");return}
     const{run,s,base}=last,list=load(),tips=advise(run,s,list),n=streak(list,s);
-    const why=x=>[x.wrong&&x.wrong+" wrong",x.back&&"went back",x.hes&&"paused",x.join&&"stalled coming in",x.uneven&&"uneven rhythm",x.apart&&"hands apart"].filter(Boolean).join(", ")||"solid";
+    const why=x=>[x.wrong&&x.wrong+" wrong",x.skipped&&x.skipped+" skipped"+(x.skippedNotes&&x.skippedNotes.length?" ("+[...new Set(x.skippedNotes)].map(noteName).join(" ")+")":""),x.back&&"went back",x.hes&&"paused",x.join&&"stalled coming in",x.uneven&&"uneven rhythm",x.apart&&"hands apart"].filter(Boolean).join(", ")||"solid";
     const speed=run.pace?Math.max(25,Math.min(120,Math.round(60000/run.pace/base*20)*5)):50;
     const box=ctx.panel("<h3>Measures "+s.from+"–"+s.to+", "+(s.hand==="both"?"both hands":s.hand+" hand")+"</h3><p><b>"+Math.min(n,NEED)+" of "+NEED+"</b> clean run-throughs in a row"+(run.pace?" · your pace: about "+Math.round(60000/run.pace)+" BPM":"")+"</p>"+
       "<div>"+run.measures.map(x=>"<div><span style='display:inline-block;width:12px;height:12px;border-radius:3px;background:"+COL[x.colour]+"'></span> Measure "+(x.m+1)+": "+why(x)+"</div>").join("")+"</div><h4>What to do next</h4>"+

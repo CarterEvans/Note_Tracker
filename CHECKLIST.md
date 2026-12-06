@@ -384,6 +384,6 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Problem spots / jumping around the whole piece: after a jump, the timing starts fresh (no burst of early/late marks).
 
 ## 44. Own pace moves on when you play your own version
-- [ ] Metronome off, a section of Make You Feel My Love: leave out a written note in a chord (e.g. the left-hand bass), or change one, then play the next chord. The app moves on with you; the next chord is not marked wrong, and the left-out note counts as missed.
+- [ ] Metronome off, a section of Make You Feel My Love: leave out a written note in a chord (e.g. the left-hand bass), or change one, then play the next chord. The app moves on with you; the next chord is not marked wrong. Press Stop: the measure says "1 skipped (C3)" (the note you left out), separate from wrong notes; a changed note is 1 wrong + 1 skipped.
 - [ ] Hit one stray note that happens to be in the next chord: the app stays where it is (one note never moves it).
 - [ ] Playing as written still runs through cleanly.
