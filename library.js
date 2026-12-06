@@ -59,7 +59,7 @@ function parseScore(xml){
           const p=el.querySelector("pitch");if(!p)continue;
           const midi=(num(p,"octave")+1)*12+{C:0,D:2,E:4,F:5,G:7,A:9,B:11}[p.querySelector("step").textContent]+num(p,"alter");
           const ties=[...el.querySelectorAll(":scope > tie")].map(x=>x.getAttribute("type"));
-          notes.push({at,dur,midi,staff:forcedStaff||num(el,"staff")||1,tieStart:ties.includes("start"),tieStop:ties.includes("stop"),dyn});
+          notes.push({at,dur,midi,sp:{l:p.querySelector("step").textContent,a:num(p,"alter"),o:num(p,"octave")},staff:forcedStaff||num(el,"staff")||1,tieStart:ties.includes("start"),tieStop:ties.includes("stop"),dyn});
         }
       }
       info.fifths=fifths;info.length=max||beats*4/type;info.beats=beats;info.type=type;return info;
@@ -106,7 +106,7 @@ function buildTimeline(score,{from=0,to=score.measures.length-1,repeats=false,ha
       const key=n.staff+":"+n.midi;
       const dur=warp(n.at+n.dur)-warp(n.at);
       if(n.tieStop&&open[key]){open[key].dur+=dur;if(!n.tieStart)delete open[key];continue}
-      const x={at:t+warp(n.at),dur,midi:n.midi,staff:n.staff,m:i,rel:n.at,dyn:n.dyn};
+      const x={at:t+warp(n.at),dur,midi:n.midi,staff:n.staff,m:i,rel:n.at,dyn:n.dyn,sp:n.sp};
       if(n.tieStart)open[key]=x;
       const mine=hand==="both"||(hand==="right"?n.staff===1:n.staff>1);
       (mine?notes:other).push(x);
@@ -264,7 +264,8 @@ function drawTiming(view,t){
     const X1=X0+pl.q*ppq,kind=Math.abs(t.off)<=30?"ok":t.off<0?"early":"late";
     const tip=(t.off===0?"on time":Math.abs(t.off)+" ms "+(t.off<0?"early":"late"))+(t.live?" (this try)":" on average"+(t.n?" ("+t.n+" tr"+(t.n>1?"ies":"y")+")":""))+(pl.past?" · past the edge, shown at the edge":"")+(t.pastN?" · "+t.pastN+" tr"+(t.pastN>1?"ies":"y")+" past the edge":"");
     /* a copy of the note, on its own line or space, moved sideways in proportion to how early or late it was (Carter) */
-    const bar=view.score.measures[t.m],sp=spell(t.midi,bar.fifths||0),clef=(bar.clefs||[]).filter(c=>c.staff===staff&&c.at<=t.rel+.01).pop(),tl=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
+    /* on the line or space the score writes it (a written A♭ sits on A, not G♯; Carter, 2026-12-06) */
+    const bar=view.score.measures[t.m],sp=t.sp?{d:t.sp.o*7+"CDEFGAB".indexOf(t.sp.l)}:spell(t.midi,bar.fifths||0),clef=(bar.clefs||[]).filter(c=>c.staff===staff&&c.at<=t.rel+.01).pop(),tl=topLine(clef?clef.c:staff===1?["G",2,0]:["F",4,0]);
     const box=gm.PositionAndShape,y=d=>(box.AbsolutePosition.y+(tl-d)*.5)*u,hy=y(sp.d);
     if(Math.abs(X1-X0)>=1)add("tmBar "+kind,Math.min(X0,X1),hy-1,Math.abs(X1-X0),2);
     for(let d=tl+2;d<=sp.d;d+=2)add("tmLedger "+kind,X1-1.05*u,y(d),2.1*u,1.2);
