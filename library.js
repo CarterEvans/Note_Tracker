@@ -155,8 +155,10 @@ function sizeSheet(view,size){
   redrawGhosts(view);
 }
 /* position of a written measure inside the rendered sheet, in pixels */
-function measureBox(view,i){
-  try{const list=view.osmd.GraphicSheet.MeasureList[i].filter(Boolean),z=10*view.osmd.zoom,a=list[0].PositionAndShape,b=list[list.length-1].PositionAndShape;
+/* practising one hand (Carter, 2026-12-06): highlights cover only that hand's staff; view.staffOf() gives 1, 2 or null.
+   all=true gives the whole system (for finding the clicked measure) */
+function measureBox(view,i,all){
+  try{let list=view.osmd.GraphicSheet.MeasureList[i].filter(Boolean);const st=!all&&view.staffOf&&view.staffOf();if(st&&list.length>1&&list[st-1])list=[list[st-1]];const z=10*view.osmd.zoom,a=list[0].PositionAndShape,b=list[list.length-1].PositionAndShape;
     const left=a.AbsolutePosition.x*z,top=a.AbsolutePosition.y*z-8;return{left,top,width:a.Size.width*z,height:(b.AbsolutePosition.y+4)*z+8-top}}catch(e){return null}
 }
 /* keep the current line near the top of the sheet window, so the next line is visible too */
@@ -196,7 +198,7 @@ function measureAt(view,event){
   const plain=event.target.closest&&event.target.closest(".pm");if(plain)return+plain.dataset.m;
   if(!view||!view.osmd)return null;
   const h=view.holder.getBoundingClientRect(),x=event.clientX-h.left,y=event.clientY-h.top;
-  for(let i=0;i<view.osmd.GraphicSheet.MeasureList.length;i++){const r=measureBox(view,i);if(r&&x>=r.left&&x<=r.left+r.width&&y>=r.top-14&&y<=r.top+r.height+14)return i}
+  for(let i=0;i<view.osmd.GraphicSheet.MeasureList.length;i++){const r=measureBox(view,i,true);if(r&&x>=r.left&&x<=r.left+r.width&&y>=r.top-14&&y<=r.top+r.height+14)return i}
   return null;
 }
 function colorNote(view,note,color){

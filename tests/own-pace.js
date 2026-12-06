@@ -53,5 +53,9 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   for(let k=0;k<Math.min(14,st2.length);k++){for(const n of st2[k].notes)practice.play(n.midi,60);await w(Math.round((st2[k+1]?st2[k+1].at-st2[k].at:1)*600))}
   q("go").click();await w(200);const d2=JSON.parse(localStorage.getItem("pianoTimingLog")||"{}"),b2=d2["own:piece:minuet"]?d2["own:piece:minuet"].b:{},all2=new Set(Object.values(b2).flatMap(o=>Object.keys(o)));
   out.spotKeys=all2.size;for(const k of st2[0].notes.map(n=>timingPlace.noteKey(n)))if(!all2.has(k))out.bad.push("spotter: first note "+k+" not logged ("+all2.size+" logged)");
+  /* one hand: highlights cover only that hand's staff (Carter, 2026-12-06) */
+  {const hgt=()=>{const r=document.querySelector("#songStage .range");return r?r.offsetHeight:0};const sel=v=>{q("hand2").value=v;q("hand2").dispatchEvent(new Event("change"))};
+    q("from").value=2;q("to").value=3;sel("both");await w(200);const hb=hgt();sel("right");await w(200);const hr=hgt();sel("left");await w(200);const hl=hgt();out.staffH=[hb,hr,hl];
+    if(!(hb&&hr&&hl&&hr<hb*.75&&hl<hb*.75))out.bad.push("one hand should highlight only its staff: "+out.staffH)}
   return out});
 console.log(JSON.stringify({unit:bad,r,errs}));await br.close();process.exit(bad.length||r.bad.length||errs.length?1:0)})();
