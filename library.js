@@ -201,6 +201,14 @@ function measureAt(view,event){
   for(let i=0;i<view.osmd.GraphicSheet.MeasureList.length;i++){const r=measureBox(view,i,true);if(r&&x>=r.left&&x<=r.left+r.width&&y>=r.top-14&&y<=r.top+r.height+14)return i}
   return null;
 }
+/* how far the engraver moved this note's head sideways (Carter, 2026-12-07): in a chord with notes a step apart one
+   head sits on the other side of the stem, and the timing copy should sit on its own note. Pixels, 0 if not moved. */
+function headShift(view,t){
+  try{for(const gm of view.osmd.GraphicSheet.MeasureList[t.m])if(gm)for(const se of gm.staffEntries){if(Math.abs(se.relInMeasureTimestamp.RealValue*4-t.rel)>.01)continue;
+    for(const ve of se.graphicalVoiceEntries)for(const g of ve.notes){if(g.sourceNote.halfTone+12!==t.midi)continue;
+      const el=g.getSVGGElement&&g.getSVGGElement(),hs=el?[...el.querySelectorAll(".vf-notehead")]:[];if(hs.length<2||g.vfnoteIndex==null||g.vfnoteIndex>=hs.length)return 0;
+      const xs=hs.map(h=>h.getBoundingClientRect().left);return xs[g.vfnoteIndex]-Math.min(...xs)}}}catch(e){}
+  return 0}
 function colorNote(view,note,color){
   if(!view||!view.osmd)return;
   try{for(const gm of view.osmd.GraphicSheet.MeasureList[note.m])if(gm)for(const se of gm.staffEntries)for(const ve of se.graphicalVoiceEntries)for(const g of ve.notes){
@@ -260,7 +268,7 @@ function sheetX(view,m,rel,depth=0){
 function drawTiming(view,t){
   if(!view.osmd)return;
   try{const staves=view.osmd.GraphicSheet.MeasureList[t.m],staff=staves[t.staff-1]?t.staff:1,gm=staves[staff-1],u=10*view.osmd.zoom,top=gm.PositionAndShape.AbsolutePosition.y*u;
-    const x0=sheetX(view,t.m,t.rel);if(x0==null)return;const head=0,X0=x0*u+head;
+    const x0=sheetX(view,t.m,t.rel);if(x0==null)return;const head=headShift(view,t),X0=x0*u+head;
     const add=(cls,l,tp,w,h,title)=>{const e=document.createElement("div");e.className="tmk "+cls;Object.assign(e.style,{left:l+"px",top:tp+"px",width:w+"px",height:h+"px"});if(title)e.dataset.tip=title;view.holder.appendChild(e);return e};
     add("tmLine",X0-.75,top-1.5*u,1.5,7*u);
     if(t.off==null)return;
