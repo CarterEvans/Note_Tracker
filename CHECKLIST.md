@@ -434,3 +434,9 @@ Menu → Carter created patterns, with the piano connected.
 
 ## 52. Problem spots always shows the average placement
 - [ ] Play a piece with the metronome on, then turn the metronome off (or pick other measures) and press ⚑ Problem spots: the copies at each note's average still show, over the whole piece. The picker lists every tempo logged, e.g. "90 BPM, metronome (3 tries)" and "about 85 BPM, own pace (2 tries)".
+
+## 53. Home: Identification, Time & sheet and Notation tabs
+- [ ] Home: three tabs at the bottom right: ▲ Identification, ▲ Time & sheet, ▲ Notation. Tapping one opens it, tapping the open one closes it; the last one open is remembered.
+- [ ] Identification: tempo heard, chord with voicing, chord progression, melody line, form, and ↻ Re-read past playing (no longer under the chord name). The big chord name above the keys stays.
+- [ ] Time & sheet: after a piece (8 s pause), "Whole piece: …" summary, the time signature guess with 2/4 3/4 4/4 6/8, and the notes written out.
+- [ ] Playing keys on Home still shows the chord name straight away.
