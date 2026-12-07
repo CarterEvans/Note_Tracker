@@ -431,3 +431,6 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Tap a different time signature: the sheet redraws at once and says "(your choice)"; ↺ goes back to the app's guess. Re-reading the piece later keeps your choice.
 - [ ] Record with the metronome on: the sheet uses the metronome's BPM and time signature ("from the metronome"), no buttons.
 - [ ] Speeding up or slowing down a little doesn't change the note values (the beat is followed).
+
+## 52. Problem spots always shows the average placement
+- [ ] Play a piece with the metronome on, then turn the metronome off (or pick other measures) and press ⚑ Problem spots: the copies at each note's average still show, over the whole piece. The picker lists every tempo logged, e.g. "90 BPM, metronome (3 tries)" and "about 85 BPM, own pace (2 tries)".
