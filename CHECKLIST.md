@@ -440,3 +440,6 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Identification: tempo heard, chord with voicing, chord progression, melody line, form, and ↻ Re-read past playing (no longer under the chord name). The big chord name above the keys stays.
 - [ ] Time & sheet: after a piece (8 s pause), "Whole piece: …" summary, the time signature guess with 2/4 3/4 4/4 6/8, and the notes written out.
 - [ ] Playing keys on Home still shows the chord name straight away.
+
+## 54. Copies of notes a step apart sit on their own heads
+- [ ] Sight reading (or Music practice) with Feedback on: play a chord with two notes a step apart (e.g. E F, or B C). Where the sheet puts one head on the other side of the stem, its coloured copy is on that side too, lined up with its black note.
