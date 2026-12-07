@@ -298,7 +298,7 @@ const practice=(()=>{
      ⏱ Placement: while a try runs (metronome on), each played note's copy goes where it was played, snapped to the grid
      and stopped at the edge; the copies stay after the try. 📊 Average: only when not playing, a copy at each note's
      average at a chosen logged BPM. Every timed note's exact ms is logged per BPM whether or not either is on. */
-  let tmLast=null,avgOn=false,avgBpm=null,gridOf=null,avgLive=null;
+  let tmLast=null,avgOn=false,avgBpm=null,avgSrc=null,gridOf=null,avgLive=null;
   const curBpm=()=>Math.round(score.tempo*q("speed").value/100*10)/10,src=()=>(q("metro").checked?"":"own:")+"piece:"+piece.id;
   function pieceGrid(){if(!gridOf||gridOf.score!==score)gridOf={score,g:timingPlace.grid(buildTimeline(score))};return gridOf.g}
   function sectionTl(){const s=settings();return buildTimeline(score,{from:s.from-1,to:s.to-1,repeats:s.repeats,hand:s.hand})}
@@ -309,19 +309,27 @@ const practice=(()=>{
     /* ⚑ Problem spots and the average view are one button (Carter, 2026-12-06): while playing it shows the list only */
     if(busy()){showSpots();q("live-msg").textContent="The timing on the sheet shows once you stop.";return}
     avgOn=true;q("tpl").checked=false;avgLive=q("live").checked;q("live").checked=q("live2").checked=false;save();plain();q("tpavg").classList.add("on");q("live-msg").textContent="";
-    const box=q("tpbox");box.innerHTML=timingPlace.picker(src(),avgBpm||curBpm());const sel=box.querySelector("select");
-    if(sel){avgBpm=+sel.value;sel.onchange=()=>{avgBpm=+sel.value;timingMarks();timingList()}}else avgBpm=null;
+    /* every tempo logged for this piece, with the metronome and at your own pace, in one list (Carter, 2026-12-07):
+       the one you're set to now is picked first */
+    const box=q("tpbox"),mine=src(),S=["piece:"+piece.id,"own:piece:"+piece.id],L=[];
+    for(const sr of S)for(const x of timingPlace.bpms(sr))L.push({src:sr,bpm:x.bpm,tries:x.tries,own:sr.startsWith("own:")});
+    if(!L.length){box.innerHTML="<span>No timing logged for this piece yet. Play it (metronome on or off) and each note's timing is kept.</span>";avgBpm=null;avgSrc=null}
+    else{const want=avgSrc&&L.find(x=>x.src===avgSrc&&Math.abs(x.bpm-avgBpm)<.05)||L.filter(x=>x.src===mine).sort((a,b)=>Math.abs(a.bpm-curBpm())-Math.abs(b.bpm-curBpm()))[0]||L.sort((a,b)=>b.tries-a.tries)[0];
+      box.innerHTML=`<label>Average at <select class="tp-bpm">${L.map((x,i)=>`<option value="${i}"${x===want?" selected":""}>${x.own?"about "+x.bpm+" BPM, own pace":x.bpm+" BPM, metronome"} (${x.tries} tr${x.tries>1?"ies":"y"})</option>`).join("")}</select></label>`;
+      const sel=box.querySelector("select"),pick=()=>{const x=L[+sel.value];avgBpm=x.bpm;avgSrc=x.src};pick();sel.onchange=()=>{pick();timingMarks();timingList()}}
     timingMarks();showSpots();timingList()}
   /* the notes whose timing needs work at the chosen BPM, in plain words (Carter, 2026-12-06), above the problem spots list */
+  /* the average view covers the whole piece (your hand), not only the measures chosen now */
+  const avgTl=()=>buildTimeline(score,{hand:q("hand").value});
   function timingList(){const box=$("prReview");const old=box.querySelector(".tpList");if(old)old.remove();if(!avgOn||!avgBpm)return;
-    const L=timingPlace.problemNotes(src(),avgBpm,sectionTl()).slice(0,8);
+    const L=timingPlace.problemNotes(avgSrc,avgBpm,avgTl()).slice(0,8);
     box.insertAdjacentHTML("afterbegin",`<div class="tpList"><b>⏱ Timing at ${avgBpm} BPM</b>`+(L.length?"<ul>"+L.map(x=>"<li>"+x.text+"</li>").join("")+"</ul>":"<p>No notes with timing trouble at this BPM yet.</p>")+"</div>");showReview(true)}
   /* starting: lines where each note should be played (placement on); idle: the average view, or this try's copies stay */
   function timingMarks(tl,s,live){if(tl)tmLast={tl,s,bpm:tl.base*s.speed/100};if(!view||!window.setTiming||!window.timingPlace)return;
     if(live){if(avgOn)avgOff();setTiming(view,q("tpl").checked&&q("metro").checked?timingPlace.marks(tl,tmLast.bpm,pieceGrid(),null):[]);return}
-    if(avgOn){setTiming(view,avgBpm?timingPlace.marks(sectionTl(),avgBpm,pieceGrid(),timingPlace.averages(src(),avgBpm)):[]);
+    if(avgOn){setTiming(view,avgBpm?timingPlace.marks(avgTl(),avgBpm,pieceGrid(),timingPlace.averages(avgSrc,avgBpm)):[]);
       /* own pace: measures you usually take slower or faster than your average for the piece (5% or more, 2+ tries) */
-      tempoBands(src().startsWith("own:")?timingPlace.usual(src()).filter(x=>x.n>=2&&Math.abs(x.pct)>=5).map(x=>({from:x.m,to:x.m,kind:x.pct<0?"slow":"fast",label:"usually "+(x.pct<0?"↘ "+(-x.pct)+"% slower":"↗ "+x.pct+"% faster")})):[]);return}
+      tempoBands(avgSrc&&avgSrc.startsWith("own:")?timingPlace.usual(avgSrc).filter(x=>x.n>=2&&Math.abs(x.pct)>=5).map(x=>({from:x.m,to:x.m,kind:x.pct<0?"slow":"fast",label:"usually "+(x.pct<0?"↘ "+(-x.pct)+"% slower":"↗ "+x.pct+"% faster")})):[]);return}
     if(!q("tpl").checked)setTiming(view,[])}
   function idle(){learn.bgStop();q("go").textContent="▶ Start";q("beat").textContent="";marks.clear();paint([...held.keys()])}
   /* one pass through the section. With startAt, it follows the previous pass without a break. */

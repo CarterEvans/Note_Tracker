@@ -41,6 +41,11 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   q("go").click();await w(100);if(q("tpavg").classList.contains("on"))bad("starting didn't close the average view");
   q("tpavg").click();out.busyMsg=q("live-msg").textContent;if(q("tpavg").classList.contains("on"))bad("average view opened while playing");
   q("go").click();await w(100);
+  /* Problem spots shows averages logged with the metronome even when it's off now, and outside the chosen measures (Carter, 2026-12-07) */
+  if(q("tpavg").classList.contains("on"))q("tpavg").click();q("metro2").checked=false;q("metro2").dispatchEvent(new Event("change"));q("from").value=5;q("to").value=6;
+  q("tpavg").click();await w(100);out.crossOpt=(q("tpbox").querySelector("select option:checked")||{}).textContent;out.crossHeads=document.querySelectorAll(".tmHead").length;
+  if(!/metronome/.test(out.crossOpt||"")||out.crossHeads<4)bad("Problem spots should show the metronome averages with the metronome off and other measures chosen: "+out.crossOpt+" / "+out.crossHeads);
+  q("tpavg").click();q("metro2").checked=true;q("metro2").dispatchEvent(new Event("change"));
   return out});
 if(process.env.SHOT){await p.evaluate(()=>{document.getElementById('pr-tpavg').click()});await p.waitForTimeout(300);await p.screenshot({path:process.env.SHOT})}
 r.errs=errs;console.log(JSON.stringify(r,null,1));await b.close();process.exit(r.bad.length||errs.length?1:0)})();
