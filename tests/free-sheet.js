@@ -22,13 +22,21 @@ const r=await p.evaluate(async()=>{const A=timeRead.analyse,bad=[],out={},N=(t,m
   go("free");await new Promise(r=>setTimeout(r,300));const t0=performance.now();
   const notes=[];for(let i=0;i<24;i++)notes.push({t:t0+i*600,midi:60+(i%3?4:0),left:0,dur:550,v:i%3?50:85});
   matrixTag.hear(notes,{src:"free",bpm:100,auto:true});matrixTag.end();await new Promise(r=>setTimeout(r,200));
-  const el=document.querySelector("#mxRead .sh");out.head=el&&el.querySelector(".fpSheetHead")?el.querySelector(".fpSheetHead").innerText:"";
+  /* it lives in its own tab next to Notation (Carter, 2026-12-07), not under the chord readout */
+  document.getElementById("timeTab").click();await new Promise(r=>setTimeout(r,100));out.tabOpen=!document.getElementById("fpTimed").hidden&&document.getElementById("sheet").hidden;if(!out.tabOpen)bad.push("Time & sheet tab didn't open");
+  if(/🎼|Time \(whole piece\)/.test(document.getElementById("mxRead").innerText))bad.push("the time guess is still under the readout");
+  out.text=document.getElementById("fpTimeText").innerText;if(!/BPM/.test(out.text))bad.push("tab has no whole-piece time summary: "+out.text);
+  /* a key played on Home still goes through (on() must not throw) */
+  try{on(60,80);off(60)}catch(e){bad.push("playing a key on Home threw: "+e.message)}
+  document.getElementById("staffTab").click();await new Promise(r=>setTimeout(r,100));out.staffBack=!document.getElementById("sheet").hidden&&document.getElementById("fpTimed").hidden;if(!out.staffBack)bad.push("Notation tab didn't switch back");
+  document.getElementById("timeTab").click();await new Promise(r=>setTimeout(r,100));
+  const el=document.querySelector("#fpTimed");out.head=el&&el.querySelector(".fpSheetHead")?el.querySelector(".fpSheetHead").innerText:"";
   out.svg=el?el.querySelectorAll(".fpSheet svg ellipse").length:0;if(!/3\/4/.test(out.head)||!out.svg)bad.push("no sheet after the piece: "+out.head+" "+out.svg);
   /* one tap to correct: 6/8 */
   const b68=el&&el.querySelector('[data-sig="6/8"]');if(b68){b68.click();await new Promise(r=>setTimeout(r,100))}
-  out.head2=(document.querySelector("#mxRead .fpSheetHead")||{}).innerText||document.querySelector("#mxRead .sh").innerHTML.slice(0,200);if(!/6\/8/.test(out.head2)||!/your choice/.test(out.head2))bad.push("tapping 6/8 didn't redraw: "+out.head2);
+  out.head2=(document.querySelector("#fpTimed .fpSheetHead")||{}).innerText||document.querySelector("#fpTimed").innerHTML.slice(0,200);if(!/6\/8/.test(out.head2)||!/your choice/.test(out.head2))bad.push("tapping 6/8 didn't redraw: "+out.head2);
   const kept=JSON.parse(localStorage.getItem("mxPassages")||"[]").pop();out.kept=kept&&kept.meterFix;if(out.kept!=="6/8")bad.push("the choice wasn't kept with the piece: "+out.kept);
-  const auto_=document.querySelector('#mxRead [data-sig=""]');if(auto_){auto_.click();await new Promise(r=>setTimeout(r,100))}
-  out.head3=(document.querySelector("#mxRead .fpSheetHead")||{}).innerText||"";if(!/3\/4/.test(out.head3))bad.push("back to the app's guess: "+out.head3);
+  const auto_=document.querySelector('#fpTimed [data-sig=""]');if(auto_){auto_.click();await new Promise(r=>setTimeout(r,100))}
+  out.head3=(document.querySelector("#fpTimed .fpSheetHead")||{}).innerText||"";if(!/3\/4/.test(out.head3))bad.push("back to the app's guess: "+out.head3);
   return{bad,out}});
 console.log(JSON.stringify({...r,errs}));await b.close();process.exit(r.bad.length||errs.length?1:0)})();

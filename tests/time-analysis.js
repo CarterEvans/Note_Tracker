@@ -47,7 +47,7 @@ const r=await p.evaluate(()=>{const A=timeRead.analyse,fails=[],want=(n,got,exp)
     const y=T.end();want("after the piece: chords saved",JSON.parse(localStorage.getItem("mxPlayed")).filter(x=>x.k==="chord").length,3);want("links saved",JSON.parse(localStorage.getItem("mxLinks")).length,2);
     want("pattern plays counted at the end",(stats.data().plays||[]).length-before,1);
     const ps=T.passages()[0];ok("time analysis kept",!!ps.time&&ps.time.notes.length>0,ps.time);want("release kept",ps.notes[0][2],1000);ok("pedal press kept",ps.ped.length>=1&&ps.ped[0][1]===1,ps.ped);
-    ok("Time line shown",/Time \(whole piece\)/.test(document.getElementById("mxRead")?.textContent||""));T.reset()}
+    ok("Time line shown",/Whole piece: /.test(document.getElementById("fpTimeText")?.textContent||""));T.reset()}
   /* 11. random playing never throws */
   for(let k=0;k<200;k++){const ns=[];let t=0;for(let i=0;i<40;i++){t+=[90,150,300,600,900,2500][Math.random()*6|0];const c=1+(Math.random()*3|0);for(let j=0;j<c;j++)ns.push(N(t+j*12,36+(Math.random()*50|0),Math.random()<.1?null:50+Math.random()*900,30+(Math.random()*80|0),Math.random()<.4?1:0))}
     const ped=[];let pt=0;for(let i=0;i<6;i++){pt+=Math.random()*4000;ped.push([pt,i%2?0:1])}
