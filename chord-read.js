@@ -29,7 +29,7 @@ const chordRead=(()=>{
     changeAgain:-5,     /* changing again within half a beat */
     passingMax:.5       /* a passing chord lasts this much of a measure or less */
   };
-  const SETTINGS={sameTime:50,beam:40,cands:30};
+  const SETTINGS={sameTime:50,beam:40,cands:30,keyClose:.05};
   let PCN=["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];const FLAT=PCN,SHARP=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"],ASC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
   const MAJ=[0,2,4,5,7,9,11],MIN=[0,2,3,5,7,8,10];
   const pretty=s=>String(s).replace(/([A-G])b/g,"$1♭").replace(/#/g,"♯").replace(/b(\d)/g,"♭$1").replace(/dim7/,"°7").replace(/dim$/,"°");
@@ -79,8 +79,10 @@ const chordRead=(()=>{
       for(let k=0;k<S.length;k++){const p=run[run.length-1];if(p){const d=Math.abs(S[k].ns[0].midi-p.ns[0].midi);if(!(d>=3&&d<=12&&S[k].t-p.t<beatAt(p.t)*4)){flush()}}run.push(S[k])}flush()}
     for(const ps of passes){const ns=ps.map(g=>g.ns[0]),a=ns[0].t,b=Math.max(...ns.map(n=>n.end)),lo=Math.min(...ns.map(n=>n.midi));for(const n of ns){n.pool={a,b,lo,ns}}}
     return{notes,groups,passes}}
-  function slicesOf(notes){let ts=[];for(const n of notes){ts.push(n.t,n.end)}ts.sort((a,b)=>a-b);const B=[];for(const t of ts)if(!B.length||t-B[B.length-1]>SETTINGS.sameTime)B.push(t);
-    const out=[];for(let k=0;k+1<B.length;k++){const a=B[k],b=B[k+1],at=a+SETTINGS.sameTime;
+  /* a moment = presses/releases chained less than sameTime apart (a rolled chord over 50 ms is still one moment), up to 3× sameTime */
+  function slicesOf(notes){let ts=[];for(const n of notes){ts.push(n.t,n.end)}ts.sort((a,b)=>a-b);const B=[],E=[];
+    for(const t of ts){const k=B.length-1;if(k>=0&&t-E[k]<=SETTINGS.sameTime&&t-B[k]<=SETTINGS.sameTime*3)E[k]=t;else{B.push(t);E.push(t)}}
+    const out=[];for(let k=0;k+1<B.length;k++){const a=B[k],b=B[k+1],at=Math.max(a+SETTINGS.sameTime,E[k]+1);
       const ns=notes.filter(n=>n.pool?(n.pool.a<=at&&n.pool.b>at):(n.t<=at&&n.end>at));out.push({t:a,e:b,ns})}
     return out}
   /* ---------------- 2./3. scoring ---------------- */
@@ -93,7 +95,7 @@ const chordRead=(()=>{
     /* bass points only when the left hand plays the bass: with the left hand silent the lowest note is only the inversion */
     if(!sl.pedal&&ns.some(n=>n.left)){const bass=Math.min(...ns.map(n=>n.pool?n.pool.lo:n.midi))%12,k=tones.indexOf(bass);
       if(k>=0&&ty.tones[k].job==="root")add("bass is the root",POINTS.bassRoot);else if(k>=0&&(ty.tones[k].job==="third"||ty.tones[k].job==="fifth"))add("bass is the 3rd or 5th",POINTS.bass35);else add("bass is another note",POINTS.bassOther)}
-    if(ctx.key!=null&&MAJ.includes(((root-ctx.key)%12+12)%12))add("root in the key",POINTS.rootInKey);
+    if(ctx.key!=null&&ctx.inKey.includes(((root-ctx.key)%12+12)%12))add("root in the key",POINTS.rootInKey);
     /* ties: the bass's own reading, then the key, then the simpler chord */
     const bassPc=ns.length?Math.min(...ns.map(n=>n.midi))%12:null;s+=(root===bassPc?.003:0)-ty.tones.length*.0001;
     return s}
@@ -147,8 +149,14 @@ const chordRead=(()=>{
     const beatAt=t=>{if(!tm)return P0;const b=tm.beats,k=Math.min(beatIdx(t),b.length-2);return b[k+1]-b[k]||500};
     const strong=t=>{if(!tm)return false;const k=beatIdx(t);if(Math.abs(tm.beats[k]-t)>beatAt(t)*.15)return false;const m=tm.meter||4,x=((k-(tm.pickup||0))%m+m)%m;return x===0||(m===4&&x===2)};
     const barAt=t=>beatAt(t)*(tm?(tm.sig==="6/8"?2:tm.meter||4):4);
-    const ctx={key:opt.keyPc??null,beatAt,strong};PCN=[7,2,9,4,11,6].includes(ctx.key)?SHARP:FLAT;
-    const{notes,groups}=prep(input,beatAt);let S=slicesOf(notes);
+    const{notes,groups}=prep(input,beatAt);
+    /* the key: major or minor (Krumhansl-Kessler profiles over how long each pitch class sounds); with a key given
+       (the key signature guess), only that major key and its relative minor are compared */
+    const K=keyFind(notes,opt.keyPc);
+    const ctx={key:K?K.tonic:null,mode:K?K.mode:"major",beatAt,strong};
+    ctx.scale=ctx.key!=null?scaleOf(notes,ctx.key,ctx.mode):null;ctx.inKey=ctx.mode==="minor"?[0,2,3,5,7,8,10,11]:MAJ;
+    PCN=ctx.key==null?FLAT:(ctx.mode==="minor"?[4,11,6,1,8,3]:[7,2,9,4,11,6]).includes(ctx.key)?SHARP:FLAT;
+    let S=slicesOf(notes);
     /* a pedal: a bass (one note or several) held under 2 or more chord changes. Bass points off, chords named from the
        notes above. The changes are read from the notes above the held bass, then the held notes that saw 2 or more stay a pedal */
     const markPed=list=>{for(const n of notes)n.ped=list.includes(n);for(const sl of S)sl.pedal=sl.ns.some(n=>n.ped)};
@@ -179,10 +187,9 @@ const chordRead=(()=>{
        or after wins (C → Csus4 → C is movement within C) */
     spans.forEach((x,i)=>{const{root,ty}=keyOf(x.k);if(!/^sus|7sus/.test(ty.sym))return;const nb=[spans[i-1],spans[i+1]].filter(Boolean).map(y=>keyOf(y.k).root);if(nb.includes(root))return;
       const tones=tonesOf(root,ty);for(const r of nb)TYPES.forEach((t,ti)=>{const tt=tonesOf(r,t);if(/sus/.test(t.sym)&&tt.length===tones.length&&tt.every(p=>tones.includes(p)))x.k=r*100+ti})});
-    const key=ctx.key;
     const chords=spans.map((x,i)=>describe(x,i,spans,ctx));
     /* roles: passing chords, movement within a chord, tritone subs, borrowed chords */
-    chords.forEach((c,i)=>roleOf(c,i,chords,barAt,key));
+    chords.forEach((c,i)=>roleOf(c,i,chords,barAt,ctx.key,ctx.mode));
     /* the main progression from repeats: a chord between two main chords that follow each other directly elsewhere in the
        piece (A → B played 2 or more times) is colour on A → B */
     {const main=chords.filter(c=>c.kind==="main"),pairs=new Map();for(let i=1;i<main.length;i++){const p=main[i-1].roman+">"+main[i].roman;pairs.set(p,(pairs.get(p)||0)+1)}
@@ -190,9 +197,26 @@ const chordRead=(()=>{
         if((pairs.get(a.roman+">"+b.roman)||0)>=1&&(pairs.get(a.roman+">"+x.roman)||0)<2&&(pairs.get(x.roman+">"+b.roman)||0)<2&&(pairs.get(a.roman+">"+b.roman)||0)>=1&&repeatedPair(chords,a.roman,b.roman)>=2){x.kind="passing";x.role="passing (colour on "+a.roman+" → "+b.roman+", which repeats in this piece)";x.byRepeat=true}}}
     /* voicings move from one to the next, hand by hand, through the whole piece */
     for(const h of["R","L"]){let prev=null;for(const c of chords)for(const v of c.voicings[h]){if(prev)v.from=moveOf(prev,v);prev=v}}
+    /* close call between the two keys: the final chord's root decides */
+    if(K&&K.close&&chords.length){const last=chords[chords.length-1].rootPc,o=K.other;if(last===o.tonic&&last!==ctx.key){ctx.key=o.tonic;ctx.mode=o.mode;ctx.scale=scaleOf(notes,ctx.key,ctx.mode);
+      chords.forEach(c=>{const ty=TYPES.find(t=>t.sym===c.type);c.roman=roman(c.rootPc,ty,ctx.key);if(c.kind==="main")c.role=c.roman;c.code=DEG[((c.rootPc-ctx.key)%12+12)%12]+c.code.slice(c.code.indexOf(":"))})}}
+    const key=ctx.key;
     const lead=chords.map(c=>c.name).join(" – ");
     const prog=progression(chords);
-    return{v:1,key,keyName:key!=null?PCN[key]+" major":null,chords,leadSheet:lead,progression:prog,points:{...POINTS}}}
+    return{v:2,key,mode:ctx.mode,keyName:key!=null?PCN[key]+" "+ctx.mode:null,scale:ctx.scale,chords,leadSheet:lead,progression:prog,points:{...POINTS}}}
+  /* ---------------- the key ---------------- */
+  const KK={major:[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],minor:[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17]};
+  const corr=(x,y)=>{const n=x.length,mx=x.reduce((a,b)=>a+b)/n,my=y.reduce((a,b)=>a+b)/n;let s=0,sx=0,sy=0;for(let i=0;i<n;i++){s+=(x[i]-mx)*(y[i]-my);sx+=(x[i]-mx)**2;sy+=(y[i]-my)**2}return sx&&sy?s/Math.sqrt(sx*sy):0};
+  const pcWeights=notes=>{const h=new Array(12).fill(0);for(const n of notes)h[n.midi%12]+=Math.min(Math.max(n.dur||0,100),2000);return h};
+  function keyFind(notes,given){if(!notes.length)return given!=null?{tonic:given,mode:"major"}:null;const h=pcWeights(notes);
+    const cands=given!=null?[{tonic:given,mode:"major"},{tonic:(given+9)%12,mode:"minor"}]:[...Array(12).keys()].flatMap(t=>[{tonic:t,mode:"major"},{tonic:t,mode:"minor"}]);
+    for(const c of cands)c.r=corr(h,KK[c.mode].map((_,i)=>KK[c.mode][((i-c.tonic)%12+12)%12]));
+    cands.sort((a,b)=>b.r-a.r);const best=cands[0],other=cands.find(c=>c!==best&&(c.tonic===(best.tonic+(best.mode==="major"?9:3))%12));
+    return{tonic:best.tonic,mode:best.mode,r:best.r,other:other||cands[1],close:other?best.r-other.r<SETTINGS.keyClose:false}}
+  /* the scale ladder from the piece itself: for each of the 7 degrees, the version the piece plays most (in A minor, G♯ if
+     that is what is mostly played); the key's own note wins ties */
+  function scaleOf(notes,tonic,mode){const h=pcWeights(notes),base=mode==="minor"?MIN:MAJ;
+    return base.map(d=>{const vs=[d,d-1,d+1].filter((v,i)=>!i||(!base.includes(((v%12)+12)%12)&&v>=0&&v<12));let best=d;for(const v of vs)if(h[(tonic+v)%12]>h[(tonic+best)%12]*1.0001)best=v;return(tonic+best)%12})}
   const repeatedPair=(chords,a,b)=>{let n=0;const main=chords.filter(c=>c.kind==="main");for(let i=1;i<main.length;i++)if(main[i-1].roman===a&&main[i].roman===b)n++;
     /* also with one chord between (the repeat that has the extra chord) */
     for(let i=2;i<main.length;i++)if(main[i-2].roman===a&&main[i].roman===b)n++;return n};
@@ -273,13 +297,13 @@ const chordRead=(()=>{
   /* ---------------- roles ---------------- */
   /* a sus or altered triad of the next chord's root (Csus, C+, C°, and Cm before C) */
   const altOf=(c,n)=>c.rootPc===n.rootPc&&(["sus4","sus2","7sus4","aug","dim"].includes(c.type)||c.type==="m"&&["","7","maj7","6"].includes(n.type));
-  function roleOf(c,i,cs,barAt,key){const p=cs[i-1],n=cs[i+1],short=c._dur<=POINTS.passingMax*barAt(c.t)+SETTINGS.sameTime;
+  function roleOf(c,i,cs,barAt,key,mode){const p=cs[i-1],n=cs[i+1],short=c._dur<=POINTS.passingMax*barAt(c.t)+SETTINGS.sameTime;
     const near=(xs,ys)=>xs.every(m=>ys.some(y=>y%12===m%12)||ys.some(y=>Math.abs(y-m)<=2));
     const steps=(!p||near(c._first,p._last))&&(!n||near(c._last,n._first));
     const sameRoot=(a,b)=>a&&b&&a.rootPc===b.rootPc;
     const tag=[];
     /* borrowed from the parallel minor */
-    if(key!=null){const T=tonesOf(c.rootPc,TYPES.find(t=>t.sym===c.type)),rel=T.map(q=>((q-key)%12+12)%12);if(!rel.every(q=>MAJ.includes(q))&&rel.every(q=>MIN.includes(q)))tag.push("borrowed")}
+    if(key!=null&&mode!=="minor"){const T=tonesOf(c.rootPc,TYPES.find(t=>t.sym===c.type)),rel=T.map(q=>((q-key)%12+12)%12);if(!rel.every(q=>MAJ.includes(q))&&rel.every(q=>MIN.includes(q)))tag.push("borrowed")}
     /* tritone sub: a dominant 7th a semitone above the chord it goes to takes the place of that chord's V */
     if(["7","9"].includes(c.type)&&n&&((c.rootPc-n.rootPc+12)%12)===1){c.kind="sub";c.subFor=key!=null?RNF[((n.rootPc+7-key)%12+12)%12]:"V";c.role=c.subFor+", played as a tritone sub";return}
     /* movement within a chord: C → Csus → C (any length); the same root changing its triad or adding a sus */
@@ -297,11 +321,11 @@ const chordRead=(()=>{
     return out.map(x=>x.label+(x.moves.length?" (with "+x.moves.join(", ")+" movement)":"")+(x.passing.length?" with "+x.passing.join(", ")+" passing":"")).join(" → ")}
   /* ---------------- storage and words ---------------- */
   /* what is kept with the piece (mxPassages): compact, everything else can be worked out again from the kept notes */
-  const store=h=>h?{v:h.v,key:h.key,lead:h.leadSheet,prog:h.progression,chords:h.chords.map(c=>({t:c.t,e:c.e,name:c.name,rn:c.roman,role:c.role,kind:c.kind,code:c.code,fp:c.fpText,
+  const store=h=>h?{v:h.v,key:h.key,mode:h.mode,scale:h.scale,lead:h.leadSheet,prog:h.progression,chords:h.chords.map(c=>({t:c.t,e:c.e,name:c.name,rn:c.roman,role:c.role,kind:c.kind,code:c.code,fp:c.fpText,
     v:{R:c.voicings.R.map(v=>v.code),L:c.voicings.L.map(v=>v.code)},ped:c.pedal?c.pedal.degrees:undefined,alt:c.alt||undefined}))}:null;
   const chordLine=c=>[c.name+(c.alt?" (or "+c.alt+")":""),c.role,c.invText,"code "+c.code,c.fpText?"fingerprint "+c.fpText:"",c.voicings.R.length?"RH "+c.voicings.R.map(v=>v.code).slice(0,4).join(", "):"",c.voicings.L.length?"LH "+c.voicings.L.map(v=>v.code).slice(0,4).join(", "):"",
     c.pedal?"over a "+c.pedal.notes.join("–")+" pedal ("+c.pedal.degrees.join(", ")+")":"",c.poolOnly.length?c.poolOnly.join(", ")+" only in the left-hand arpeggio":"",c.colour.length?"colour: "+c.colour.map(x=>x.note+" ("+x.tone+")").join(", "):"",c.passingNotes?c.passingNotes+" passing note"+(c.passingNotes>1?"s":""):"",c.why?"why: "+c.why:""].filter(Boolean).join(" · ");
   const text=h=>h&&h.chords.length?"Lead sheet: "+h.leadSheet+(h.progression?" · Progression: "+h.progression:""):"";
-  return{analyse,store,text,chordLine,POINTS,SETTINGS,ladder,voicingOf,tableOf,TYPES};
+  return{analyse,keyFind,scaleOf,store,text,chordLine,POINTS,SETTINGS,ladder,voicingOf,tableOf,TYPES};
 })();
 window.chordRead=chordRead;

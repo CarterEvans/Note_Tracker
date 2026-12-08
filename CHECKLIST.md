@@ -511,3 +511,13 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] The picker at the top opens older pieces (they get read if they were kept before the chord/figure reading existed).
 - [ ] Play another piece while the page is open: it switches to the new piece (unless you picked an older one).
 - [ ] ✕ Close or Escape goes back to Home. Drawer tabs fit in one row on a wide screen.
+
+## 64. Figures, second build (patterns of play by Conklin's method)
+- [ ] Home: play your 11:30 piece again (Cmaj7 Fmaj7 G7 Cmaj7, two block chords each, LH octaves), pause 8 s, open **⛶ Analysis**.
+- [ ] Right hand lane: ONE figure over the whole piece (block 4, ×8 or so); a chord you rolled slowly shows as a red "?" (odd note), not a new figure.
+- [ ] Lead sheet reads Cmaj7 – Fmaj7 – G7 – Cmaj7 (the second G7 is no longer "G(add 7), passing").
+- [ ] Under the sheet, "Figures": each figure as one cycle on a small staff, with ×N, its layers (over I IV V I, chord length, voicing, form, rhythm, key, hand), the reading that found it and its chance p (or "known").
+- [ ] An Alberti bass over C then G/B is one figure (broken 0 2 1 2) that carries across the chord change; it says "known".
+- [ ] Parts only appear as purple brackets over a figure's cycle, and only for known figures or another figure of the piece.
+- [ ] A piece in A minor with G♯: Harmony says "A minor".
+- [ ] Known figures page → Discovered: figures found in 3+ pieces are marked "habit" and listed first.
