@@ -486,3 +486,11 @@ After a piece on Home (8 s of silence), the Identification tab shows a new "Harm
 - [ ] Dm7, D♭7, Cmaj7: "V (D♭7 tritone sub)".
 - [ ] A melody over a held left-hand chord keeps one chord.
 - [ ] ↻ Re-read past playing re-reads older pieces with the new line too.
+
+## 61. Figures: patterns of play (whole piece)
+After a piece on Home, the Identification tab shows "Figures (whole piece)" with each hand's patterns of play; "Each hand's patterns of play" lists every stretch with its cell (chromatic + chord slots), rhythm, repeats, span and texture.
+- [ ] Alberti bass (C G E G, B G D G) in the left hand: "Alberti bass", slots 0 2 1 2.
+- [ ] A fast trill: "trill", rhythm "fast".
+- [ ] Repeated right-hand chord stabs, then an octave melody: two stretches, "repeated chord stabs" then "octaves".
+- [ ] A scale up: "scale run up".
+- [ ] ↻ Re-read all (Re-read past playing) fills in figures for your older saved playing.
