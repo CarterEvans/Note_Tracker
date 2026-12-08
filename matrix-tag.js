@@ -591,14 +591,40 @@ const matrixTag=(()=>{
   function savePass(p){const xml=p.s==="xml",K=xml?SPASS:PASS,all=load(K).filter(x=>x.id!==p.id);all.push(forStore(p));while(all.length>(xml?12:40)||all.length>1&&all.reduce((a,x)=>a+x.notes.length,0)>(xml?30000:15000))all.shift();try{localStorage.setItem(K,JSON.stringify(all))}catch(e){}}
   /* a piece of written music (a Music library MusicXML score) read like your playing: each written note becomes a note
      at the score's tempo (left hand = the lower staff), on an exact beat grid, then chords and figures are read over it */
-  function scorePiece(piece){if(!piece||!piece.xml||typeof parseScore!=="function"||typeof buildTimeline!=="function")return null;
+  /* a score as a passage (not saved): notes at the score tempo on an exact beat grid */
+  function scorePass(piece){if(!piece||!piece.xml||typeof parseScore!=="function"||typeof buildTimeline!=="function")return null;
     const score=parseScore(piece.xml),tl=buildTimeline(score,{repeats:false}),bpm=tl.base||score.tempo||80,q=60000/bpm,m0=score.measures[0]||{beats:4,type:4};
     const all=[...tl.notes,...tl.other].sort((a,b)=>a.at-b.at||a.midi-b.midi),ns=all.slice(0,3000);if(ns.length<3)return null;
-    const id="xml:"+piece.id,old=passes().find(x=>x.id===id);if(old&&old.v===VERSION&&old.notes.length===ns.length&&old.figures&&old.figures.v===2)return id;
+    const id="xml:"+piece.id;
     const six=m0.type===8&&m0.beats%3===0;
     const p={id,d:Date.now(),s:"xml",name:piece.name,bpm,auto:false,beats:six?m0.beats/2:Math.round(m0.beats*4/m0.type)||4,metro:true,grid:0,fifths:m0.fifths??0,t0:0,meterFix:six?"6/8":null,
       notes:ns.map(n=>[Math.round(n.at*q),n.midi,Math.max(1,Math.round(n.dur*q)),64,n.staff>1?1:0,0]),ped:[],chords:"",plays:[],cut:all.length>ns.length?all.length:undefined};
-    savePass(p);reread(id);return id}
+    return p}
+  function scorePiece(piece){const p=scorePass(piece);if(!p)return null;const old=passes().find(x=>x.id===p.id);
+    if(old&&old.v===VERSION&&old.notes.length===p.notes.length&&old.figures&&old.figures.v===2)return p.id;
+    savePass(p);reread(p.id);return p.id}
+  /* every piece in the Music library read for its figures in the background (Carter, 2026-12-08). Only the figures are
+     kept, per piece, in "mxScoreFigs" {pieceId: {k, v, name, d, key, figures}}, so there's no cap on how many pieces;
+     a piece is read again when it changes or the reading rules do, and a piece removed from the library is dropped */
+  const SFIG="mxScoreFigs",sfLoad=()=>{try{return JSON.parse(localStorage.getItem(SFIG)||"{}")||{}}catch(e){return{}}};
+  const sfKey=pc=>pc.id+":"+pc.xml.length+":"+VERSION+":"+(window.figures?figures.SET.SAME+"/"+figures.SET.MIN_NOTES:"");
+  function scoreFigures(piece){const all=sfLoad(),k=sfKey(piece);if(all[piece.id]&&all[piece.id].k===k)return all[piece.id];
+    const p=scorePass(piece);let e={k,v:VERSION,name:piece.name,d:Date.now(),key:null,figures:null};
+    if(p){try{const ns=passNotes(p),r=read(ns,{src:"xml",bpm:p.bpm,beats:p.beats,fifths:p.fifths});
+      const time=window.timeRead?timeRead.analyse(ns,[],timeOpts(p,r)):null;
+      const harmony=window.chordRead?chordRead.analyse(ns,[],{time,bpm:r.bpm,keyPc:KEYPC(p.fifths??guessFifths(ns))}):null;
+      const fig=window.figures?figures.analyse(ns,{time,harmony,bpm:r.bpm,keyPc:harmony?harmony.key:null}):null;
+      e.key=harmony?harmony.keyName||null:null;e.figures=window.figures?figures.store(fig):null}catch(x){console.warn("score figures",piece.name,x)}}
+    const cur=sfLoad();cur[piece.id]=e;try{localStorage.setItem(SFIG,JSON.stringify(cur))}catch(x){console.warn("score figures: storage full")}return e}
+  let scan=null;
+  /* reads the pieces that need it one at a time, in idle moments, so the page stays smooth; onStep(done, total) */
+  function scoreScan(pieces,onStep){if(scan)scan.stop=true;const me=scan={stop:false};const ids=new Set(pieces.map(p=>p.id));
+    {const all=sfLoad();let ch=false;for(const id in all)if(!ids.has(id)){delete all[id];ch=true}if(ch)try{localStorage.setItem(SFIG,JSON.stringify(all))}catch(e){}}
+    const todo=pieces.filter(p=>{const e=sfLoad()[p.id];return!e||e.k!==sfKey(p)}),total=pieces.length;let i=0;
+    const later=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:1500}):setTimeout(f,60);
+    const step=()=>{if(me.stop)return;if(i>=todo.length){if(onStep)onStep(total,total);scan=null;return}try{scoreFigures(todo[i])}catch(e){}i++;if(onStep)onStep(total-todo.length+i,total);later(step)};
+    if(onStep)onStep(total-todo.length,total);later(step);return todo.length}
+  const scoreFigs=()=>Object.entries(sfLoad()).map(([pid,e])=>({id:"xml:"+pid,s:"xml",name:e.name,d:e.d,figures:e.figures,key:e.key}));
   function passAdd(notes,ctx){const t0=passage?passage.t0:notes[0].t;
     if(!passage)passage={id:"ps"+Date.now().toString(36)+Math.floor(Math.random()*1e3),d:Date.now(),s:ctx.src,bpm:ctx.bpm||null,auto:!!ctx.auto,beats:ctx.beats||null,metro:!!ctx.metro,grid:ctx.grid??null,fifths:ctx.fifths??null,t0,notes:[],ped:pedNow?[[0,1]]:[],chords:"",plays:[]};
     if(passage.notes.length<3000)passage.notes.push(...notes.slice(0,3000-passage.notes.length).map(n=>[Math.round(n.t-t0),n.midi,n.dur==null?null:Math.round(n.dur),n.v||0,n.left?1:0,n.ped?1:0]));
@@ -813,6 +839,6 @@ const matrixTag=(()=>{
   function mineHTML(p){const r=mineRead(p);if(!r||(!r.chords.length&&!r.lines.length))return"";const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
     return"<br><small>Matrix: "+esc(r.chords.map(chordText).join(" → "))+(r.lines.length?(r.chords.length?"<br>":"")+esc(r.lines.map(lineText).join("; ")):"")+(r.links.length?" · "+r.links.length+" chord link"+(r.links.length>1?"s":""):"")+(formText(r.form)?"<br>Form: "+esc(formText(r.form)):"")+"</small>"}
 
-  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,settle,end,release,pedal,holdPlays,reset:()=>{clearTimeout(endTimer);buf=[];passage=null;pedNow=0},passages:passes,scorePiece,reread,rereadAll,passNotes,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs,analysis};
+  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,settle,end,release,pedal,holdPlays,reset:()=>{clearTimeout(endTimer);buf=[];passage=null;pedNow=0},passages:passes,scorePiece,scoreFigures,scoreScan,scoreFigs,reread,rereadAll,passNotes,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs,analysis};
 })();
 window.matrixTag=matrixTag;

@@ -548,3 +548,9 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Known figures → Discovered lists figures from written music with "in written music: <piece>"; you can name them into Known figures. They never count as habits.
 - [ ] Your own Home pieces and chord stats are unchanged by reading a score (scores are kept apart, newest 12).
 - [ ] Long pieces: only the first 3000 notes are read (the picker says so).
+
+## 69. Figures read in every library piece automatically
+- [ ] Open Music practice → library: a line says "🔍 Reading figures in your pieces… N of M", then "Figures read in all M pieces". It may take a few seconds per long piece; the page stays usable.
+- [ ] Known figures → Discovered lists figures from all your pieces ("in written music: …"), without opening each one.
+- [ ] Import a new piece: it's read straight away. Delete one: its figures leave Discovered.
+- [ ] 🔍 Figures on a piece still opens the full Analysis page for it.

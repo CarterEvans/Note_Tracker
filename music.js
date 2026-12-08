@@ -5,7 +5,7 @@ const music=(()=>{
   async function enter(){await library.ready();if(current&&!$("song").hidden){window.practice&&practice.refresh();return}showList()}
   function showList(){
     window.practice&&practice.close();current=null;$("lib").hidden=false;$("song").hidden=true;
-    const box=$("libList");box.innerHTML=library.list().length?"":"No pieces yet. Import a MusicXML file.";
+    const box=$("libList");box.innerHTML=library.list().length?`<div id="libFigs" style="color:#aaa;font-size:12px;margin:4px 0"></div>`:"No pieces yet. Import a MusicXML file.";autoFigures();
     for(const p of library.list()){const d=document.createElement("div");d.className="row";
       d.innerHTML=`<button class="main">${esc(p.name)}<small>${esc(status(p))}</small></button><button class="fig" title="Read the written music for its chords and figures (patterns of play), shown on the Analysis page">🔍 Figures</button><button class="ren">Rename</button><button class="del">Delete</button>`;
       d.querySelector(".main").onclick=()=>open(p);
@@ -20,6 +20,10 @@ const music=(()=>{
     current=p;$("libMsg").textContent="";$("lib").hidden=true;$("song").hidden=false;document.querySelectorAll(".songName").forEach(e=>e.textContent=p.name+(score.composer?" · "+score.composer:""));
     practice.open(p,score,()=>showSheet($("sheetBox"),p.xml,score));
   }
+  /* every piece is read for its figures in the background (Carter, 2026-12-08): on load, when a piece is added or removed */
+  function autoFigures(){if(!window.matrixTag||!matrixTag.scoreScan)return;matrixTag.scoreScan(library.list(),(d,t)=>{const el=document.getElementById("libFigs");
+    if(el)el.textContent=t?(d<t?"🔍 Reading figures in your pieces… "+d+" of "+t:"🔍 Figures read in all "+t+" pieces (see Known figures → Discovered)"):""})}
+  library.ready().then(()=>setTimeout(autoFigures,3000)).catch(()=>{});
   $("toLib").onclick=showList;
   $("prFs").onclick=toggleFull;
   let resizeTimer;
