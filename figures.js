@@ -1,7 +1,7 @@
 /* ---- Figures: patterns of play, second build (Carter's "Build plan: first figures build", approved 2026-12-08) ----
    Spec: "How Conklin finds patterns (and how figures.js compares)", sections "Viewpoints for every note", "Viewpoint rules",
    "Finding figures vs relating figures" and "Build plan". Runs once a piece is over, after the chords (chord-read.js).
-   FINDING (note by note, per hand). Keys one hand strikes within SAME ms (chained, at most SAME_SPAN) are one event. Each event
+   FINDING (note by note, per hand). Keys one hand strikes within SAME ms (chained, at most SAME_SPAN; 50 ms, Carter 2026-12-08) are one event. Each event
    is read many ways; the search joins ONE pitch reading + ONE rhythm reading + how many notes are struck together:
      pitch:  semitones · scale steps (on the piece's own scale ladder; semitones when a note is outside it) · chord slot
              (single notes: steps on the chord-tone ladder of each note's OWN chord, so a figure carries across chord
@@ -11,15 +11,15 @@
    longest repeat sets how far it runs. One odd note inside does not break it (marked "?"). A new figure must pass the chance
    test: CHANCE_X times what chance predicts and p < CHANCE_P (chance from the piano background tables when loaded,
    figure-background.js, else from the piece's own symbol counts). Known figures skip the test.
-   LABELLING: the figure covering more notes wins overlapping notes; for the same notes, the known figure, then the shorter
-   cycle, then the most specific reading. A cycle starts on a chord change or a strong beat. Parts are only brackets inside a figure's cycle, and
+   LABELLING: the figure covering more notes wins overlapping notes; for the same notes, the most specific reading, then
+   more notes covered, then the one played most. A cycle starts on a chord change or a strong beat. Parts are only brackets inside a figure's cycle, and
    only when the part is a known figure or a whole figure elsewhere in the piece.
    RELATING: every figure gets layer codes (progression, chord length, voicing, form, rhythm, key, hand); figures sharing
    layers are linked (the shared layers are their parent figure).
    Not here yet (spec): misplay points, non-chord tone types, per-note roman numerals, markers, style guessing, MGDP. */
 const figures=(()=>{
   /* starting values (values doc) */
-  const SET={FAST:120,MIN_NOTES:3,MIN_REPEATS:2,MAX_LEN:32,SAME:25,SAME_SPAN:75,SAME_LEN:.2,CHANCE_X:3,CHANCE_P:.01,HABIT:3,CANDS:40};
+  const SET={FAST:120,MIN_NOTES:3,MIN_REPEATS:2,MAX_LEN:32,SAME:50,SAME_SPAN:150,SAME_LEN:.2,CHANCE_X:3,CHANCE_P:.01,HABIT:3,CANDS:40};
   const P_READ=["semi","step","slot","deg","contour"],R_READ=["dur","place","lss"];
   const SPEC={semi:5,step:4,slot:3,deg:2,contour:1,dur:3,place:2,lss:1};
   const P_NAME={semi:"semitones",step:"scale steps",slot:"chord slots",deg:"scale degrees",contour:"contour"},R_NAME={dur:"note values",place:"place in the beat",lss:"longer/shorter"};
@@ -134,7 +134,12 @@ const figures=(()=>{
             chance={expected:Math.round(exp*1000)/1000,p:tail(N,q,cycles)};if(!(cycles>=SET.CHANCE_X*exp&&chance.p<SET.CHANCE_P))continue}
           C.push({h,combo,pr,rr,cell,runs,cycles,cover,known,chance,T})}}
       /* labelling: the figure covering more notes wins overlapping notes; then a known figure; then the most specific reading */
-      C.sort((a,b)=>b.cover-a.cover||(!!b.known-!!a.known)||a.cell.length-b.cell.length||(SPEC[b.pr]*10+SPEC[b.rr])-(SPEC[a.pr]*10+SPEC[a.rr]));
+      /* ties (Carter 2026-12-08): figures that fit the SAME notes: the most specific reading, then the one covering more
+         notes, then the one played most (a known figure you play often, else more cycles here). Different notes: the figure
+         covering more notes wins the overlap */
+      const spec=c=>SPEC[c.pr]*10+SPEC[c.rr],played=c=>(c.known&&KF&&KF.playCount?KF.playCount(c.known.id):0)*1000+c.cycles;
+      for(const c of C)c.set=c.runs.map(r=>r.s+"-"+r.e).join(",");
+      C.sort((a,b)=>a.set===b.set?spec(b)-spec(a)||b.cover-a.cover||played(b)-played(a):b.cover-a.cover||spec(b)-spec(a)||played(b)-played(a));
       const owner=new Array(n).fill(null),kept=[];
       for(const c of C){const p=c.cell.length,runs=[];
         for(const r of c.runs){let a=r.s;for(let i=r.s;i<=r.e+1;i++){if(i>r.e||owner[i]){if(i-a>=p)runs.push({s:a,e:i-1,phase:mod(r.phase+(a-r.s),p),odd:r.odd.filter(x=>x>=a&&x<i)});a=i+1}}}

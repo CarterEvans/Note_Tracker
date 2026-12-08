@@ -13,9 +13,9 @@ const r=await p.evaluate(carter=>{const fails=[],want=(n,got,exp)=>{if(JSON.stri
   {const ns=JSON.parse(carter).map(([t,midi,dur,v,left])=>({t:t+1e6,midi,dur,v,left})),B=[];for(let k=0;k<=18;k++)B.push(1e6+k*566);
     const{f,harmony}=go(ns,{beats:B,meter:4,pickup:0,sig:"4/4",bpm:106});const R=f.figures.filter(x=>x.hand==="R");
     want("11:30 harmony",harmony.chords.map(c=>c.name),["Cmaj7","Fmaj7","G7","Cmaj7"]);
-    want("11:30 one RH figure",R.length,1);ok("11:30 RH covers the piece",R[0]&&R[0].runs[0][0]===0&&R[0].runs[R[0].runs.length-1][1]>=7,R[0]&&R[0].runs);
+    want("11:30 one RH figure",R.length,1);ok("11:30 RH covers the piece (the last, shorter chord may end it)",R[0]&&R[0].runs[0][0]===0&&R[0].runs[R[0].runs.length-1][1]>=6,R[0]&&R[0].runs);
     ok("11:30 RH is block chords over I IV V I",R[0]&&/^block/.test(R[0].form)&&R[0].layers.prog==="Imaj7 IVmaj7 V7 Imaj7",R[0]&&[R[0].form,R[0].layers]);
-    ok("11:30 the split chord is an odd note",R[0]&&R[0].odd.length===1,R[0]&&R[0].odd);
+    ok("11:30 the rolled chord (27 ms) is one event at 50 ms",R[0]&&R[0].odd.length===0,R[0]&&R[0].odd);
     const L=f.figures.filter(x=>x.hand==="L");ok("11:30 LH octaves",L.length>=1&&/^block 2/.test(L[0].form),L.map(x=>x.form))}
   /* 2. Alberti carries on across a chord change (C, then G over B): one figure, chord slots */
   {const ns=[];[[48,55,52,55],[47,55,50,55],[48,55,52,55],[47,55,50,55]].forEach((c,b2)=>c.forEach((m,k)=>{ns.push(N(b2*2000+k*250,m,240,1));ns.push(N(b2*2000+1000+k*250,m,240,1))}));[72,76,74,71,79,76,74,79].forEach((m,k)=>ns.push(N(k*1000,m,950)));
