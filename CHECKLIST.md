@@ -474,3 +474,15 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Loop measure 1 of Bennie and the Jets at your own pace. After chord 4 all four chords stay green; playing chord 1 again clears them and starts fresh.
 - [ ] Every chord in the loop gets its timing copy when you finish the loop (not only the first and last).
 - [ ] Whole piece: unchanged.
+
+## 60. Chords chosen with points (whole piece)
+After a piece on Home (8 s of silence), the Identification tab shows a new "Harmony (whole piece)" line under the old ones. The instant chord guess and the old chord lines are unchanged.
+- [ ] Hold C in the left hand and play F, G, C triads in the right hand: "F/C – G/C – C", progression "IV → V → I", and "Each chord, and why" says the C is a held pedal.
+- [ ] Right hand only: F A C D, then G B D F, then C E G: "Dm7 – G7 – C" (Dm7, 1st inversion). With F in the left hand under the first chord it reads F6.
+- [ ] Hold C E G B in the right hand and play D in the left hand for a beat: "Cmaj7/D".
+- [ ] Left-hand C E G B D arpeggio under a held C E G B: "Cmaj9", "9th only in the left-hand arpeggio".
+- [ ] Dm7, E♭°7 (half a bar), Em7: the lead sheet shows E♭°7, the progression says "with E♭°7 passing".
+- [ ] C, Csus4, C: "movement to Csus4 within C", progression "I (with Csus4 movement)".
+- [ ] Dm7, D♭7, Cmaj7: "V (D♭7 tritone sub)".
+- [ ] A melody over a held left-hand chord keeps one chord.
+- [ ] ↻ Re-read past playing re-reads older pieces with the new line too.
