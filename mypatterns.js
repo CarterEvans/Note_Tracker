@@ -6,7 +6,9 @@
    - notes struck within 50 ms of each other count as played together, written [ ]
    - each note is counted from the chosen root, at or below the lowest note; plain numbers follow the chosen key, so
      the figure fits whichever chord it is used on, and notes outside the key get b or # from the root's major scale
-   - the rhythm is read against the BPM box, one length per step, the last step from how long its keys were held */
+   - the rhythm is read against the BPM box, one length per step, the last step from how long its keys were held
+   - Metronome (Carter, 2026-12-08): clicks at the BPM box (accent on 1); while it runs the tempo is not guessed, and each
+     step's start is placed on the click grid (to a twelfth of a beat) before the lengths are read */
 const myPatterns=(()=>{
   const PL=window.patternLib,M=PL.mine,$$=id=>document.getElementById("mp-"+id);
   const PC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],nm=n=>PC[n%12]+(Math.floor(n/12)-1);
@@ -36,6 +38,7 @@ const myPatterns=(()=>{
 <label>Group (optional) <input type="text" id="mp-group" maxlength="40" list="mp-groups" placeholder="e.g. Left hand grooves"></label><datalist id="mp-groups"></datalist><br>
 <label><input type="checkbox" id="mp-exact" checked> Same intervals in every key</label> <label id="mp-keyBox">Key <select id="mp-key">${KEYS.map(k=>`<option value="${k.f}">${k.name}</option>`).join("")}</select></label>
 <label><input type="checkbox" id="mp-detect" checked> Find the tempo from my playing</label> <label>BPM <input type="number" id="mp-bpm" min="30" max="240" value="80" style="width:5em"></label> <small id="mp-bpmNote"></small>
+<label title="A click at the BPM while you play, so the rhythm is read against the beat"><input type="checkbox" id="mp-metro"> Metronome</label> <label id="mp-beatsBox">Beats in a bar <select id="mp-beats"><option>2</option><option>3</option><option selected>4</option><option value="6">6 (6/8, click on each eighth)</option></select></label>
 <div class="mpcards">${Object.entries({r:"Right hand",l:"Left hand",a:"Everything"}).map(([k,t])=>`<div class="mpcard" id="mp-${k}-card"><label><input type="checkbox" id="mp-${k}-use" checked> <b>Save the ${t.toLowerCase()} part</b></label> <span id="mp-${k}-steps"></span><br>
 <label>Name <input type="text" id="mp-${k}-name" maxlength="160" style="width:26em" placeholder="filled in from the chords"></label><br>
 <label>Root <select id="mp-${k}-root">${PC.map((p,i)=>`<option value="${i}">${p}</option>`).join("")}</select></label>
@@ -51,6 +54,19 @@ const myPatterns=(()=>{
 <button id="mp-syncUse">Use this code</button><button id="mp-syncNew">Make a new code</button><button id="mp-syncOff">Stop syncing here</button><button id="mp-syncNow">Sync now</button><div id="mp-syncMsg"></div></details><div class="tabs" id="mp-logTabs"><button data-log="notes">Note patterns</button><button data-log="rhythms">Rhythm patterns</button><button data-log="both">Notes + rhythm</button></div><label>🔊 plays them in <select id="mp-hearKey">${PC.map((p,i)=>`<option value="${i}">${p} major</option>`).join("")}</select></label><div><button id="mp-renameAll" title="Name every recorded chord progression the way we decided: the progression as the group, each chord with its type, inversion and figure as the name">Rename all in the progression style</button> <button id="mp-renameUndo" hidden>Undo the rename</button> <small id="mp-renameMsg"></small></div><div id="mp-list"></div>`;
   document.body.insertBefore(page,document.getElementById("saveBox"));
   $$("back").onclick=()=>go("home");
+
+  /* ---- metronome: clicks scheduled ahead on the performance clock, so they line up with the note times ---- */
+  const MET={ac:null,t0:0,n:0,timer:0};
+  const metroOn=()=>$$("metro").checked&&!page.hidden;
+  const beatMs=()=>60000/Math.min(240,Math.max(30,+$$("bpm").value||80));
+  function metroStart(){metroStop();if(!metroOn())return;
+    try{MET.ac=MET.ac||new (window.AudioContext||window.webkitAudioContext)();MET.ac.resume()}catch(e){MET.ac=null}
+    MET.t0=performance.now()+150;MET.n=0;metroTick();MET.timer=setInterval(metroTick,50)}
+  function metroTick(){if(!metroOn()){metroStop();return}const q=beatMs(),B=+$$("beats").value||4;
+    while(MET.t0+MET.n*q<performance.now()+200){if(typeof clickAt==="function")try{clickAt(MET.ac,MET.t0+MET.n*q,MET.n%B===0)}catch(e){}MET.n++}}
+  function metroStop(){clearInterval(MET.timer);MET.timer=0}
+  /* a time placed on the click grid (a twelfth of a beat), or left as played when the metronome is off */
+  const onGrid=t=>{if(!MET.timer)return t;const q=beatMs()/12;return MET.t0+Math.round((t-MET.t0)/q)*q};
 
   /* ---- capturing ---- */
   function play(n,v){
@@ -254,7 +270,7 @@ const myPatterns=(()=>{
   function rhythmFor(p){
     if(!p.steps.length)return null;const unit=30000/Math.min(240,Math.max(30,+$$("bpm").value||80));
     /* the last step has nothing after it, so it lasts as long as its keys were held, but at least as long as the step before */
-    const lens=p.steps.map((s,k)=>{const nx=p.steps[k+1];if(nx)return(nx.t-s.t)/unit;const end=Math.max(...s.notes.map(x=>x.end??performance.now())),held=(end-s.t)/unit*1.15;   /* keys are let go a little early, so the held time is stretched slightly */
+    const lens=p.steps.map((s,k)=>{const nx=p.steps[k+1];if(nx)return(onGrid(nx.t)-onGrid(s.t))/unit;const end=Math.max(...s.notes.map(x=>x.end??performance.now())),held=(end-s.t)/unit*1.15;   /* keys are let go a little early, so the held time is stretched slightly */
       return k?Math.max(held,(s.t-p.steps[k-1].t)/unit):Math.max(.5,held)});
     const toks=lens.map((l,k)=>{const[v,t]=TOK.reduce((a,b)=>Math.abs(b[0]-l)<Math.abs(a[0]-l)?b:a);
       /* the last step only counts as long as it was held, so it is allowed to be rounded more loosely */
@@ -301,7 +317,8 @@ const myPatterns=(()=>{
     const exact=$$("exact").checked;$$("keyBox").hidden=exact;
     const auto=autoName(ps);if(!groupTouched)$$("group").value=auto.g||"";
     if(!keyTouched&&order.length)$$("key").value=String(guessKey(order.map(x=>x.midi)));
-    if($$("detect").checked){const b=detectBpm();if(b){$$("bpm").value=b;$$("bpmNote").textContent="found from your playing"}else $$("bpmNote").textContent="play a few more notes to find the tempo"}else $$("bpmNote").textContent="";
+    if(MET.timer)$$("bpmNote").textContent="metronome on: the rhythm is read against its clicks";
+    else if($$("detect").checked){const b=detectBpm();if(b){$$("bpm").value=b;$$("bpmNote").textContent="found from your playing"}else $$("bpmNote").textContent="play a few more notes to find the tempo"}else $$("bpmNote").textContent="";
     for(const k in CARDS){const f=id=>$$(k+"-"+id),p=ps.find(x=>kOf(x)===k),T=touched[k];
       f("card").hidden=!p;if(!p)continue;const all=p.steps.flatMap(s=>s.notes.map(x=>x.midi));
       f("steps").textContent=p.steps.length?"("+p.steps.length+" steps)":"(nothing played)";
@@ -516,7 +533,11 @@ const myPatterns=(()=>{
   $$("group").oninput=()=>groupTouched=!!$$("group").value.trim();
   $$("key").onchange=()=>{keyTouched=true;for(const k in touched)touched[k].code=false;draw()};
   $$("exact").onchange=()=>{for(const k in touched)touched[k].code=false;draw()};
-  $$("bpm").oninput=()=>{$$("detect").checked=false;draw()};$$("detect").onchange=draw;
+  $$("bpm").oninput=()=>{$$("detect").checked=false;if(MET.timer)metroStart();draw()};$$("detect").onchange=draw;
+  const saveMetro=()=>{try{localStorage.setItem("mpMetro",($$("metro").checked?1:0)+"|"+$$("beats").value)}catch(e){}};
+  $$("metro").onchange=()=>{if($$("metro").checked){$$("detect").checked=false;metroStart()}else metroStop();$$("beatsBox").hidden=!$$("metro").checked;saveMetro();draw()};
+  $$("beats").onchange=()=>{saveMetro();if(MET.timer)metroStart()};
+  try{const[a,b]=(localStorage.getItem("mpMetro")||"").split("|");if(b)$$("beats").value=b;$$("metro").checked=a==="1"}catch(e){}$$("beatsBox").hidden=!$$("metro").checked;
   addEventListener("patternlib-change",list);
   /* sharing the library across browsers (pattern-sync.js) */
   const S=window.patternSync;
@@ -535,8 +556,8 @@ const myPatterns=(()=>{
   renameView();
   $$("logTabs").onclick=e=>{const b=e.target.closest("button");if(b){log=b.dataset.log;list()}};
 
-  function enter(){syncView();const b=document.getElementById("bpm");if(b&&+b.value)$$("bpm").value=b.value;list();draw()}
-  function leave(){stopHear();held.clear()}
-  return{play,off,enter,leave,reset,codeFor,degree,fromMeasure,staffSVG};
+  function enter(){syncView();const b=document.getElementById("bpm");if(b&&+b.value)$$("bpm").value=b.value;if($$("metro").checked){$$("detect").checked=false;metroStart()}list();draw()}
+  function leave(){stopHear();metroStop();held.clear()}
+  return{play,off,enter,leave,reset,codeFor,degree,fromMeasure,staffSVG,metro:()=>({on:!!MET.timer,t0:MET.t0,beat:beatMs()})};
 })();
 window.myPatterns=myPatterns;

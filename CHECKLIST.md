@@ -521,3 +521,10 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Parts only appear as purple brackets over a figure's cycle, and only for known figures or another figure of the piece.
 - [ ] A piece in A minor with G♯: Harmony says "A minor".
 - [ ] Known figures page → Discovered: figures found in 3+ pieces are marked "habit" and listed first.
+
+## 65. Metronome when recording Known figures
+- [ ] Known figures page: tick **Metronome** (next to BPM). It clicks at the BPM box, louder on beat 1. "Beats in a bar" sets the accent (2, 3, 4 or 6/8).
+- [ ] "Find the tempo from my playing" turns off, and the note says the rhythm is read against the clicks.
+- [ ] Play a figure with the clicks (for example quarter, eighth, eighth, quarter): the Rhythm box reads it correctly even if you're a little off the click.
+- [ ] Changing the BPM restarts the clicks at the new speed. Leaving the page stops them, and coming back starts them again (the tick is remembered).
+- [ ] With "Metronome from the piano" on in Settings, the clicks come from the P-225.
