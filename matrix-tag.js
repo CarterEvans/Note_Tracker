@@ -706,7 +706,7 @@ const matrixTag=(()=>{
   /* a line under Free play's chord names: the tempo heard, the last chord and the last line */
   function show(){const box=document.getElementById("mxRead");if(!box)return;
     box.querySelector(".t").textContent=last.bpm?"Tempo"+(last.auto?" heard":"")+": "+last.bpm+" BPM":"";
-    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";const vb=box.querySelector(".v");if(vb)vb.textContent=last.chord?voicingText(last.chord)+(last.roles&&(last.roles.melody||last.roles.orn)?" · not in the chord: "+[last.roles.melody?last.roles.melody+" melody/passing":"",last.roles.orn?last.roles.orn+" ornament":"",last.roles.cluster?last.roles.cluster+" cluster":""].filter(Boolean).join(", "):""):"";const pb=box.querySelector(".p");if(pb){const st=(last.chords||[]).slice(-8).map(c=>chordName(c,true));pb.textContent=st.length>1?"Chords: "+st.join(" → "):""}box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):"";harmonyOf(box.querySelector(".h"));figuresOf(box.querySelector(".fg"));sheetOf(document.getElementById("fpTimeSheet"))}
+    box.querySelector(".c").textContent=last.chord?"Chord: "+chordText(last.chord):"";const vb=box.querySelector(".v");if(vb)vb.textContent=last.chord?voicingText(last.chord)+(last.roles&&(last.roles.melody||last.roles.orn)?" · not in the chord: "+[last.roles.melody?last.roles.melody+" melody/passing":"",last.roles.orn?last.roles.orn+" ornament":"",last.roles.cluster?last.roles.cluster+" cluster":""].filter(Boolean).join(", "):""):"";const pb=box.querySelector(".p");if(pb){const st=(last.chords||[]).slice(-8).map(c=>chordName(c,true));pb.textContent=st.length>1?"Chords: "+st.join(" → "):""}box.querySelector(".l").textContent=last.line?"Line: "+lineText(last.line):"";const fb=box.querySelector(".f");if(fb)fb.textContent=last.form?"Form: "+formText(last.form):"";harmonyOf(box.querySelector(".h"));figuresOf(box.querySelector(".fg"));sheetOf(document.getElementById("fpTimeSheet"));if(last.done)analysis.update()}
   /* the chords of the finished piece, chosen with points (chord-read.js): lead sheet and progression, and per chord its role,
      code, voicings and why it was chosen */
   function harmonyOf(el){if(!el)return;const h=last.harmony;if(!h||!h.chords.length||!window.chordRead){el.innerHTML="";return}const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
@@ -722,6 +722,50 @@ const matrixTag=(()=>{
     el.innerHTML=`<div class="fpSheetHead">🎼 <small>Last piece:</small> <b>${cur}</b> · ${a.bpm} BPM${a.sig==="6/8"?" (dotted quarter)":""} <small>(${timeRead.sure(a)})</small> ${a.metro?"":["2/4","3/4","4/4","6/8"].map(btn).join("")+(p.meterFix?' <button type="button" data-sig="" class="fpSig">↺ let the app guess</button>':"")}</div><div class="fpSheet"><svg></svg></div>`;
     sh.svg=el.querySelector("svg");sh.view=el.querySelector(".fpSheet");try{sheetRender(sh)}catch(e){console.warn("free play sheet",e);el.querySelector(".fpSheet").textContent="The sheet couldn't be drawn."}
     el.querySelectorAll("[data-sig]").forEach(b=>b.onclick=()=>{const q=passes().find(x=>x.id===p.id);if(!q)return;q.meterFix=b.dataset.sig||null;savePass(q);const r=reread(q.id);if(r){last={...last,time:r.time};show()}})}
+  /* the piece analysis page (Carter, 2026-12-08): the finished piece full page, its sheet music, and under each spot of
+     the music lanes with what the app read there: the chords (name, Roman numeral, role) and each hand's patterns of play.
+     Tap a box for the whole reading. Works from what is kept with the piece, so it also opens older pieces after a reload. */
+  const analysis=(()=>{let sel=null,picked=false;
+    const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const el=()=>{let a=document.getElementById("fpAna");if(!a){a=document.createElement("div");a.id="fpAna";a.hidden=true}if(a.parentNode!==document.body)document.body.appendChild(a);return a};
+    const ready=()=>passes().filter(p=>p.notes&&p.notes.length>=3);
+    const chordInfo=c=>[`<b>${esc(c.name)}</b>${c.alt?" (or "+esc(c.alt)+")":""}${c.rn?" · "+esc(c.rn):""}`,c.role&&c.role!==c.rn?"role: "+esc(c.role):"",c.code?"code "+esc(c.code):"",c.fp?"fingerprint "+esc(c.fp):"",
+      c.v&&c.v.R&&c.v.R.length?"RH voicings "+esc(c.v.R.slice(0,4).join(", ")):"",c.v&&c.v.L&&c.v.L.length?"LH voicings "+esc(c.v.L.slice(0,4).join(", ")):"",c.ped?"over a pedal ("+esc(c.ped.join(", "))+")":""].filter(Boolean).join(" · ");
+    const figInfo=(h,x)=>`<b>${h==="R"?"Right hand":"Left hand"}</b>: `+esc(window.figures?figures.stretchText({...x,texture:x.tex||{layer:"",motion:[]}}):(x.name||x.cell.chrom));
+    function lanes(sh,p,svg){const vb=svg.getAttribute("viewBox").split(" ").map(Number),W=vb[2];let y=vb[1]+vb[3]+6;const X=t=>sh.at(sh.T(t)),out=[],LH=40;let o="";
+      const lane=(label,items,fill,txt,sub,info)=>{o+=`<text x="8" y="${y+16}" font-size="12" fill="#555" font-weight="700">${label}</text><line x1="96" y1="${y+LH}" x2="${W-5}" y2="${y+LH}" stroke="#ddd"/>`;
+        if(!items.length)o+=`<text x="104" y="${y+22}" font-size="12" fill="#999" font-style="italic">nothing found</text>`;
+        items.forEach((it,i)=>{const x1=Math.max(96,X(it.a)),x2=Math.max(x1+14,X(it.b)-2),w=x2-x1,k=out.length;out.push(info(it.x));
+          const chars=Math.max(1,Math.floor((w-6)/7)),cut=s=>s.length>chars?s.slice(0,Math.max(1,chars-1))+"…":s,f=typeof fill==="function"?fill(it.x):fill;
+          o+=`<g class="anBox" data-k="${k}"><title>${esc(String(info(it.x)).replace(/<[^>]+>/g,""))}</title><rect x="${x1}" y="${y+3}" width="${w}" height="${LH-6}" rx="4" fill="${f}" stroke="#889" stroke-width="1"/>`+
+            `<text x="${x1+4}" y="${y+18}" font-size="13" font-weight="700" fill="#222">${esc(cut(txt(it.x)))}</text><text x="${x1+4}" y="${y+32}" font-size="11" fill="#444">${esc(cut(sub(it.x)))}</text></g>`});y+=LH+4};
+      const h=p.harmony,f=p.figures;
+      lane("Chords",(h&&h.chords||[]).map(c=>({a:c.t,b:c.e,x:c})),c=>c.kind==="passing"?"#fdf3d8":c.kind==="movement"?"#e9f5e9":"#e4ecff",c=>c.name,c=>[c.rn,c.kind&&c.kind!=="main"?c.kind:""].filter(Boolean).join(" · "),chordInfo);
+      for(const hd of["R","L"])lane(hd==="R"?"Right hand":"Left hand",(f&&f[hd]||[]).map(x=>({a:x.from,b:x.to,x})),hd==="R"?"#f3e8ff":"#e2f6f3",x=>x.name||x.cell.chrom,x=>(x.cell.slots?"slots "+x.cell.slots:x.cell.chrom)+" ×"+x.repeats,x=>figInfo(hd,x));
+      const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.innerHTML=o;svg.appendChild(g);
+      const nh=y+4-vb[1];svg.setAttribute("viewBox",`${vb[0]} ${vb[1]} ${W} ${nh}`);svg.setAttribute("height",nh);return out}
+    function render(){const a=el();if(a.hidden)return;const list=ready();let p=list.find(x=>x.id===sel)||list[list.length-1];
+      const head=`<div class="anHead"><h2>Piece analysis</h2>${list.length?`<select class="anPick">${list.slice(-20).reverse().map(x=>`<option value="${x.id}"${p&&x.id===p.id?" selected":""}>${new Date(x.d).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} · ${x.notes.length} notes</option>`).join("")}</select>`:""}<button type="button" class="anClose" title="Back to Home">✕ Close</button></div>`;
+      if(!p){a.innerHTML=head+`<p class="fpNone">Play something on Home, then pause for 8 seconds: the piece shows up here with its chords and patterns of play under the sheet.</p>`;wire(a);return}
+      sel=p.id;if(!p.time||!p.harmony||!p.figures||p.v!==VERSION){reread(p.id);p=passes().find(x=>x.id===sel)||p}
+      const t=p.time,sh=t&&window.timeRead&&window.sheetRender?timeRead.sheet(passNotes(p),p.ped||[],t):null,h=p.harmony,f=p.figures;
+      const sum=[t&&window.timeRead?"<b>Time:</b> "+esc(timeRead.text(t)):"",h&&h.chords&&h.chords.length?"<b>Lead sheet:</b> "+esc(h.lead)+(h.prog?"<br><b>Progression:</b> "+esc(h.prog):""):"",
+        f&&(f.R.length||f.L.length)?"<b>Patterns of play:</b> "+["R","L"].map(k=>f[k].length?(k==="R"?"RH ":"LH ")+esc(f[k].map(x=>x.name||x.cell.chrom).join(" → ")):"").filter(Boolean).join(" · "):""].filter(Boolean).join("<br>");
+      a.innerHTML=head+`<div class="anSum">${sum||"Nothing read yet."}</div>`+(sh?`<div class="anSheet"><svg></svg></div>`:`<p class="fpNone">The sheet needs a few beats of steady playing to be drawn.</p>`)+
+        `<div class="anInfo">Tap a box under the sheet for everything the app read there.</div><div class="anKey">Chords: blue = main chord, yellow = passing chord, green = movement within the chord. Purple = right-hand pattern, teal = left-hand pattern. A pattern box spans every note of it.</div>`+
+        (h&&h.chords&&h.chords.length?`<details><summary>Every chord in a list</summary>${h.chords.map(c=>`<div style="margin:2px 0">${chordInfo(c)}</div>`).join("")}</details>`:"")+
+        (f&&(f.R.length||f.L.length)?`<details><summary>Every pattern in a list</summary>${["R","L"].flatMap(k=>f[k].map(x=>`<div style="margin:2px 0">${figInfo(k,x)}</div>`)).join("")}</details>`:"");
+      wire(a);if(!sh)return;const svg=a.querySelector(".anSheet svg");sh.svg=svg;sh.view=a.querySelector(".anSheet");
+      try{sheetRender(sh);const info=lanes(sh,p,svg),box=a.querySelector(".anInfo");
+        svg.querySelectorAll(".anBox").forEach(g=>g.onclick=()=>{svg.querySelectorAll(".anBox.on").forEach(x=>x.classList.remove("on"));g.classList.add("on");box.innerHTML=info[+g.dataset.k]})}
+      catch(e){console.warn("piece analysis",e);a.querySelector(".anSheet").textContent="The sheet couldn't be drawn."}}
+    function wire(a){const c=a.querySelector(".anClose");if(c)c.onclick=close;const s=a.querySelector(".anPick");if(s)s.onchange=()=>{sel=s.value;picked=s.selectedIndex>0;render()}}
+    function onKey(e){if(e.key==="Escape")close()}
+    function open(id){sel=id||null;picked=!!id;const a=el();a.hidden=false;document.body.style.overflow="hidden";addEventListener("keydown",onKey);render()}
+    function close(){const a=el();a.hidden=true;document.body.style.overflow="";removeEventListener("keydown",onKey)}
+    /* a new piece while the page is open: show it */
+    function update(){const a=document.getElementById("fpAna");if(a&&!a.hidden&&!picked){sel=null;render()}}
+    return{open,close,render,update,isOpen:()=>{const a=document.getElementById("fpAna");return!!a&&!a.hidden}}})();
   /* the readout lives in the Identification tab of the drawer on Home (Carter, 2026-12-07); older pages: under the chord name */
   function mount(){const names=document.getElementById("fpIdent")||document.getElementById("names");if(!names||document.getElementById("mxRead"))return;
     names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="p"></div><div class="c"></div><div class="v"></div><div class="l"></div><div class="f"></div><div class="h"></div><div class="fg"></div><div class="ps"><a href="#" class="psT" style="color:#8ab">↻ Re-read past playing</a><div class="psL" style="display:none"></div></div></div>`);
@@ -738,6 +782,6 @@ const matrixTag=(()=>{
   function mineHTML(p){const r=mineRead(p);if(!r||(!r.chords.length&&!r.lines.length))return"";const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
     return"<br><small>Matrix: "+esc(r.chords.map(chordText).join(" → "))+(r.lines.length?(r.chords.length?"<br>":"")+esc(r.lines.map(lineText).join("; ")):"")+(r.links.length?" · "+r.links.length+" chord link"+(r.links.length>1?"s":""):"")+(formText(r.form)?"<br>Form: "+esc(formText(r.form)):"")+"</small>"}
 
-  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,settle,end,release,pedal,holdPlays,reset:()=>{clearTimeout(endTimer);buf=[];passage=null;pedNow=0},passages:passes,reread,rereadAll,passNotes,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs};
+  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,settle,end,release,pedal,holdPlays,reset:()=>{clearTimeout(endTimer);buf=[];passage=null;pedNow=0},passages:passes,reread,rereadAll,passNotes,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs,analysis};
 })();
 window.matrixTag=matrixTag;
