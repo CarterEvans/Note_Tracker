@@ -502,3 +502,12 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Known figures page → "All known figures": 📚 Library figures shows each one in the figure code (Alberti Bass = 0 7 4 7, slots 0 2 1 2, from the 1); 🥁 Known rhythms shows rhythm units.
 - [ ] 🔎 Discovered in your playing: after ↻ Re-read all on Home, your patterns of play are listed; ones that are a library figure say "= <name>"; others can be named and saved (group "Discovered").
 - [ ] Sight reading picks the figures you play more often a bit more often.
+
+## 63. Piece analysis page (full page, sheet with lanes under it)
+- [ ] Home: play something, pause 8 s, then tap the new **⛶ Analysis** tab (next to Notation). A full page opens.
+- [ ] Top: time (BPM, time signature, bars), lead sheet, progression, and each hand's patterns of play.
+- [ ] The sheet of the piece, and under it three lanes: Chords (name + Roman numeral; yellow = passing), Right hand, Left hand (pattern name or cell, ×repeats). Each box sits under the notes it belongs to.
+- [ ] Tap a box: the whole reading (code, voicings, role / pattern cell, rhythm, texture) shows under the sheet.
+- [ ] The picker at the top opens older pieces (they get read if they were kept before the chord/figure reading existed).
+- [ ] Play another piece while the page is open: it switches to the new piece (unless you picked an older one).
+- [ ] ✕ Close or Escape goes back to Home. Drawer tabs fit in one row on a wide screen.

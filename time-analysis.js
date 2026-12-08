@@ -164,7 +164,7 @@ const timeRead=(()=>{
     const sh0=ph?m-ph:0,T=t=>Math.max(0,(pos(t)+sh0)*unit),ev=[];
     for(const n of input){if(!n||n.midi==null)continue;const t=T(n.t);ev.push([t,1,n.midi,n.v||70]);if(n.dur!=null)ev.push([Math.max(t+1,T(n.t+n.dur)),0,n.midi])}
     for(const[t,d]of ped||[])ev.push([T(t),2,d?1:0]);ev.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);
-    return{bpm:60000/Q,beats:c?6:m,den:c?8:4,ev,len:ev.length?ev[ev.length-1][0]+Q:Q,pickup:!!ph}}
+    return{bpm:60000/Q,beats:c?6:m,den:c?8:4,ev,len:ev.length?ev[ev.length-1][0]+Q:Q,pickup:!!ph,T}}
   /* how sure the guess is, in words */
   const sure=a=>a.metro?"from the metronome":a.forced?"your choice":a.conf>=1?"fairly sure":a.conf>=.4?"a guess":"a rough guess";
   return{analyse,text,nameOf,groupsOf,snap,valName,sheet,sure};
