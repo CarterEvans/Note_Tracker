@@ -73,7 +73,9 @@ const figures=(()=>{
   const tokens=(E,combo)=>{const[p,r]=combo.split("|");return E.map(e=>e.read.P[p]==null?null:e.read.P[p]+"|"+e.read.R[r]+"|"+e.size)};
   /* every hand's symbols for every combo (also used offline to build the background tables) */
   function tokensOf(input,opt={}){const notes=(input||[]).filter(n=>n&&n.midi!=null);if(!notes.length)return null;const ctx=context(notes,opt),out={};
-    for(const h of[0,1]){const E=eventsOf(notes,h,ctx);out[h?"L":"R"]=Object.fromEntries(combos().map(c=>[c,tokens(E,c)]))}return out}
+    const ev={};for(const h of[0,1]){const E=eventsOf(notes,h,ctx);ev[h?"L":"R"]=E;out[h?"L":"R"]=Object.fromEntries(combos().map(c=>[c,tokens(E,c)]))}
+    /* the events themselves ride along, not enumerable (the background builder only walks the tokens) */
+    Object.defineProperty(out,"events",{value:ev,enumerable:false});return out}
   /* ---------------- 2. finding repeats ---------------- */
   /* every run of tokens that turns up MIN_REPEATS+ times (overlaps allowed), only the maximal ones */
   function repeats(T,minT=1){const n=T.length,found=[];let groups=new Map();
