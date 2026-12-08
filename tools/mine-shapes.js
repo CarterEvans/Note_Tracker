@@ -70,9 +70,9 @@ const spell=ch=>(ch||"").replace(/\[([^\]]*)\]/g,(m,a)=>a.split(" ").map(Number)
 const parse=k=>{const[hand,...rest]=k.split("|");const toks=k.slice(2).split(" ").map(t=>t.split("|"));return{hand,toks}};
 for(const style of Object.keys(count.by)){const min=Math.min(MIN,Math.ceil(count.by[style]*.25));
   let L=Object.entries(keys).filter(([k,g])=>k.startsWith(style+"\u0002")&&g.pieces>=min).map(([k,g])=>({k:k.split("\u0002")[1],...g}));
-  /* the longest shapes: a shorter one goes when a longer one containing it is in at least 80% as many pieces */
+  /* the longest shapes: a shorter one goes when a longer one containing it is in at least 95% as many pieces (nearly always together) */
   const by=new Map(L.map(x=>[x.k,x]));const inner=k=>{const[h,...r]=[k.slice(0,1),...k.slice(2).split(" ")];return r};
-  for(const x of L){const t=inner(x.k);if(t.length<4)continue;for(const cut of[t.slice(1),t.slice(0,-1)]){const head=cut[0];const kk=x.k[0]+"|"+["·"+head.slice(head.indexOf("|")),...cut.slice(1)].join(" ");const y=by.get(kk);if(y&&x.pieces>=.8*y.pieces)y.drop=true}}
+  for(const x of L){const t=inner(x.k);if(t.length<4)continue;for(const cut of[t.slice(1),t.slice(0,-1)]){const head=cut[0];const kk=x.k[0]+"|"+["·"+head.slice(head.indexOf("|")),...cut.slice(1)].join(" ");const y=by.get(kk);if(y&&x.pieces>=.95*y.pieces)y.drop=true}}
   /* rotations of one cycle (same notes started at another point) are one figure: keep the one in most pieces */
   L=L.filter(x=>!x.drop).sort((a,b)=>b.pieces-a.pieces||b.k.length-a.k.length);const rot=new Set(),keep=[];
   for(const x of L){const ex=x.ex.split(" ");if(rot.has(x.k[0]+"|"+x.ex))continue;keep.push(x);
