@@ -7,8 +7,10 @@ const music=(()=>{
     window.practice&&practice.close();current=null;$("lib").hidden=false;$("song").hidden=true;
     const box=$("libList");box.innerHTML=library.list().length?"":"No pieces yet. Import a MusicXML file.";
     for(const p of library.list()){const d=document.createElement("div");d.className="row";
-      d.innerHTML=`<button class="main">${esc(p.name)}<small>${esc(status(p))}</small></button><button class="ren">Rename</button><button class="del">Delete</button>`;
+      d.innerHTML=`<button class="main">${esc(p.name)}<small>${esc(status(p))}</small></button><button class="fig" title="Read the written music for its chords and figures (patterns of play), shown on the Analysis page">🔍 Figures</button><button class="ren">Rename</button><button class="del">Delete</button>`;
       d.querySelector(".main").onclick=()=>open(p);
+      d.querySelector(".fig").onclick=()=>{$("libMsg").textContent="Reading "+p.name+"…";setTimeout(()=>{let id=null;try{id=matrixTag.scorePiece(p)}catch(e){console.warn("score figures",e)}
+        $("libMsg").textContent=id?"":"Couldn't read figures from this piece.";if(id&&matrixTag.analysis)matrixTag.analysis.open(id)},30)};
       d.querySelector(".ren").onclick=async()=>{const n=prompt("New name",p.name);if(n&&n.trim()){await library.rename(p,n.trim());showList()}};
       d.querySelector(".del").onclick=async()=>{if(confirm('Delete "'+p.name+'" from your library?')){await library.remove(p);showList()}};
       box.appendChild(d)}
