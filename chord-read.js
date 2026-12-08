@@ -70,7 +70,12 @@ const chordRead=(()=>{
     /* a left-hand broken chord or arpeggio: 3+ single notes in a row, each a leap (a 3rd up to an octave); one pass = one
        direction. Every note of a pass sounds for the whole pass, and the pass's lowest note is its bass */
     const passes=[];{const S=groups[1].filter(g=>g.ns.length===1);let run=[];
-      const flush=()=>{if(run.length>=3){let cur=[run[0]],dir=0;for(let k=1;k<run.length;k++){const d=Math.sign(run[k].ns[0].midi-run[k-1].ns[0].midi);if(dir&&d!==dir){if(cur.length>=2)passes.push(cur);cur=[run[k-1]]}dir=d;cur.push(run[k])}if(cur.length>=2)passes.push(cur)}run=[]};
+      /* a figure that repeats its shape (Alberti C G E G, B G D G…: the order of its notes from low to high) is pooled one
+         shape at a time; otherwise one pass = one direction */
+      const shape=ch=>{const m=ch.map(g=>g.ns[0].midi),u=[...new Set(m)].sort((x,y)=>x-y);return m.map(x=>u.indexOf(x)).join(",")};
+      const periodic=()=>{for(let p=3;p<=8;p++){if(run.length<p*2)break;const ch=[];for(let i=0;i+p<=run.length;i+=p)ch.push(run.slice(i,i+p));const s0=shape(ch[0]);if(new Set(ch[0].map(g=>g.ns[0].midi%12)).size<3)continue;
+          if(ch.filter(c=>shape(c)===s0).length>=ch.length*.75){for(let i=0;i<run.length;i+=p){const c=run.slice(i,i+p);if(c.length>=2)passes.push(c)}return true}}return false};
+      const flush=()=>{if(run.length>=3&&!periodic()){let cur=[run[0]],dir=0;for(let k=1;k<run.length;k++){const d=Math.sign(run[k].ns[0].midi-run[k-1].ns[0].midi);if(dir&&d!==dir){if(cur.length>=2)passes.push(cur);cur=[run[k-1]]}dir=d;cur.push(run[k])}if(cur.length>=2)passes.push(cur)}run=[]};
       for(let k=0;k<S.length;k++){const p=run[run.length-1];if(p){const d=Math.abs(S[k].ns[0].midi-p.ns[0].midi);if(!(d>=3&&d<=12&&S[k].t-p.t<beatAt(p.t)*4)){flush()}}run.push(S[k])}flush()}
     for(const ps of passes){const ns=ps.map(g=>g.ns[0]),a=ns[0].t,b=Math.max(...ns.map(n=>n.end)),lo=Math.min(...ns.map(n=>n.midi));for(const n of ns){n.pool={a,b,lo,ns}}}
     return{notes,groups,passes}}
