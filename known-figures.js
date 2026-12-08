@@ -30,12 +30,25 @@ const knownFigures=(()=>{
   /* ---------------- discovered in your playing ---------------- */
   /* every stretch from the kept pieces, grouped by hand + chord reading (or chromatic cell) + rhythm */
   function discovered(){const ps=window.matrixTag&&matrixTag.passages?matrixTag.passages():[],g=new Map();
-    for(const p of ps){const f=p.figures;if(!f)continue;for(const h of["R","L"])for(const x of f[h]||[]){const key=h+"|"+(x.cell.slots||x.cell.chrom)+"|"+x.cell.rhythm;
-      const o=g.get(key)||{hand:h,cell:x.cell,name:x.name,count:0,pieces:new Set(),last:0};o.count++;o.pieces.add(p.id);o.last=Math.max(o.last,p.d||0);g.set(key,o)}}
-    return[...g.values()].map(o=>({...o,pieces:o.pieces.size,known:match(o)})).sort((a,b)=>b.pieces-a.pieces||b.count-a.count)}
+    /* the same figure in two pieces = the same code on every reading (form, chord slots or cell, rhythm, hand): merged */
+    for(const p of ps){const f=p.figures;if(!f)continue;const list=f.figs?f.figs.map(x=>({...x,h:x.hand})):["R","L"].flatMap(h=>(f[h]||[]).map(x=>({...x,h})));
+      for(const x of list){const h=x.h,key=h+"|"+(x.form||"")+"|"+(x.cell.slots||x.cell.chrom)+"|"+x.cell.rhythm;
+        const o=g.get(key)||{hand:h,cell:x.cell,form:x.form,name:x.name,count:0,pieces:new Set(),last:0};o.count++;o.pieces.add(p.id);o.last=Math.max(o.last,p.d||0);g.set(key,o)}}
+    const H=F()&&F().SET?F().SET.HABIT:3;
+    return[...g.values()].map(o=>({...o,pieces:o.pieces.size,habit:o.pieces.size>=H,known:match(o)})).sort((a,b)=>b.habit-a.habit||b.pieces-a.pieces||b.count-a.count)}
   /* the known figure a discovered cell is (same chord reading, a hand that fits), if any */
   function match(o){const want=o.cell.slots;if(!want)return null;const hand=o.hand==="R"?"right":"left";
     return PL.NOTES.find(p=>(p.hand===hand||p.hand==="any")&&(()=>{const f=figOf(p);return f&&f.slots&&rot(f.slots,want)})())||null}
+  /* the known figure a cycle of played notes is (figures.js): the exact intervals first (your own figures are kept exact), then
+     the chord slots around the cycle. Indexed once, again after the library changes */
+  let IDX=null;
+  const canon=sl=>{const A=sl.split(" ");if(A.some(x=>isNaN(parseInt(x,10))))return null;const out=[];for(let k=0;k<A.length;k++){const r=[...A.slice(k),...A.slice(0,k)].map(x=>parseInt(x,10)),m=r[0];out.push(r.map(y=>y-m).join(" "))}return out.sort()[0]};
+  function index(){if(IDX)return IDX;IDX={chrom:new Map(),slots:new Map()};for(const p of PL.NOTES){const f=figOf(p);if(!f||f.notes<2)continue;const hs=p.hand==="any"?["R","L"]:[p.hand==="right"?"R":"L"];
+      for(const h of hs){const k1=h+"|"+f.chrom;if(!IDX.chrom.has(k1)||p.mine)IDX.chrom.set(k1,p);if(f.slots&&!/\[/.test(f.chrom)){const c=canon(f.slots);if(c){const k2=h+"|"+c;if(!IDX.slots.has(k2)||p.mine)IDX.slots.set(k2,p)}}}}
+    return IDX}
+  function matchCell(cell,h){if(!cell)return null;const I=index();let p=I.chrom.get(h+"|"+cell.chrom);
+    if(!p&&cell.slots&&!/\[/.test(cell.chrom)){const c=canon(cell.slots);if(c&&c.split(" ").length>=3)p=I.slots.get(h+"|"+c)}
+    return p?{id:p.id,name:p.path[p.path.length-1],family:p.path[0]}:null}
   /* the same cell started at another point of its cycle still counts (0 2 1 2 = 1 2 0 2 shifted) */
   const rot=(a,b)=>{if(a===b)return true;const A=a.split(" "),B=b.split(" ");if(A.length!==B.length)return false;
     const n=x=>{const v=x.map(s=>parseInt(s,10));if(v.some(isNaN))return null;const m=v[0];return v.map(y=>y-m).join(" ")};
@@ -57,7 +70,7 @@ const knownFigures=(()=>{
   function mount(){const page=document.getElementById("mypatpage");if(!page||document.getElementById("kf-box"))return;
     page.insertAdjacentHTML("beforeend",`<div id="kf-box" style="text-align:left;margin-top:14px"><h3>All known figures</h3>
 <p style="color:#aaa;font-size:13px">Each figure in the figure code: the cell in semitones from its first note, its chord reading (chord slots) and the chord tone it starts on, worked out over a C major chord.</p>
-<details id="kf-disc"><summary>🔎 Discovered in your playing</summary><div class="kfb"></div></details>
+<details id="kf-disc"><summary>🔎 Discovered in your playing (habits first: a figure in 3 or more pieces)</summary><div class="kfb"></div></details>
 <details id="kf-lib"><summary>📚 Library figures</summary><div class="kfb"></div></details>
 <details id="kf-rhy"><summary>🥁 Known rhythms</summary><div class="kfb"></div></details></div>`);
     const box=id=>document.querySelector("#"+id+" .kfb");
@@ -67,12 +80,13 @@ const knownFigures=(()=>{
     document.getElementById("kf-rhy").addEventListener("toggle",e=>{if(!e.target.open)return;
       box("kf-rhy").innerHTML=PL.RHYTHMS.map(r=>`<div style="margin:2px 0 2px 12px">${esc(r.path.join(" › "))} · <code>${esc(unitsOf(r.code)||r.code)}</code>${r.genres?" · "+esc(r.genres.join(", ")):""}</div>`).join("")+"<p style='color:#aaa;font-size:12px'>Any figure can keep its usual rhythm or be crossed with any of these in Sight reading.</p>"});
     function drawDisc(){const D=discovered();
-      box("kf-disc").innerHTML=D.length?D.slice(0,60).map((d,i)=>`<div style="margin:3px 0 3px 12px">${d.hand==="R"?"RH":"LH"} · ${d.name?"<b>"+esc(d.name)+"</b> · ":""}<code>${esc(figText(d.cell))}</code> · <code>${esc(d.cell.rhythm.replace(/\/\d+/g,""))}</code> · in ${d.pieces} piece${d.pieces>1?"s":""}${d.known?` · = <i>${esc(d.known.path.slice(-1)[0])}</i> (${esc(d.known.path[0])})`:codeOf(d.cell)?` <input type="text" data-kfn="${i}" placeholder="name it" maxlength="80" style="width:12em"> <button data-kfs="${i}">Save as a known figure</button>`:""}</div>`).join("")
+      box("kf-disc").innerHTML=D.length?D.slice(0,60).map((d,i)=>`<div style="margin:3px 0 3px 12px">${d.hand==="R"?"RH":"LH"} · ${d.name?"<b>"+esc(d.name)+"</b> · ":""}${d.habit?'<b style="color:#ffd27a">habit</b> · ':""}${d.form?esc(d.form)+" · ":""}<code>${esc(figText(d.cell))}</code> · <code>${esc(d.cell.rhythm.replace(/\/\d+/g,""))}</code> · in ${d.pieces} piece${d.pieces>1?"s":""}${d.known?` · = <i>${esc(d.known.path.slice(-1)[0])}</i> (${esc(d.known.path[0])})`:codeOf(d.cell)?` <input type="text" data-kfn="${i}" placeholder="name it" maxlength="80" style="width:12em"> <button data-kfs="${i}">Save as a known figure</button>`:""}</div>`).join("")
         :"<i>Nothing yet. Play a piece on Home (it's read 8 s after you stop), or use ↻ Re-read past playing there to read your older playing.</i>";
       box("kf-disc").querySelectorAll("[data-kfs]").forEach(b=>b.onclick=()=>{const d=D[+b.dataset.kfs],inp=box("kf-disc").querySelector(`[data-kfn="${b.dataset.kfs}"]`),nm=inp&&inp.value.trim();
         if(!nm){if(inp)inp.focus();return}const p=nameIt(d,nm);b.textContent=p?"Saved ✓":"Couldn't save";b.disabled=true;playCache=null})}
-    addEventListener("patternlib-change",()=>{playCache=null;if(document.getElementById("kf-disc").open)drawDisc()})}
+    addEventListener("patternlib-change",()=>{playCache=null;IDX=null;if(document.getElementById("kf-disc").open)drawDisc()})}
+  addEventListener("patternlib-change",()=>{IDX=null});
   if(document.readyState==="loading")addEventListener("DOMContentLoaded",mount);else mount();
-  return{figOf,figText,unitsOf,discovered,match,weight,codeOf,nameIt};
+  return{figOf,figText,unitsOf,discovered,match,matchCell,weight,codeOf,nameIt};
 })();
 window.knownFigures=knownFigures;

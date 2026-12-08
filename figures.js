@@ -1,127 +1,228 @@
-/* ---- Figures: patterns of play (Carter's spec "Free play: what gets measured and recorded", decided 2026-12-08) ----
-   Runs once a piece is over, after the chords (chord-read.js). Each hand's playing is read note by note; every note (a
-   "cell", keys struck together in one hand count as one) is measured many ways (Conklin's multiple viewpoints):
-     key(s), semitones from the previous note, chord slot (the note's place on the chord-tone ladder of the chord in force,
-     or the nearest slot ± semitones), scale degree, direction, rhythm unit + place in the beat ("fast" under FAST ms),
-     how long it's held, velocity, hand, which notes sound with it.
-   A pattern is a run of cells that repeats in a LINKED reading: chord slot + rhythm, semitones + rhythm, or
-   direction + rhythm (velocity, hand and length held only describe a pattern). At least MIN_NOTES notes, at least
-   MIN_REPEATS times in the piece (overlapping repeats count, so one straight sweep counts), maximal patterns only.
-   Each hand is then split into stretches, each labelled with its pattern of play: the cell (the smallest unit the hand
-   repeats) stored chromatic (semitones from its first note + the chord tone it starts on), its chord reading
-   ("0 2 1 2" = Alberti), rhythm units, how many times it repeats, the span, a name when one is known, and a short
-   texture summary (Couturier, Bigo & Levé 2022: melody / harmony / static layer; together, parallel, oscillating,
-   scale, sustained).
-   Not here yet: the background check against the Bach chorales across all playing; Known figures (next step). */
+/* ---- Figures: patterns of play, second build (Carter's "Build plan: first figures build", approved 2026-12-08) ----
+   Spec: "How Conklin finds patterns (and how figures.js compares)", sections "Viewpoints for every note", "Viewpoint rules",
+   "Finding figures vs relating figures" and "Build plan". Runs once a piece is over, after the chords (chord-read.js).
+   FINDING (note by note, per hand). Keys one hand strikes within SAME ms (chained, at most SAME_SPAN) are one event. Each event
+   is read many ways; the search joins ONE pitch reading + ONE rhythm reading + how many notes are struck together:
+     pitch:  semitones · scale steps (on the piece's own scale ladder; semitones when a note is outside it) · chord slot
+             (single notes: steps on the chord-tone ladder of each note's OWN chord, so a figure carries across chord
+             changes; notes struck together: which chord tones they are, "{1 3 5 7}") · scale degree · contour
+     rhythm: note value · place in the beat · longer / shorter / same (±SAME_LEN)
+   A figure is a run of events that repeats: at least MIN_NOTES notes per cycle, at least MIN_REPEATS cycles in the piece; the
+   longest repeat sets how far it runs. One odd note inside does not break it (marked "?"). A new figure must pass the chance
+   test: CHANCE_X times what chance predicts and p < CHANCE_P (chance from the piano background tables when loaded,
+   figure-background.js, else from the piece's own symbol counts). Known figures skip the test.
+   LABELLING: the figure covering more notes wins overlapping notes; for the same notes, the known figure, then the shorter
+   cycle, then the most specific reading. A cycle starts on a chord change or a strong beat. Parts are only brackets inside a figure's cycle, and
+   only when the part is a known figure or a whole figure elsewhere in the piece.
+   RELATING: every figure gets layer codes (progression, chord length, voicing, form, rhythm, key, hand); figures sharing
+   layers are linked (the shared layers are their parent figure).
+   Not here yet (spec): misplay points, non-chord tone types, per-note roman numerals, markers, style guessing, MGDP. */
 const figures=(()=>{
   /* starting values (values doc) */
-  const SET={FAST:120,MIN_NOTES:3,MIN_REPEATS:2,MAX_LEN:32,SAME:50};
-  const PCN=["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"],MAJ=[0,2,4,5,7,9,11];
-  const DEGN={0:"1",1:"♭2",2:"2",3:"♭3",4:"3",5:"4",6:"♯4",7:"5",8:"♭6",9:"6",10:"♭7",11:"7"};
+  const SET={FAST:120,MIN_NOTES:3,MIN_REPEATS:2,MAX_LEN:32,SAME:25,SAME_SPAN:75,SAME_LEN:.2,CHANCE_X:3,CHANCE_P:.01,HABIT:3,CANDS:40};
+  const P_READ=["semi","step","slot","deg","contour"],R_READ=["dur","place","lss"];
+  const SPEC={semi:5,step:4,slot:3,deg:2,contour:1,dur:3,place:2,lss:1};
+  const P_NAME={semi:"semitones",step:"scale steps",slot:"chord slots",deg:"scale degrees",contour:"contour"},R_NAME={dur:"note values",place:"place in the beat",lss:"longer/shorter"};
   const VALS=[[4,"w"],[3,"h."],[2,"h"],[1.5,"q."],[1,"q"],[.75,"e."],[2/3,"q3"],[.5,"e"],[1/3,"e3"],[.25,"s"]];
   const valOf=b=>{const[v,n]=VALS.reduce((a,x)=>Math.abs(x[0]-b)<Math.abs(a[0]-b)?x:a);return Math.abs(v-b)<=Math.max(.08,v*.2)?n:"~"};
   const SIX=[[0,"1"],[.25,"e"],[.5,"&"],[.75,"a"]],TRI=[[0,"1"],[1/3,"la"],[2/3,"li"]];
   const placeOf=f=>{const near=g=>g.reduce((a,x)=>Math.abs(x[0]-f)<Math.abs(a[0]-f)?x:a);const s=near(SIX),t=near(TRI);return Math.abs(t[0]-f)+.02<Math.abs(s[0]-f)?t[1]:Math.abs(s[0]-f)<=.1||f>.9?(f>.9?"1":s[1]):"~"};
   const sgn=x=>x>0?"+":x<0?"−":"0";
-  /* ---------------- each hand's cells ---------------- */
-  function cellsOf(notes,hand,ctx){const ns=notes.filter(n=>(n.left?1:0)===hand).sort((a,b)=>a.t-b.t||a.midi-b.midi),G=[];
-    for(const n of ns){const g=G[G.length-1];if(g&&n.t-g.last<=SET.SAME&&n.t-g.t<=SET.SAME*3){g.ns.push(n);g.last=n.t}else G.push({t:n.t,last:n.t,ns:[n]})}
-    return G.map((g,i)=>{const ms=g.ns.map(n=>n.midi).sort((a,b)=>a-b),main=hand?ms[0]:ms[ms.length-1],dur=Math.max(...g.ns.map(n=>n.dur||0)),nx=G[i+1];
-      const ioi=nx?nx.t-g.t:dur||ctx.beatAt(g.t);const beat=ctx.beatAt(g.t),pos=ctx.posAt(g.t);
-      const rhy=ioi<SET.FAST?"fast":valOf(ioi/beat)+"@"+placeOf(((pos%1)+1)%1);
-      const ch=ctx.chordAt(g.t),key=ctx.key;
-      return{t:Math.round(g.t),ms,main,size:new Set(ms.map(m=>m%12)).size,dur:Math.round(dur),ioi:Math.round(ioi),v:Math.max(...g.ns.map(n=>n.v||0)),hand:hand?"L":"R",rhy,
-        deg:key!=null?DEGN[((main-key)%12+12)%12]:null,chord:ch,with:ctx.sounding(g.t,g.ns).map(m=>m)}})}
-  /* the chord-tone ladder of a chord: the nearest slot of a key and how far off it is ("2", or "1−1" = a half step below slot 1) */
-  function slotOf(m,ch){if(!ch)return null;const tones=ch.tones;let best=null;for(let d=0;d<=6&&!best;d++)for(const s of[-1,1]){const k=m+d*s;if(tones.includes(((k%12)+12)%12)){best={k,off:m-k};break}}
+  const mod=(a,b)=>((a%b)+b)%b;
+  /* ---------------- the chord-tone ladder ---------------- */
+  /* the nearest chord-tone key of a key and how far off it is; the slot counts chord-tone keys from A0 */
+  function slotOf(m,ch){if(!ch)return null;const tones=ch.tones;let best=null;for(let d=0;d<=6&&!best;d++)for(const s of[-1,1]){const k=m+d*s;if(tones.includes(mod(k,12))){best={k,off:m-k};break}}
     if(!best)return null;let slot=0;for(let x=21;x<best.k;x++)if(tones.includes(x%12))slot++;return{slot,off:best.off}}
   const slotTxt=(s,base)=>s?String(s.slot-base)+(s.off?(s.off>0?"+":"−")+Math.abs(s.off):""):"?";
-  /* the linked readings, one token per cell from the second on (how it got there from the previous cell + the previous cell's rhythm and size) */
-  function views(C){const V={slot:[],semi:[],dir:[]};
-    for(let i=1;i<C.length;i++){const a=C[i-1],b=C[i],r=a.rhy+"/"+a.size,d=b.main-a.main;
-      const ch=b.chord||a.chord,sa=slotOf(a.main,ch),sb=slotOf(b.main,ch);
-      V.slot.push((sa&&sb?(sb.slot-sa.slot)+(sb.off?"o"+sb.off:"")+(sa.off?"f"+sa.off:""):"?"+d)+"|"+r);
-      V.semi.push(d+"|"+r);V.dir.push(sgn(d)+"|"+r)}
-    return V}
-  /* ---------------- finding patterns ---------------- */
-  /* every run of tokens (2+ tokens = 3+ notes) that turns up MIN_REPEATS+ times (overlaps allowed), only the maximal ones:
-     a pattern is dropped when one a token longer has as many repeats at the same places */
-  function repeats(T){const n=T.length,minT=SET.MIN_NOTES-1,found=[];let groups=new Map();
-    for(let i=0;i+minT<=n;i++){const k=T.slice(i,i+minT).join(" ");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i)}
+  /* ---------------- 1. events and their readings ---------------- */
+  function context(notes,opt){
+    const tm=opt.time&&opt.time.beats&&opt.time.beats.length>=2?opt.time:null,P0=60000/(opt.bpm||(tm&&tm.bpm)||90),B=tm?tm.beats:null;
+    const idx=t=>{let lo=0,hi=B.length-1;if(t<=B[0])return 0;if(t>=B[hi])return hi-1;while(hi-lo>1){const m=(lo+hi)>>1;if(B[m]<=t)lo=m;else hi=m}return lo};
+    const beatAt=t=>B?Math.max(1,B[Math.min(idx(t)+1,B.length-1)]-B[idx(t)])||P0:P0;
+    const t0=notes.length?notes[0].t:0,posAt=t=>{if(!B)return(t-t0)/P0;const k=idx(t);return k+(t-B[k])/beatAt(t)};
+    const meter=tm?(tm.sig==="6/8"?6:tm.meter||4):4,pick=tm?tm.pickup||0:0;
+    const bar=t=>{const p=posAt(t),k=Math.round(p);return Math.abs(p-k)<=.15&&mod(k-pick,meter)===0};
+    const strong=t=>{const p=posAt(t),k=Math.round(p);if(Math.abs(p-k)>.15)return false;const x=mod(k-pick,meter);return x===0||(meter===4&&x===2)||(meter===6&&x===3)};
+    const H=opt.harmony&&opt.harmony.chords||[],T=window.chordRead&&chordRead.TYPES||[];
+    const chords=H.map((c,i)=>{const ty=T.find(y=>y.sym===c.type);return ty?{i,name:c.name,root:c.rootPc,tones:ty.tones.map(q=>(c.rootPc+q.iv)%12),degs:ty.tones.map(q=>q.deg),rn:c.roman,t:c.t,e:c.e,kind:c.kind,voicings:c.voicings}:null});
+    const chordAt=t=>{let c=null;for(let i=0;i<H.length;i++){if(H[i].t<=t+SET.SAME)c=chords[i];else break}return c};
+    const h=opt.harmony||{},key=h.key??opt.keyPc??null,mode=h.mode||"major";
+    const scale=h.scale||(key!=null?(mode==="minor"?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).map(d=>(key+d)%12):null);
+    return{beatAt,posAt,strong,bar,chordAt,chords,key,mode,scale,keyName:h.keyName||null,meter}}
+  /* keys one hand strikes together: within SAME ms of the last one, at most SAME_SPAN after the first */
+  function eventsOf(notes,hand,ctx){const ns=notes.filter(n=>(n.left?1:0)===hand).sort((a,b)=>a.t-b.t||a.midi-b.midi),G=[];
+    for(const n of ns){const g=G[G.length-1];if(g&&n.t-g.last<=SET.SAME&&n.t-g.t<=SET.SAME_SPAN){g.ns.push(n);g.last=n.t}else G.push({t:n.t,last:n.t,ns:[n]})}
+    const sc=ctx.scale,key=ctx.key,rel=sc?sc.map(p=>mod(p-key,12)):null;
+    /* scale steps on the piece's own ladder (7 per octave), null when the key isn't in the scale */
+    const dIdx=m=>{if(!rel)return null;const r=m-key,o=Math.floor(r/12),k=rel.indexOf(mod(r,12));return k<0?null:o*7+k};
+    const degOf=m=>{if(!sc)return null;const pc=mod(m,12),k=sc.indexOf(pc);if(k>=0)return String(k+1);const up=sc.indexOf(mod(pc+1,12)),dn=sc.indexOf(mod(pc-1,12));return up>=0&&!(dn===3)?"♭"+(up+1):dn>=0?"♯"+(dn+1):"?"};
+    const E=G.map(g=>{const ms=[...new Set(g.ns.map(n=>n.midi))].sort((a,b)=>a-b);return{t:Math.round(g.t),ms,main:hand?ms[0]:ms[ms.length-1],size:ms.length,dur:Math.round(Math.max(...g.ns.map(n=>n.dur||0))),v:Math.max(...g.ns.map(n=>n.v||0)),ns:g.ns,hand:hand?"L":"R"}});
+    E.forEach((e,i)=>{const nx=E[i+1],pv=E[i-1];e.ioi=nx?nx.t-e.t:e.dur||ctx.beatAt(e.t);e.beat=ctx.beatAt(e.t);e.pos=ctx.posAt(e.t);e.strong=ctx.strong(e.t);e.bar=ctx.bar(e.t);e.chord=ctx.chordAt(e.t);
+      e.fast=e.ioi<SET.FAST;e.val=e.fast?"fast":valOf(e.ioi/e.beat);e.place=e.fast?"fast":placeOf(mod(e.pos,1));e.rhy=e.fast?"fast":e.val+"@"+e.place;
+      e.chordChange=!pv||(pv.chord&&pv.chord.i)!==(e.chord&&e.chord.i);
+      e.deg=degOf(e.main);
+      const R={dur:e.fast?"fast":e.val,place:e.place,lss:e.fast?"fast":!pv?"·":Math.abs(e.ioi/pv.ioi-1)<=SET.SAME_LEN?"=":e.ioi>pv.ioi?">":"<"};
+      const d=pv?e.main-pv.main:null,da=pv?dIdx(pv.main):null,db=dIdx(e.main);
+      let slot=null;if(e.size>1){slot=e.chord?"{"+[...new Set(e.ms.map(m=>{const k=e.chord.tones.indexOf(m%12);return k<0?"x":e.chord.degs[k]}))].sort().join(" ")+"}":null}
+        else if(pv&&e.chord){const a=slotOf(pv.main,e.chord),b=slotOf(e.main,e.chord);slot=a&&b?(b.slot-a.slot)+(b.off?"o"+b.off:"")+(a.off?"f"+a.off:""):null}else if(!pv)slot="·";
+      const P={semi:pv?String(d):"·",step:!pv?"·":sc?(da!=null&&db!=null?String(db-da):"s"+d):null,slot,deg:e.deg,contour:pv?sgn(d):"·"};
+      e.read={P,R}});
+    return E}
+  /* the symbols the search runs on: one pitch reading + one rhythm reading + notes struck together */
+  const combos=()=>P_READ.flatMap(p=>R_READ.map(r=>p+"|"+r));
+  const tokens=(E,combo)=>{const[p,r]=combo.split("|");return E.map(e=>e.read.P[p]==null?null:e.read.P[p]+"|"+e.read.R[r]+"|"+e.size)};
+  /* every hand's symbols for every combo (also used offline to build the background tables) */
+  function tokensOf(input,opt={}){const notes=(input||[]).filter(n=>n&&n.midi!=null);if(!notes.length)return null;const ctx=context(notes,opt),out={};
+    for(const h of[0,1]){const E=eventsOf(notes,h,ctx);out[h?"L":"R"]=Object.fromEntries(combos().map(c=>[c,tokens(E,c)]))}return out}
+  /* ---------------- 2. finding repeats ---------------- */
+  /* every run of tokens that turns up MIN_REPEATS+ times (overlaps allowed), only the maximal ones */
+  function repeats(T,minT=1){const n=T.length,found=[];let groups=new Map();
+    for(let i=0;i+minT<=n;i++){const s=T.slice(i,i+minT);if(s.includes(null))continue;const k=s.join("\u0001");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(i)}
     let L=minT;while(groups.size&&L<=SET.MAX_LEN){const rep=[...groups].filter(([,s])=>s.length>=SET.MIN_REPEATS);if(!rep.length)break;
       for(const[k,s]of rep)found.push({L,starts:s,key:k});
-      const next=new Map();for(const[,s]of rep)for(const i of s){if(i+L>=n)continue;const k=T.slice(i,i+L+1).join(" ");if(!next.has(k))next.set(k,[]);next.get(k).push(i)}
+      const next=new Map();for(const[,s]of rep)for(const i of s){if(i+L>=n||T[i+L]==null)continue;const k=T.slice(i,i+L+1).join("\u0001");if(!next.has(k))next.set(k,[]);next.get(k).push(i)}
       groups=next;L++}
     const byL=new Map();for(const p of found){if(!byL.has(p.L))byL.set(p.L,[]);byL.get(p.L).push(p)}
     return found.filter(p=>{const longer=byL.get(p.L+1)||[],ss=p.starts.join(",");
       return!longer.some(q=>q.starts.length===p.starts.length&&(q.starts.join(",")===ss||q.starts.map(x=>x+1).join(",")===ss))})}
   /* the smallest unit a token run repeats (its period) */
   const periodOf=T=>{for(let p=1;p<=T.length/2;p++){let ok=true;for(let i=p;i<T.length&&ok;i++)if(T[i]!==T[i-p])ok=false;if(ok)return p}return T.length};
-  /* ---------------- names over the codes ---------------- */
-  function nameOf(cell,C,s,e){const ints=[];for(let i=s+1;i<=e;i++)ints.push(C[i].main-C[i-1].main);const fast=C.slice(s,e).every(c=>c.rhy==="fast");
-    const abs=ints.map(Math.abs),alt=ints.every((d,i)=>!i||Math.sign(d)===-Math.sign(ints[i-1]));
+  /* readings that measure a move from the note before: one wrong note changes two symbols */
+  const MOVE={semi:1,step:1,contour:1,slot:1,deg:0};
+  /* every place the cell runs: a run follows the cell around its cycle; one odd note (two symbols for a move reading) is let
+     through when two whole cycles came before it and a whole cycle follows it. A run that isn't periodic (one cycle) must start at the cell's start */
+  /* the first note of a hand has no move before it ("·"): it fits any move */
+  const fit=(t,c)=>{if(t===c)return true;if(t==null||c==null||t.indexOf("·")<0)return false;const a=t.split("|"),b=c.split("|");return a.length===b.length&&a.every((x,i)=>x==="·"||x===b[i])};
+  function runsOf(T,cell,moveRead){const p=cell.length,n=T.length,runs=[],gap=moveRead?2:1;let j=0;
+    while(j<n){let r=-1;for(let q=0;q<p&&r<0;q++){let ok=true;for(let k=0;k<p&&ok;k++)if(!fit(T[j+k],cell[(q+k)%p]))ok=false;if(ok)r=q}
+      if(r<0){j++;continue}
+      let k=j+p,odd=[],lastOdd=-1e9;
+      for(;;){if(k<n&&fit(T[k],cell[(r+k-j)%p])){k++;continue}
+        /* an odd note: a short mismatch followed by a whole cycle back in step */
+        let fixed=false;for(let g=1;g<=gap&&!fixed;g++){if(k+g+p>n||k-lastOdd<p+gap||k-j<2*p)break;let ok=true;for(let x=0;x<p&&ok;x++)if(!fit(T[k+g+x],cell[(r+k+g+x-j)%p]))ok=false;if(ok){odd.push(k);lastOdd=k;k=k+g+p;fixed=true}}
+        if(!fixed)break}
+      const len=k-j;if(len>=2*p||r===0)runs.push({s:j,e:k-1,phase:r,odd});j=k}
+    return runs}
+  /* ---------------- 3. chance ---------------- */
+  const lgam=x=>{const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,.001208650973866179,-5395239384953e-18];let y=x,t=x+5.5;t-=(x+.5)*Math.log(t);let s=1.000000000190015;for(const k of c)s+=k/++y;return-t+Math.log(2.5066282746310005*s/x)};
+  /* P(X >= k) for X ~ Binomial(N, q) */
+  function tail(N,q,k){if(k<=0)return 1;if(q<=0)return 0;if(q>=1)return 1;let s=0;for(let i=k;i<=N;i++){const l=lgam(N+1)-lgam(i+1)-lgam(N-i+1)+i*Math.log(q)+(N-i)*Math.log(1-q);s+=Math.exp(l);if(i>k+50&&Math.exp(l)<1e-12)break}return Math.min(1,s)}
+  /* the chance of a run of symbols: the background tables (first order, smoothed) when loaded, else the piece's own counts */
+  function chanceOf(cell,T,bg){if(bg&&bg.n){const V=Math.max(50,bg.v||0),u=x=>((bg.uni[x]||0)+.5)/(bg.n+.5*V),b=(a,x)=>{const ca=bg.uni[a]||0;return((bg.bi[a+" "+x]||0)+.5*u(x)*V/10)/(ca+.5*V/10)};
+      let p=u(cell[0]);for(let i=1;i<cell.length;i++)p*=b(cell[i-1],cell[i]);return p}
+    const cnt=new Map();let n=0;for(const x of T)if(x!=null){cnt.set(x,(cnt.get(x)||0)+1);n++}let p=1;for(const x of cell)p*=(cnt.get(x)||0)/Math.max(1,n);return p}
+  /* ---------------- 4. the whole piece ---------------- */
+  /* notes [{t,midi,dur,v,left}], opt {time (time analysis), harmony (chordRead result), keyPc, bpm} */
+  function analyse(input,opt={}){const notes=(input||[]).filter(n=>n&&n.midi!=null).map(n=>({...n}));if(notes.length<SET.MIN_NOTES)return null;
+    const ctx=context(notes,opt),BG=opt.background!==undefined?opt.background:window.figureBackground||null,KF=window.knownFigures||null;
+    const hands={},all={},figs=[];
+    for(const hand of[0,1])all[hand?"L":"R"]=eventsOf(notes,hand,ctx);
+    for(const h of["R","L"]){const E=all[h],n=E.length,C=[];if(n<2){hands[h]={events:n,figures:[],stretches:[]};continue}
+      /* candidate cells from every reading: the maximal repeats, cut down to their cycle (3+ notes) */
+      for(const combo of combos()){const T=tokens(E,combo);if(T.every(x=>x==null))continue;const seen=new Map();
+        for(const p of repeats(T)){const toks=p.key.split("\u0001");let per=periodOf(toks),cell=toks.slice(0,per);
+          const notesIn=c=>c.reduce((s,x)=>s+(+x.split("|")[2]||1),0);while(notesIn(cell)<SET.MIN_NOTES&&cell.length<SET.MAX_LEN)cell=cell.concat(toks.slice(0,per));
+          /* one key per cycle, whatever note it starts on */
+          const k=cell.map((_,q)=>cell.slice(q).concat(cell.slice(0,q)).join("\u0001")).sort()[0];const o=seen.get(k);if(!o||p.L*p.starts.length>o.w)seen.set(k,{cell,w:p.L*p.starts.length})}
+        const pick=[...seen.values()].sort((a,b)=>b.w-a.w).slice(0,SET.CANDS);
+        for(const{cell}of pick){const[pr,rr]=combo.split("|"),runs=runsOf(T,cell,MOVE[pr]);
+          const cycles=runs.reduce((s,r)=>s+Math.floor((r.e-r.s+1)/cell.length),0);if(cycles<SET.MIN_REPEATS)continue;
+          const cover=runs.reduce((s,r)=>s+r.e-r.s+1,0);
+          /* is it a known figure (the cell's notes, either the exact intervals or the chord slots around its cycle)? */
+          const r0=runs[0],ev=E.slice(r0.s,r0.s+cell.length);const known=KF&&KF.matchCell?KF.matchCell(cellOf(ev),h):null;
+          let chance=null;if(!known){const N=Math.max(1,n-cell.length+1),q=chanceOf(cell,T,BG&&BG.t&&BG.t[h+":"+combo]),exp=N*q;
+            chance={expected:Math.round(exp*1000)/1000,p:tail(N,q,cycles)};if(!(cycles>=SET.CHANCE_X*exp&&chance.p<SET.CHANCE_P))continue}
+          C.push({h,combo,pr,rr,cell,runs,cycles,cover,known,chance,T})}}
+      /* labelling: the figure covering more notes wins overlapping notes; then a known figure; then the most specific reading */
+      C.sort((a,b)=>b.cover-a.cover||(!!b.known-!!a.known)||a.cell.length-b.cell.length||(SPEC[b.pr]*10+SPEC[b.rr])-(SPEC[a.pr]*10+SPEC[a.rr]));
+      const owner=new Array(n).fill(null),kept=[];
+      for(const c of C){const p=c.cell.length,runs=[];
+        for(const r of c.runs){let a=r.s;for(let i=r.s;i<=r.e+1;i++){if(i>r.e||owner[i]){if(i-a>=p)runs.push({s:a,e:i-1,phase:mod(r.phase+(a-r.s),p),odd:r.odd.filter(x=>x>=a&&x<i)});a=i+1}}}
+        const cycles=runs.reduce((s,r)=>s+Math.floor((r.e-r.s+1)/p),0);if(cycles<SET.MIN_REPEATS)continue;
+        const f={...c,runs,cycles,id:figs.length+kept.length};for(const r of runs)for(let i=r.s;i<=r.e;i++)owner[i]=f;kept.push(f)}
+      kept.sort((a,b)=>a.runs[0].s-b.runs[0].s);
+      for(const f of kept){describe(f,E,ctx);figs.push(f)}
+      hands[h]={events:n,figures:kept};if(opt.debug)hands[h].cands=C.map(c=>[c.combo,c.cell.join(" "),c.cover,c.cycles,c.runs.map(r=>[r.s,r.e]),c.chance,c.known&&c.known.name])}
+    /* parts: a known figure or another whole figure inside one cycle (brackets only) */
+    for(const f of figs)f.parts=partsOf(f,figs,all[f.h],KF);
+    figs.forEach((f,i)=>f.id=i);
+    /* relating: figures that share layers */
+    const rotEq=(a,b)=>{if(a===b)return true;const A=a.split(" "),B=b.split(" ");if(A.length!==B.length)return false;for(let k=1;k<A.length;k++)if(A.slice(k).concat(A.slice(0,k)).join(" ")===b)return true;return false};
+    const same=(k,x,y)=>x&&y&&(k==="prog"||k==="len"?rotEq(x,y):x===y);
+    const links=[];for(let i=0;i<figs.length;i++)for(let j=i+1;j<figs.length;j++){const sh=LAYERS.filter(k=>k!=="key"&&k!=="hand"&&same(k,figs[i].layers[k],figs[j].layers[k]));if(sh.length>=2||sh.includes("prog")&&sh.length>=1&&figs[i].h!==figs[j].h)links.push({a:i,b:j,shared:sh})}
+    for(const h of["R","L"])if(hands[h].figures)hands[h].stretches=hands[h].figures.flatMap(f=>f.runs.map(r=>stretchOf(f,r,all[h])));
+    const cells={};for(const h of["R","L"])cells[h]=all[h].map(e=>({t:e.t,ms:e.ms,rhy:e.rhy,deg:e.deg,size:e.size,read:e.read.P}));
+    return{v:2,hands,figures:figs.map(slimFig),links,cells,key:ctx.keyName,set:{...SET},background:BG?BG.name||"tables":"this piece"}}
+  /* a cycle's notes in the figure code: semitones from its first note (keys together in brackets), its chord slots from the
+     chord tone it starts on, its rhythm units */
+  function cellOf(ev){const first=ev[0],ch=first.chord,base=slotOf(first.main,ch);
+    const chrom=ev.map(e=>e.ms.length>1?"["+e.ms.map(m=>m-first.main).join(" ")+"]":String(e.main-first.main)).join(" ");
+    const slots=base?ev.map(e=>slotTxt(slotOf(e.main,e.chord||ch),base.slot)).join(" "):null;
+    const start=ch&&base?(base.off?"("+(base.off>0?"+":"−")+Math.abs(base.off)+") ":"")+ch.degs[ch.tones.indexOf(mod(first.main-base.off,12))]:null;
+    return{chrom,start,slots,rhythm:ev.map(e=>e.rhy).join(" "),rootOff:ch?mod(first.main-ch.root,12):null,sizes:ev.map(e=>e.size)}}
+  /* ---------------- 5. describing a figure ---------------- */
+  const LAYERS=["prog","len","voicing","form","rhythm","key","hand"];
+  function describe(f,E,ctx){const p=f.cell.length,r0=f.runs[0];
+    /* a cycle starts on a chord change or a strong beat (the first such event in the first cycle) */
+    let j=r0.s;const lim=Math.min(r0.s+p-1,r0.e),find=t=>{for(let i=r0.s;i<=lim;i++)if(t(E[i]))return i;return-1};
+    for(const t of[e=>e.chordChange,e=>e.bar,e=>e.strong]){const i=find(t);if(i>=0){j=i;break}}
+    if(j+p-1>r0.e)j=r0.s;const ev=E.slice(j,j+p);f.start=j;f.ev=ev;
+    f.cellCode=cellOf(ev);f.from=E[f.runs[0].s].t;const lastR=f.runs[f.runs.length-1];f.to=E[lastR.e].t+Math.max(E[lastR.e].dur,1);
+    f.cyc={from:ev[0].t,to:(E[j+p]||ev[ev.length-1]).t+(E[j+p]?0:Math.max(ev[ev.length-1].dur,1))};
+    f.repeats=Math.round(f.runs.reduce((s,r)=>s+(r.e-r.s+1)/p,0)*10)/10;
+    const segE=f.runs.flatMap(r=>E.slice(r.s,r.e+1));f.odd=f.runs.flatMap(r=>r.odd.map(i=>E[i].t));
+    f.span=Math.max(...segE.flatMap(e=>e.ms))-Math.min(...segE.flatMap(e=>e.ms));
+    f.form=formOf(ev);f.name=nameOf(ev,segE);
+    /* layers: what the figure plays over and how */
+    const span=[f.from,f.to],chs=ctx.chords.filter(c=>c&&c.e>span[0]+SET.SAME&&c.t<span[1]-SET.SAME);
+    const dedupe=a=>a.filter((x,i)=>!i||x!==a[i-1]);
+    /* a chord lasts until the next chord starts (its keys may be let go sooner) */
+    let lens=chs.map(c=>{const nx=ctx.chords[c.i+1],end=Math.min(nx?nx.t:c.e,span[1]),b=ctx.beatAt(c.t);return Math.round((end-Math.max(c.t,span[0]))/b*2)/2});
+    const vo=dedupe(chs.flatMap(c=>(c.voicings&&c.voicings[f.h]||[]).map(v=>v.code)));
+    /* the progression and chord lengths as one turn of what repeats (I IV V I played twice = "I IV V I") */
+    const unit=a=>{const per=periodOf(a.map(String));return a.slice(0,per)};
+    /* the last chord is cut off where the figure stops: left out of the lengths when shorter */
+    if(lens.length>1&&lens[lens.length-1]<lens[lens.length-2])lens.pop();
+    const prog=unit(dedupe(chs.map(c=>c.rn||c.name))),lu=unit(lens);
+    f.layers={prog:chs.length?prog.join(" "):null,len:lens.length?(lu.every(x=>x===lu[0])?lu[0]+" beats each":lu.join(" ")):null,
+      voicing:vo.length?[...new Set(vo)].slice(0,4).join(", "):null,form:f.form,rhythm:f.cellCode.rhythm,key:ctx.keyName,hand:f.h};
+    return f}
+  /* how the notes are struck: block (all together), broken (the order of its notes from low to high), mixed */
+  function formOf(ev){if(ev.every(e=>e.size>1))return"block "+[...new Set(ev.map(e=>e.size))].join("/");
+    const ms=[...new Set(ev.map(e=>e.main))].sort((a,b)=>a-b),shape=ev.map(e=>(e.size>1?"[":"")+ms.indexOf(e.main)+(e.size>1?"]":"")).join(" ");
+    const d=ev.slice(1).map((e,i)=>e.main-ev[i].main);
+    if(ev.length>=3&&d.every(x=>x>0))return"up "+shape;if(ev.length>=3&&d.every(x=>x<0))return"down "+shape;return"broken "+shape}
+  /* a word for the figure, kept for the lists (the page shows the notation instead) */
+  function nameOf(ev,seg){const ints=seg.slice(1).map((e,i)=>e.main-seg[i].main),abs=ints.map(Math.abs),fast=seg.slice(0,-1).every(e=>e.fast);
+    const alt=ints.every((d,i)=>!i||Math.sign(d)===-Math.sign(ints[i-1]));
     if(fast&&alt&&abs.every(d=>d>=1&&d<=2))return"trill";
     if(fast&&alt&&abs.every(d=>d>=3))return abs.every(d=>d===12)?"octave tremolo":"tremolo";
-    if(abs.every(d=>d===0))return C[s].size>=3?"repeated chord stabs":C[s].size===2?"repeated double notes":"repeated note";
-    if(cell.slots==="0 2 1 2")return"Alberti bass";
-    if(C.slice(s,e+1).every(c=>c.size>=3))return"chord stabs";
-    if(C.slice(s,e+1).every(c=>c.size===1&&c.ms.length===2&&c.ms[1]-c.ms[0]===12))return"octaves";
+    if(seg.every(e=>e.size>=3))return abs.every(d=>d===0)?"repeated chord stabs":"block chords";
+    if(seg.every(e=>e.size===2&&e.ms[1]-e.ms[0]===12))return"octaves";
+    if(abs.every(d=>d===0))return seg[0].size===2?"repeated double notes":"repeated note";
+    const sl=ev.map(e=>{const s=slotOf(e.main,e.chord||ev[0].chord);return s?s.slot:null});if(sl.every(x=>x!=null)){const b=Math.min(...sl),c=sl.map(x=>x-b).join(" ");if(c==="0 2 1 2"||c==="2 0 1 0"&&false)return"Alberti bass"}
     if(abs.every(d=>d>=1&&d<=2)&&(ints.every(d=>d>0)||ints.every(d=>d<0)))return"scale run "+(ints[0]>0?"up":"down");
-    if(C.slice(s,e+1).every(c=>c.size===1)&&abs.every(d=>d>=3&&d<=12)){if(ints.every(d=>d>0))return"arpeggio up";if(ints.every(d=>d<0))return"arpeggio down";return"broken chord"}
+    if(seg.every(e=>e.size===1)&&abs.every(d=>d>=3&&d<=12)){if(ints.every(d=>d>0))return"arpeggio up";if(ints.every(d=>d<0))return"arpeggio down";return"broken chord"}
     return null}
-  /* texture summary of a stretch: its layer and how it moves */
-  function textureOf(C,s,e,other){const seg=C.slice(s,e+1),chords=seg.filter(c=>c.size>=2).length,ints=[];for(let i=s+1;i<=e;i++)ints.push(C[i].main-C[i-1].main);
-    const held=seg.filter(c=>c.dur>=c.ioi*1.5&&c.ioi>=300).length,same=ints.filter(d=>d===0).length;
-    const layer=same>=ints.length*.7||held>=seg.length*.7?"static":chords>=seg.length*.6?"harmony":"melody";
-    const alt=ints.length>=2&&ints.every((d,i)=>!i||Math.sign(d)===-Math.sign(ints[i-1])&&d!==0),steps=ints.length&&ints.every(d=>Math.abs(d)>=1&&Math.abs(d)<=2);
-    const together=other.length&&seg.filter(c=>other.some(o=>Math.abs(o.t-c.t)<=SET.SAME)).length>=seg.length*.7;
-    const par=chords>=seg.length*.6&&seg.every((c,i)=>!i||c.ms.length===seg[i-1].ms.length&&c.ms.every((m,k)=>Math.sign(m-seg[i-1].ms[k])===Math.sign(c.main-seg[i-1].main)));
-    const motion=[together?"together":"",par&&ints.some(d=>d)?"parallel":"",alt?"oscillating":"",steps&&!alt?"scale":"",held>=seg.length*.5?"sustained":""].filter(Boolean);
-    return{layer,motion}}
-  /* ---------------- the whole piece ---------------- */
-  /* notes [{t,midi,dur,v,left}], opt {time (time analysis), harmony (chordRead result), keyPc} */
-  function analyse(input,opt={}){const notes=(input||[]).filter(n=>n&&n.midi!=null).map(n=>({...n}));if(notes.length<SET.MIN_NOTES)return null;
-    const tm=opt.time&&opt.time.beats&&opt.time.beats.length>=2?opt.time.beats:null,P0=60000/(opt.bpm||(opt.time&&opt.time.bpm)||90);
-    const idx=t=>{let lo=0,hi=tm.length-1;if(t<=tm[0])return 0;if(t>=tm[hi])return hi-1;while(hi-lo>1){const m=(lo+hi)>>1;if(tm[m]<=t)lo=m;else hi=m}return lo};
-    const beatAt=t=>tm?Math.max(1,tm[Math.min(idx(t)+1,tm.length-1)]-tm[idx(t)])||P0:P0;
-    const posAt=t=>{if(!tm)return(t-notes[0].t)/P0;const k=idx(t);return k+(t-tm[k])/beatAt(t)};
-    const H=opt.harmony&&opt.harmony.chords||[],T=window.chordRead&&chordRead.TYPES||[];
-    const chordAt=t=>{let c=null;for(const x of H){if(x.t<=t+SET.SAME)c=x;else break}if(!c)return null;const ty=T.find(y=>y.sym===c.type);return ty?{name:c.name,root:c.rootPc,tones:ty.tones.map(q=>(c.rootPc+q.iv)%12),degs:ty.tones.map(q=>q.deg)}:null};
-    const sounding=(t,own)=>notes.filter(n=>!own.includes(n)&&n.t<=t+SET.SAME&&n.t+(n.dur||0)>t).map(n=>n.midi);
-    const ctx={beatAt,posAt,chordAt,sounding,key:opt.keyPc??null};
-    const hands={};const all={R:null,L:null};
-    for(const hand of[0,1])all[hand?"L":"R"]=cellsOf(notes,hand,ctx);
-    for(const h of["R","L"]){const C=all[h];if(C.length<SET.MIN_NOTES){hands[h]={cells:C.length,patterns:[],stretches:[]};continue}
-      const V=views(C),pats=[];
-      for(const view of["slot","semi","dir"])for(const p of repeats(V[view]))pats.push({...p,view,notes:p.L+1});
-      /* one pattern per place: the most specific reading (chord slot, then semitones, then direction) of the same run */
-      const seen=new Map();for(const p of pats){const k=p.L+":"+p.starts.join(",");if(!seen.has(k))seen.set(k,p)}
-      const P=[...seen.values()].map(p=>{const toks=V[p.view].slice(p.starts[0],p.starts[0]+p.L),per=periodOf(toks);return{...p,period:per,cover:new Set(p.starts.flatMap(s=>Array.from({length:p.L+1},(_,k)=>s+k))).size}});
-      /* stretches: each cell goes to the pattern that covers the most of the hand (then the longer, then the more specific) */
-      const rank=p=>p.cover*10+({slot:3,semi:2,dir:1})[p.view]+p.notes*.001;
-      const owner=new Array(C.length).fill(null);for(const p of[...P].sort((a,b)=>rank(b)-rank(a)))for(const s of p.starts)for(let k=0;k<=p.L;k++)if(owner[s+k]==null)owner[s+k]=p;
-      const stretches=[];for(let i=0;i<C.length;i++){const p=owner[i],x=stretches[stretches.length-1];if(x&&x.p===p&&p)x.e=i;else stretches.push({p,s:i,e:i})}
-      const other=all[h==="R"?"L":"R"];
-      hands[h]={cells:C.length,patterns:P.map(p=>describe(p,C,V)).sort((a,b)=>b.cover-a.cover).slice(0,12),
-        stretches:stretches.filter(x=>x.p&&x.e-x.s+1>=SET.MIN_NOTES).map(x=>{const d=describe(x.p,C,V,x.s,x.e);return{...d,from:C[x.s].t,to:C[x.e].t+C[x.e].dur,texture:textureOf(C,x.s,x.e,other)}})}}
-    /* every cell's readings, kept for the matrix and later checks */
-    const cells={};for(const h of["R","L"])cells[h]=all[h].map(c=>({t:c.t,ms:c.ms,rhy:c.rhy,deg:c.deg,dur:c.dur,v:c.v,size:c.size,slot:c.chord?slotTxt(slotOf(c.main,c.chord),0):null,chord:c.chord&&c.chord.name,with:c.with.length?c.with:undefined}));
-    return{v:1,hands,cells,set:{...SET}}}
-  /* a pattern (or one stretch of it) in words and codes */
-  function describe(p,C,V,s0,e0){const s=s0??p.starts[0],per=p.period,cell=C.slice(s,per<p.L?s+per:s+p.L+1),first=C[s];
-    const ch=first.chord,base=slotOf(first.main,ch),startTone=ch&&base?(base.off?"("+(base.off>0?"+":"−")+Math.abs(base.off)+") ":"")+ch.degs[ch.tones.indexOf(((first.main-base.off)%12+12)%12)]:null;
-    const chrom=cell.map(c=>c.ms.length>1?"["+c.ms.map(m=>m-first.main).join(" ")+"]":String(c.main-first.main)).join(" ");
-    const slots=base?cell.map(c=>slotTxt(slotOf(c.main,c.chord||ch),base.slot)).join(" "):null;
-    const span=Math.max(...C.slice(s,(e0??s+p.L)+1).flatMap(c=>c.ms))-Math.min(...C.slice(s,(e0??s+p.L)+1).flatMap(c=>c.ms));
-    const reps=s0!=null?Math.round((e0-s0+1)/Math.max(1,per)*10)/10:p.starts.length;
-    const out={view:p.view,notes:p.notes,repeats:reps,count:p.starts.length,cover:p.cover,cell:{chrom,start:startTone,slots,rhythm:cell.map(c=>c.rhy).join(" "),rootOff:ch?((first.main-ch.root)%12+12)%12:null},span,hand:C[0].hand,code:V[p.view].slice(p.starts[0],p.starts[0]+p.L).join(" ")};
-    out.name=nameOf(out.cell,C,s,e0??s+p.L);return out}
-  const VIEW={slot:"chord slots",semi:"semitones",dir:"direction"};
-  const stretchText=x=>(x.name?x.name+": ":"")+"cell "+x.cell.chrom+(x.cell.slots?" (slots "+x.cell.slots+(x.cell.start?", from the "+x.cell.start:"")+")":"")+" · "+x.cell.rhythm.replace(/\/\d+/g,"")+" · ×"+x.repeats+" · span "+x.span+" st · "+x.texture.layer+(x.texture.motion.length?", "+x.texture.motion.join(", "):"")+" · by "+VIEW[x.view];
-  const text=f=>{if(!f)return"";return["R","L"].map(h=>{const s=f.hands[h].stretches;return s.length?(h==="R"?"RH":"LH")+": "+s.slice(0,4).map(x=>x.name||x.cell.chrom).join(" → ")+(s.length>4?" …":""):""}).filter(Boolean).join(" · ")};
-  /* what is kept with the piece: the stretches (the cells can be worked out again from the kept notes) */
-  const store=f=>f?{v:f.v,R:f.hands.R.stretches.map(slim),L:f.hands.L.stretches.map(slim)}:null;
-  const slim=x=>({from:x.from,to:x.to,name:x.name||undefined,cell:x.cell,repeats:x.repeats,span:x.span,view:x.view,tex:x.texture});
-  return{analyse,text,stretchText,store,SET,slotOf,repeats,periodOf};
+  /* parts inside one cycle: another figure of this piece (same hand, shorter) whose whole cell sits there, or a known figure */
+  function partsOf(f,figs,E,KF){const out=[],p=f.cell.length,a=f.start;
+    for(const g of figs){if(g===f||g.h!==f.h||g.cell.length>=p)continue;const q=g.cell.length,T=g.T;
+      for(let i=a;i+q<=a+p;i++){let ok=true;for(let k=0;k<q&&ok;k++)if(T[i+k]!==g.cell[k])ok=false;if(ok){out.push({from:E[i].t,to:E[i+q-1].t+Math.max(E[i+q-1].dur,1),fig:g.id,label:"figure "+(g.id+1)});break}}}
+    if(KF&&KF.matchCell&&p>=3)for(let L=p-1;L>=2;L--)for(let i=a;i+L<=a+p;i++){const ev=E.slice(i,i+L);if(ev.reduce((s,e)=>s+e.size,0)<SET.MIN_NOTES)continue;const k=KF.matchCell(cellOf(ev),f.h);
+      if(k&&!out.some(o=>o.from<ev[ev.length-1].t&&ev[0].t<o.to))out.push({from:ev[0].t,to:ev[ev.length-1].t+Math.max(ev[ev.length-1].dur,1),known:k.id,label:k.name})}
+    return out.sort((x,y)=>x.from-y.from)}
+  /* one run of a figure, in the shape the older lists read (from, to, cell, repeats, view) */
+  function stretchOf(f,r,E){return{from:E[r.s].t,to:E[r.e].t+Math.max(E[r.e].dur,1),fig:f.id,name:f.name||undefined,cell:{chrom:f.cellCode.chrom,start:f.cellCode.start,slots:f.cellCode.slots,rhythm:f.cellCode.rhythm,rootOff:f.cellCode.rootOff},
+    repeats:Math.round((r.e-r.s+1)/f.cell.length*10)/10,span:f.span,view:f.pr,rhythmView:f.rr,form:f.form,odd:r.odd.map(i=>E[i].t),known:f.known?f.known.id:undefined,tex:{layer:"",motion:[]}}}
+  const slimFig=f=>({id:f.id,hand:f.h,read:f.pr+"|"+f.rr,cell:f.cellCode,form:f.form,name:f.name||undefined,repeats:f.repeats,cycles:f.cycles,span:f.span,from:f.from,to:f.to,cyc:f.cyc,
+    runs:f.runs.map(r=>[r.s,r.e]),odd:f.odd,parts:f.parts,layers:f.layers,known:f.known?{id:f.known.id,name:f.known.name}:null,chance:f.chance});
+  /* ---------------- words ---------------- */
+  const figText=x=>(x.known?x.known.name+" · ":"")+x.form+" · "+(x.cell.rhythm||"").replace(/\/\d+/g,"")+" · ×"+x.repeats;
+  const stretchText=x=>(x.name?x.name+": ":"")+(x.form?x.form+" · ":"")+"cell "+x.cell.chrom+(x.cell.slots?" (slots "+x.cell.slots+(x.cell.start?", from the "+x.cell.start:"")+")":"")+" · "+x.cell.rhythm.replace(/\/\d+/g,"")+" · ×"+x.repeats+(x.span!=null?" · span "+x.span+" st":"")+(x.view?" · by "+(P_NAME[x.view]||x.view)+(x.rhythmView?" + "+R_NAME[x.rhythmView]:""):"")+(x.odd&&x.odd.length?" · "+x.odd.length+" odd note"+(x.odd.length>1?"s":"")+" (?)":"");
+  const layerText=l=>[l.prog?"over "+l.prog:"",l.len,l.voicing?"voicing "+l.voicing:"",l.form,l.rhythm?"rhythm "+l.rhythm:"",l.key,l.hand==="R"?"right hand":l.hand==="L"?"left hand":""].filter(Boolean).join(" · ");
+  const text=f=>{if(!f)return"";const F=f.figures||[];return["R","L"].map(h=>{const s=F.filter(x=>x.hand===h);return s.length?(h==="R"?"RH":"LH")+": "+s.slice(0,3).map(x=>x.form+" ×"+x.repeats).join(" → ")+(s.length>3?" …":""):""}).filter(Boolean).join(" · ")};
+  /* what is kept with the piece */
+  const store=f=>f?{v:2,figs:f.figures,links:f.links,bg:f.background,R:(f.hands.R.stretches||[]),L:(f.hands.L.stretches||[])}:null;
+  return{analyse,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
 })();
-window.figures=figures;
+if(typeof window!=="undefined")window.figures=figures;
