@@ -139,7 +139,10 @@ const figures=(()=>{
          covering more notes wins the overlap */
       const spec=c=>SPEC[c.pr]*10+SPEC[c.rr],played=c=>(c.known&&KF&&KF.playCount?KF.playCount(c.known.id):0)*1000+c.cycles;
       for(const c of C)c.set=c.runs.map(r=>r.s+"-"+r.e).join(",");
-      C.sort((a,b)=>a.set===b.set?spec(b)-spec(a)||b.cover-a.cover||played(b)-played(a):b.cover-a.cover||spec(b)-spec(a)||played(b)-played(a));
+      /* same notes: the shortest repeating cycle first (an exact 16-note repeat whose chord reading is 0 2 1 2 four times is
+         that 4-note figure following the chords, which the progression layer records), then the most specific reading */
+      const per=(a,b)=>a.cell.length!==b.cell.length&&(Math.max(a.cell.length,b.cell.length)%Math.min(a.cell.length,b.cell.length)===0)?a.cell.length-b.cell.length:0;
+      C.sort((a,b)=>a.set===b.set?per(a,b)||spec(b)-spec(a)||b.cover-a.cover||played(b)-played(a):b.cover-a.cover||spec(b)-spec(a)||played(b)-played(a));
       const owner=new Array(n).fill(null),kept=[];
       for(const c of C){const p=c.cell.length,runs=[];
         for(const r of c.runs){let a=r.s;for(let i=r.s;i<=r.e+1;i++){if(i>r.e||owner[i]){if(i-a>=p)runs.push({s:a,e:i-1,phase:mod(r.phase+(a-r.s),p),odd:r.odd.filter(x=>x>=a&&x<i)});a=i+1}}}

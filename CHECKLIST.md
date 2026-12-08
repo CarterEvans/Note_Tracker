@@ -541,3 +541,10 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Play one of your saved figures again (same intervals, any key) and start a new take: under Your patterns it says "played N times here".
 - [ ] With the metronome on, it adds "usually X ms late/early at N BPM" (or "on the beat").
 - [ ] Known figures → Discovered doesn't list takes from this page (only Home playing).
+
+## 68. Figures in written music (Music library)
+- [ ] Music practice → library: each piece has a **🔍 Figures** button. Tap it: the Analysis page opens on that piece (picker shows "📄 name"), with its sheet, chords, lanes and figure cards.
+- [ ] An Alberti piece (e.g. a classical sonatina) shows "Broken chord › Alberti" in the left-hand lane as ONE short figure, even where the chords change.
+- [ ] Known figures → Discovered lists figures from written music with "in written music: <piece>"; you can name them into Known figures. They never count as habits.
+- [ ] Your own Home pieces and chord stats are unchanged by reading a score (scores are kept apart, newest 12).
+- [ ] Long pieces: only the first 3000 notes are read (the picker says so).

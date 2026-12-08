@@ -583,9 +583,22 @@ const matrixTag=(()=>{
      (every pedal press and lift); time = the time analysis. Records made from a passage carry its id (ps), so a re-read
      replaces them. Pattern plays spotted while playing wait in passage.plays (kept in memory only) until the end. */
   const PASS="mxPassages";let passage=null,pedNow=0;
-  const passes=()=>load(PASS);
+  /* pieces of written music read for their figures (Carter, 2026-12-08) are kept apart, in "mxScores" (newest 12,
+     ≤30000 notes), so they never push your own playing out; they're marked s:"xml" and are not your playing stats */
+  const SPASS="mxScores";
+  const passes=()=>[...load(PASS),...load(SPASS)].sort((a,b)=>a.d-b.d);
   const forStore=p=>{const{plays,...rest}=p;return rest};
-  function savePass(p){const all=passes().filter(x=>x.id!==p.id);all.push(forStore(p));while(all.length>40||all.length>1&&all.reduce((a,x)=>a+x.notes.length,0)>15000)all.shift();try{localStorage.setItem(PASS,JSON.stringify(all))}catch(e){}}
+  function savePass(p){const xml=p.s==="xml",K=xml?SPASS:PASS,all=load(K).filter(x=>x.id!==p.id);all.push(forStore(p));while(all.length>(xml?12:40)||all.length>1&&all.reduce((a,x)=>a+x.notes.length,0)>(xml?30000:15000))all.shift();try{localStorage.setItem(K,JSON.stringify(all))}catch(e){}}
+  /* a piece of written music (a Music library MusicXML score) read like your playing: each written note becomes a note
+     at the score's tempo (left hand = the lower staff), on an exact beat grid, then chords and figures are read over it */
+  function scorePiece(piece){if(!piece||!piece.xml||typeof parseScore!=="function"||typeof buildTimeline!=="function")return null;
+    const score=parseScore(piece.xml),tl=buildTimeline(score,{repeats:false}),bpm=tl.base||score.tempo||80,q=60000/bpm,m0=score.measures[0]||{beats:4,type:4};
+    const all=[...tl.notes,...tl.other].sort((a,b)=>a.at-b.at||a.midi-b.midi),ns=all.slice(0,3000);if(ns.length<3)return null;
+    const id="xml:"+piece.id,old=passes().find(x=>x.id===id);if(old&&old.v===VERSION&&old.notes.length===ns.length&&old.figures&&old.figures.v===2)return id;
+    const six=m0.type===8&&m0.beats%3===0;
+    const p={id,d:Date.now(),s:"xml",name:piece.name,bpm,auto:false,beats:six?m0.beats/2:Math.round(m0.beats*4/m0.type)||4,metro:true,grid:0,fifths:m0.fifths??0,t0:0,meterFix:six?"6/8":null,
+      notes:ns.map(n=>[Math.round(n.at*q),n.midi,Math.max(1,Math.round(n.dur*q)),64,n.staff>1?1:0,0]),ped:[],chords:"",plays:[],cut:all.length>ns.length?all.length:undefined};
+    savePass(p);reread(id);return id}
   function passAdd(notes,ctx){const t0=passage?passage.t0:notes[0].t;
     if(!passage)passage={id:"ps"+Date.now().toString(36)+Math.floor(Math.random()*1e3),d:Date.now(),s:ctx.src,bpm:ctx.bpm||null,auto:!!ctx.auto,beats:ctx.beats||null,metro:!!ctx.metro,grid:ctx.grid??null,fifths:ctx.fifths??null,t0,notes:[],ped:pedNow?[[0,1]]:[],chords:"",plays:[]};
     if(passage.notes.length<3000)passage.notes.push(...notes.slice(0,3000-passage.notes.length).map(n=>[Math.round(n.t-t0),n.midi,n.dur==null?null:Math.round(n.dur),n.v||0,n.left?1:0,n.ped?1:0]));
@@ -601,7 +614,7 @@ const matrixTag=(()=>{
   function reread(id){const p=passes().find(x=>x.id===id);if(!p||p.notes.length<3)return null;
     let r;try{r=read(passNotes(p),{src:p.s,bpm:p.auto?null:p.bpm,beats:p.beats,fifths:p.fifths??undefined})}catch(e){console.warn("matrix re-read",e);return null}
     const tag=x=>({...x,ps:id,re:Date.now()}),f=r.form,anyForm=anyFormOf(f);
-    const put=(k,list,cap)=>{const all=load(k).filter(x=>x.ps!==id).concat(list.map(tag));if(all.length>cap)all.splice(0,all.length-cap);try{localStorage.setItem(k,JSON.stringify(all))}catch(e){}};
+    const put=(k,list,cap)=>{if(p.s==="xml")return;const all=load(k).filter(x=>x.ps!==id).concat(list.map(tag));if(all.length>cap)all.splice(0,all.length-cap);try{localStorage.setItem(k,JSON.stringify(all))}catch(e){}};
     put(PLAYED,[...r.chords,...r.lines,...(anyForm?[{k:"form",v:VERSION,d:p.d,s:p.s,key:r.key,...f}]:[])],3000);put(LINKS,r.links,2000);
     /* the time analysis, from every key press and release and every pedal move */
     let time=null;try{if(window.timeRead)time=timeRead.analyse(passNotes(p),p.ped||[],timeOpts(p,r))}catch(e){console.warn("time analysis",e)}
@@ -748,7 +761,7 @@ const matrixTag=(()=>{
       const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.innerHTML=o;svg.appendChild(g);
       const nh=y+4-vb[1];svg.setAttribute("viewBox",`${vb[0]} ${vb[1]} ${W} ${nh}`);svg.setAttribute("height",nh);return out}
     function render(){const a=el();if(a.hidden)return;const list=ready();let p=list.find(x=>x.id===sel)||list[list.length-1];
-      const head=`<div class="anHead"><h2>Piece analysis</h2>${list.length?`<select class="anPick">${list.slice(-20).reverse().map(x=>`<option value="${x.id}"${p&&x.id===p.id?" selected":""}>${new Date(x.d).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} · ${x.notes.length} notes${x.s==="mypat"?" · Known figures":""}</option>`).join("")}</select>`:""}<button type="button" class="anClose" title="Back to Home">✕ Close</button></div>`;
+      const head=`<div class="anHead"><h2>Piece analysis</h2>${list.length?`<select class="anPick">${list.slice(-20).reverse().map(x=>`<option value="${x.id}"${p&&x.id===p.id?" selected":""}>${new Date(x.d).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} · ${x.notes.length} notes${x.s==="mypat"?" · Known figures":x.s==="xml"?" · 📄 "+esc(x.name||"written music")+(x.cut?" (first 3000 of "+x.cut+")":""):""}</option>`).join("")}</select>`:""}<button type="button" class="anClose" title="Back to Home">✕ Close</button></div>`;
       if(!p){a.innerHTML=head+`<p class="fpNone">Play something on Home, then pause for 8 seconds: the piece shows up here with its chords and patterns of play under the sheet.</p>`;wire(a);return}
       sel=p.id;if(!p.time||!p.harmony||!p.figures||p.v!==VERSION||(window.figures&&p.figures.v!==2)||(window.chordRead&&p.harmony.v!==2)){reread(p.id);p=passes().find(x=>x.id===sel)||p}
       const t=p.time,sh=t&&window.timeRead&&window.sheetRender?timeRead.sheet(passNotes(p),p.ped||[],t):null,h=p.harmony,f=p.figures;
@@ -800,6 +813,6 @@ const matrixTag=(()=>{
   function mineHTML(p){const r=mineRead(p);if(!r||(!r.chords.length&&!r.lines.length))return"";const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
     return"<br><small>Matrix: "+esc(r.chords.map(chordText).join(" → "))+(r.lines.length?(r.chords.length?"<br>":"")+esc(r.lines.map(lineText).join("; ")):"")+(r.links.length?" · "+r.links.length+" chord link"+(r.links.length>1?"s":""):"")+(formText(r.form)?"<br>Form: "+esc(formText(r.form)):"")+"</small>"}
 
-  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,settle,end,release,pedal,holdPlays,reset:()=>{clearTimeout(endTimer);buf=[];passage=null;pedNow=0},passages:passes,reread,rereadAll,passNotes,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs,analysis};
+  return{VERSION,detectBpm,tempo,units,rhythm,fit,read,hear,settle,end,release,pedal,holdPlays,reset:()=>{clearTimeout(endTimer);buf=[];passage=null;pedNow=0},passages:passes,scorePiece,reread,rereadAll,passNotes,take,minePattern,mineHTML,links,linksFor,corpusFor,scaleOf,roles,shape,SCALES,played:()=>load(PLAYED),chordText,chordName,voicingText,lineText,ROLE_NAMES,FIG_NAMES,handFigures,dynamics,articulation,figText,touchText,formText,FORM_NAMES,motifs,analysis};
 })();
 window.matrixTag=matrixTag;

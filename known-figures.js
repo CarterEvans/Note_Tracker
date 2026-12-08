@@ -32,12 +32,13 @@ const knownFigures=(()=>{
   function discovered(){const ps=window.matrixTag&&matrixTag.passages?matrixTag.passages():[],g=new Map();
     /* the same figure in two pieces = the same code on every reading (form, chord slots or cell, rhythm, hand): merged */
     /* takes recorded on the Known figures page are played on purpose, so they stay out of Discovered and habits */
-    for(const p of ps){const f=p.figures;if(!f||p.s==="mypat")continue;const list=f.figs?f.figs.map(x=>({...x,h:x.hand})):["R","L"].flatMap(h=>(f[h]||[]).map(x=>({...x,h})));
+    /* figures from written music (Music library, s "xml") are listed so you can name them, but only your own pieces make a habit */
+    for(const p of ps){const f=p.figures;if(!f||p.s==="mypat")continue;const xml=p.s==="xml";const list=f.figs?f.figs.map(x=>({...x,h:x.hand})):["R","L"].flatMap(h=>(f[h]||[]).map(x=>({...x,h})));
       for(const x of list){const h=x.h,key=h+"|"+(x.form||"")+"|"+(x.cell.slots||x.cell.chrom)+"|"+x.cell.rhythm;
-        const o=g.get(key)||{hand:h,cell:x.cell,form:x.form,name:x.name,known0:x.known,count:0,pieces:new Set(),last:0};o.count++;o.pieces.add(p.id);o.last=Math.max(o.last,p.d||0);g.set(key,o)}}
+        const o=g.get(key)||{hand:h,cell:x.cell,form:x.form,name:x.name,known0:x.known,count:0,pieces:new Set(),scores:new Set(),last:0};o.count++;(xml?o.scores:o.pieces).add(xml?p.name||p.id:p.id);o.last=Math.max(o.last,p.d||0);g.set(key,o)}}
     const H=F()&&F().SET?F().SET.HABIT:3;
     return[...g.values()].map(o=>{const known=match(o),fm=F()&&F().familyOf?F().familyOf({name:o.name,form:o.form,cell:o.cell,known:known?{name:known.path.slice(-1)[0]}:o.known0}):{family:"",specific:"",label:""};
-      return{...o,pieces:o.pieces.size,habit:o.pieces.size>=H,known,family:fm.family,specific:fm.specific,label:fm.label}}).sort((a,b)=>b.habit-a.habit||b.pieces-a.pieces||b.count-a.count)}
+      return{...o,pieces:o.pieces.size,scores:[...o.scores],habit:o.pieces.size>=H,known,family:fm.family,specific:fm.specific,label:fm.label}}).sort((a,b)=>b.habit-a.habit||b.pieces-a.pieces||b.count-a.count)}
   /* the known figure a discovered cell is (same chord reading, a hand that fits), if any */
   function match(o){const want=o.cell.slots;if(!want)return null;const hand=o.hand==="R"?"right":"left";
     return PL.NOTES.find(p=>(p.hand===hand||p.hand==="any")&&(()=>{const f=figOf(p);return f&&f.slots&&rot(f.slots,want)})())||null}
@@ -84,7 +85,7 @@ const knownFigures=(()=>{
       box("kf-rhy").innerHTML=PL.RHYTHMS.map(r=>`<div style="margin:2px 0 2px 12px">${esc(r.path.join(" › "))} · <code>${esc(unitsOf(r.code)||r.code)}</code>${r.genres?" · "+esc(r.genres.join(", ")):""}</div>`).join("")+"<p style='color:#aaa;font-size:12px'>Any figure can keep its usual rhythm or be crossed with any of these in Sight reading.</p>"});
     /* grouped by family, with how often each family and each specific figure in it was found */
     function drawDisc(){const D=discovered().slice(0,60),fams=[...new Set(D.map(d=>d.family))];
-      const row=(d,i)=>`<div style="margin:3px 0 3px 12px">${d.hand==="R"?"RH":"LH"} · ${d.specific?"<b>"+esc(d.specific)+"</b> · ":""}${d.habit?'<b style="color:#ffd27a">habit</b> · ':""}${d.form?esc(d.form)+" · ":""}<code>${esc(figText(d.cell))}</code> · <code>${esc(d.cell.rhythm.replace(/\/\d+/g,""))}</code> · in ${d.pieces} piece${d.pieces>1?"s":""}${d.known?` · = <i>${esc(d.known.path.slice(-1)[0])}</i> (${esc(d.known.path[0])})`:codeOf(d.cell)?` <input type="text" data-kfn="${i}" placeholder="name it" maxlength="80" style="width:12em"> <button data-kfs="${i}">Save as a known figure</button>`:""}</div>`;
+      const row=(d,i)=>`<div style="margin:3px 0 3px 12px">${d.hand==="R"?"RH":"LH"} · ${d.specific?"<b>"+esc(d.specific)+"</b> · ":""}${d.habit?'<b style="color:#ffd27a">habit</b> · ':""}${d.form?esc(d.form)+" · ":""}<code>${esc(figText(d.cell))}</code> · <code>${esc(d.cell.rhythm.replace(/\/\d+/g,""))}</code> · ${d.pieces?`in ${d.pieces} piece${d.pieces>1?"s":""}`:""}${d.scores&&d.scores.length?`${d.pieces?" · ":""}in written music: ${esc(d.scores.slice(0,3).join(", "))}${d.scores.length>3?" +"+(d.scores.length-3):""}`:""}${d.known?` · = <i>${esc(d.known.path.slice(-1)[0])}</i> (${esc(d.known.path[0])})`:codeOf(d.cell)?` <input type="text" data-kfn="${i}" placeholder="name it" maxlength="80" style="width:12em"> <button data-kfs="${i}">Save as a known figure</button>`:""}</div>`;
       box("kf-disc").innerHTML=D.length?fams.map(fm=>{const ds=D.map((d,i)=>[d,i]).filter(([d])=>d.family===fm),n=ds.reduce((s,[d])=>s+d.count,0),sp=new Map();for(const[d]of ds)if(d.specific)sp.set(d.specific,(sp.get(d.specific)||0)+d.count);
         return`<div class="kfFam" style="margin-top:6px"><b>${esc(fm||"Other")}</b> ×${n}${sp.size?" · of which "+[...sp].map(([k,c])=>esc(k)+" ×"+c).join(", "):""}</div>`+ds.map(([d,i])=>row(d,i)).join("")}).join("")
         :"<i>Nothing yet. Play a piece on Home (it's read 8 s after you stop), or use ↻ Re-read past playing there to read your older playing.</i>";
