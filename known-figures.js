@@ -33,6 +33,8 @@ const knownFigures=(()=>{
     /* the same figure in two pieces = the same code on every reading (form, chord slots or cell, rhythm, hand): merged */
     /* takes recorded on the Known figures page are played on purpose, so they stay out of Discovered and habits */
     /* figures from written music (Music library, s "xml") are listed so you can name them, but only your own pieces make a habit */
+    /* plus every Music library piece read in the background (matrixTag.scoreFigs), unless it's also open as a full piece */
+    if(window.matrixTag&&matrixTag.scoreFigs){const have=new Set(ps.map(p=>p.id));for(const s of matrixTag.scoreFigs())if(!have.has(s.id))ps.push(s)}
     for(const p of ps){const f=p.figures;if(!f||p.s==="mypat")continue;const xml=p.s==="xml";const list=f.figs?f.figs.map(x=>({...x,h:x.hand})):["R","L"].flatMap(h=>(f[h]||[]).map(x=>({...x,h})));
       for(const x of list){const h=x.h,key=h+"|"+(x.form||"")+"|"+(x.cell.slots||x.cell.chrom)+"|"+x.cell.rhythm;
         const o=g.get(key)||{hand:h,cell:x.cell,form:x.form,name:x.name,known0:x.known,count:0,pieces:new Set(),scores:new Set(),last:0};o.count++;(xml?o.scores:o.pieces).add(xml?p.name||p.id:p.id);o.last=Math.max(o.last,p.d||0);g.set(key,o)}}
