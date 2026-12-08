@@ -534,3 +534,10 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Other figures show their family: Block chord (› stabs), Arpeggio › up/down, Scale run › up/down, Octaves, Repeated note, Trill, Tremolo; a broken shape on chord tones with no name of its own = just "Broken chord".
 - [ ] Known figures → Discovered in your playing: grouped by family, with "Broken chord ×N · of which Alberti … ×M".
 - [ ] Older pieces show families too (no re-read needed).
+
+## 67. Stats from the Known figures page
+- [ ] Play a figure on the Known figures page, then stop for 8 s: ⛶ Analysis on Home lists the take as a piece marked "· Known figures", with chords, figures and tempo.
+- [ ] Statistics → Patterns has a "Known figures" source showing the patterns spotted in those takes.
+- [ ] Play one of your saved figures again (same intervals, any key) and start a new take: under Your patterns it says "played N times here".
+- [ ] With the metronome on, it adds "usually X ms late/early at N BPM" (or "on the beat").
+- [ ] Known figures → Discovered doesn't list takes from this page (only Home playing).

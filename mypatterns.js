@@ -68,14 +68,38 @@ const myPatterns=(()=>{
   /* a time placed on the click grid (a twelfth of a beat), or left as played when the metronome is off */
   const onGrid=t=>{if(!MET.timer)return t;const q=beatMs()/12;return MET.t0+Math.round((t-MET.t0)/q)*q};
 
+  /* ---- plays of your saved figures (Carter, 2026-12-08): when a take's hand plays a saved figure's exact intervals,
+     the play is counted, and with the metronome on each note's distance from the nearest sixteenth or triplet eighth of
+     the click is kept. localStorage "kfPlays": id → [{d, bpm, offs:[ms per step], mean}], newest 50 per figure ---- */
+  const PLAYS="kfPlays",plays=()=>{try{return JSON.parse(localStorage.getItem(PLAYS)||"{}")}catch(e){return{}}};
+  const shape=st=>{const lo=Math.min(...st.flatMap(s=>s.map(m=>m)));return st.map(s=>[...new Set(s)].sort((a,b)=>a-b).map(m=>m-lo).join(".")).join(" ")};
+  function savedShape(p){if(!p.played||!p.played.length)return null;const out=[];let t=-1e9,t0=-1e9;
+    for(const[m,at]of p.played){if(at-t<GAP&&at-t0<CHORD_MAX&&out.length)out[out.length-1].push(m);else{out.push([m]);t0=at}t=at}return shape(out)}
+  function offOf(t){if(!MET.timer)return null;const q=beatMs(),x=t-MET.t0,near=g=>{const k=Math.round(x/g);return x-k*g},a=near(q/4),b=near(q/3);return Math.round(Math.abs(a)<=Math.abs(b)?a:b)}
+  function logTake(){const on=take.filter(x=>x.on);if(on.length<3)return;let ps;try{ps=parts()}catch(e){return}
+    const all=M.list().notes,P=plays();let hit=false;
+    for(const p of ps){if(p.steps.length<2)continue;const sh=shape(p.steps.map(s=>s.notes.map(x=>x.midi)));
+      for(const f of all){if(f.hand&&f.hand!=="any"&&p.hand!=="any"&&f.hand!==p.hand)continue;if(savedShape(f)!==sh)continue;
+        const offs=MET.timer?p.steps.map(s=>s.off??offOf(s.t)):null,mean=offs?Math.round(offs.reduce((a,b)=>a+b,0)/offs.length):null;
+        (P[f.id]=P[f.id]||[]).push({d:Date.now(),bpm:MET.timer?Math.round(60000/beatMs()):null,offs,mean});P[f.id]=P[f.id].slice(-50);hit=true}}
+    if(hit)try{localStorage.setItem(PLAYS,JSON.stringify(P))}catch(e){}}
+  /* what you see beside a saved figure: how often you played it, and how far off the click you usually are per BPM */
+  function playsText(id){const l=plays()[id];if(!l||!l.length)return"";const by={};for(const x of l)if(x.bpm&&x.mean!=null)(by[x.bpm]=by[x.bpm]||[]).push(x.mean);
+    const tm=Object.entries(by).map(([b,v])=>{const m=Math.round(v.reduce((a,c)=>a+c,0)/v.length);return(Math.abs(m)<10?"on the beat":Math.abs(m)+" ms "+(m>0?"late":"early"))+" at "+b+" BPM"});
+    return"played "+l.length+" time"+(l.length>1?"s":"")+" here"+(tm.length?" · usually "+tm.join(", "):"")}
+
   /* ---- capturing ---- */
   function play(n,v){
     if(hearing)return;const t=typeof noteTime==="function"?noteTime():performance.now();
     if($$("auto").checked&&take.length&&!held.size&&t-last>NEW_TAKE)reset(false);
-    const x={midi:n,v,t,end:null,on:true};take.push(x);held.set(n,x);last=t;draw();
+    const x={midi:n,v,t,end:null,on:true};take.push(x);held.set(n,x);last=t;
+    /* every take is read like a piece on Home (Carter, 2026-12-08): chords, figures, tempo and pattern stats, kept as a
+       piece marked "Known figures" (src "mypat"); it stays out of Discovered and habits */
+    if(PL.hear)try{PL.hear(n,"mypat",{bpm:+$$("bpm").value||80,beats:MET.timer?(+$$("beats").value===6?6:+$$("beats").value):undefined,metro:!!MET.timer,grid:MET.timer?MET.t0:null},v)}catch(e){}
+    draw();
   }
   function off(n){const x=held.get(n);if(!x)return;x.end=performance.now();held.delete(n);last=Math.max(last,x.end);draw()}
-  function reset(redraw=true){take=[];held.clear();keyTouched=false;groupTouched=false;touched={r:fresh(),l:fresh(),a:fresh()};if(redraw)draw()}
+  function reset(redraw=true){logTake();take=[];held.clear();keyTouched=false;groupTouched=false;touched={r:fresh(),l:fresh(),a:fresh()};if(redraw)draw()}
 
   /* the take split into hands: each a list of steps, a step being the keys struck together */
   const split=()=>$$("split").value;
@@ -366,7 +390,7 @@ const myPatterns=(()=>{
     /* right hand and left hand patterns are listed apart (Carter); two hands saved from one take still show what they
        were played with, and 🔊 both plays them together */
     const withOf=p=>{if(!p.pair)return"";const o=m.notes.filter(x=>x.pair===p.pair&&x.id!==p.id);return o.length?"<br><small>Played together with: "+o.map(x=>"“"+esc(x.path[x.path.length-1])+"” ("+(hand[x.hand]||x.hand)+" hand)").join(", ")+"</small>":""};
-    const row=p=>`<tr><td>${name(p)}${withOf(p)}${p.played?"<br><small>Pressed: "+p.played.map(x=>nm(x[0])).join(" ")+"</small>":""}${window.matrixTag?matrixTag.mineHTML(p):""}<br>${staffSVG(savedGroups(p),{h:80})}</td><td><code>${esc(p.code)}</code></td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td>${btns(p,"notes")}</td></tr>`;
+    const row=p=>`<tr><td>${name(p)}${withOf(p)}${p.played?"<br><small>Pressed: "+p.played.map(x=>nm(x[0])).join(" ")+"</small>":""}${playsText(p.id)?"<br><small class='kfPlays'>"+esc(playsText(p.id))+"</small>":""}${window.matrixTag?matrixTag.mineHTML(p):""}<br>${staffSVG(savedGroups(p),{h:80})}</td><td><code>${esc(p.code)}</code></td><td>${hand[p.hand]||p.hand}${p.exact?"<br><small>same intervals</small>":"<br><small>follows the key</small>"}</td><td>${btns(p,"notes")}</td></tr>`;
     if(log==="notes")h=m.notes.length?[["right","Right hand patterns"],["left","Left hand patterns"],["any","Either hand"]].map(([hd,t])=>{const l=m.notes.filter(p=>(p.hand||"any")===hd);return l.length?`<h4>${t}</h4><table><tr><th>Note pattern</th><th>Code</th><th>Hand</th><th></th></tr>${l.map(row).join("")}</table>`:""}).join(""):"<p><i>No note patterns saved yet.</i></p>";
     else if(log==="rhythms"){
       /* your own rhythms, and library rhythms your patterns were played in */
@@ -557,7 +581,7 @@ const myPatterns=(()=>{
   $$("logTabs").onclick=e=>{const b=e.target.closest("button");if(b){log=b.dataset.log;list()}};
 
   function enter(){syncView();const b=document.getElementById("bpm");if(b&&+b.value)$$("bpm").value=b.value;if($$("metro").checked){$$("detect").checked=false;metroStart()}list();draw()}
-  function leave(){stopHear();metroStop();held.clear()}
-  return{play,off,enter,leave,reset,codeFor,degree,fromMeasure,staffSVG,metro:()=>({on:!!MET.timer,t0:MET.t0,beat:beatMs()})};
+  function leave(){logTake();stopHear();metroStop();held.clear()}
+  return{play,off,enter,leave,reset,codeFor,degree,fromMeasure,staffSVG,logTake,plays,playsText,metro:()=>({on:!!MET.timer,t0:MET.t0,beat:beatMs()})};
 })();
 window.myPatterns=myPatterns;

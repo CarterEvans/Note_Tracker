@@ -31,7 +31,8 @@ const knownFigures=(()=>{
   /* every stretch from the kept pieces, grouped by hand + chord reading (or chromatic cell) + rhythm */
   function discovered(){const ps=window.matrixTag&&matrixTag.passages?matrixTag.passages():[],g=new Map();
     /* the same figure in two pieces = the same code on every reading (form, chord slots or cell, rhythm, hand): merged */
-    for(const p of ps){const f=p.figures;if(!f)continue;const list=f.figs?f.figs.map(x=>({...x,h:x.hand})):["R","L"].flatMap(h=>(f[h]||[]).map(x=>({...x,h})));
+    /* takes recorded on the Known figures page are played on purpose, so they stay out of Discovered and habits */
+    for(const p of ps){const f=p.figures;if(!f||p.s==="mypat")continue;const list=f.figs?f.figs.map(x=>({...x,h:x.hand})):["R","L"].flatMap(h=>(f[h]||[]).map(x=>({...x,h})));
       for(const x of list){const h=x.h,key=h+"|"+(x.form||"")+"|"+(x.cell.slots||x.cell.chrom)+"|"+x.cell.rhythm;
         const o=g.get(key)||{hand:h,cell:x.cell,form:x.form,name:x.name,known0:x.known,count:0,pieces:new Set(),last:0};o.count++;o.pieces.add(p.id);o.last=Math.max(o.last,p.d||0);g.set(key,o)}}
     const H=F()&&F().SET?F().SET.HABIT:3;
