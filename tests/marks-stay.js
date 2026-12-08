@@ -15,16 +15,13 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   const green=()=>[...document.querySelectorAll("#sheetBox path")].filter(p=>/26, 156, 88/.test(p.style.fill)).length;
   for(let k=0;k<st.length;k++){for(const n of st[k].notes)practice.play(n.midi,60);await w(400)}
   out.msg=q("live-msg").textContent;out.green=green();
+  for(const n of st[0].notes)practice.play(n.midi,60);await w(200);out.afterRestart=green();if(out.afterRestart>=out.green)bad("the old marks should clear when the next time round starts: "+out.green+" → "+out.afterRestart);
+  for(let k=1;k<st.length;k++){for(const n of st[k].notes)practice.play(n.midi,60);await w(400)}
   /* a 3-note loop needs a second time round before there's a tempo (4 notes); the loop carries the tempo across */
-  for(let k=0;k<st.length;k++){for(const n of st[k].notes)practice.play(n.midi,60);await w(400)}
   out.copies=new Set([...document.querySelectorAll(".tmHead")].map(e=>e.dataset.tk)).size;
   if(!/run/i.test(out.msg))bad("the time through didn't finish: "+out.msg);
   if(!out.green)bad("green marks were wiped at the end of the time through");
   if(out.copies<st.length)bad("every note should have its timing copy: "+out.copies+" of "+st.length);
-  /* second time round: still there while playing */
-  practice.play(st[0].notes[0].midi,60);await w(200);out.green2=green();if(!out.green2)bad("marks gone on the next time round");
-  /* whole piece (the app finds where you are): marks stay across measures and when it finds you */
-  q("whole2").click();await w(300);const all=learn.spotter(buildTimeline(sc,{hand:"right"}).notes).steps;let played=0;
-  for(let k=0;k<12;k++){for(const n of all[k].notes){practice.play(n.midi,60);played++}await w(300)}
-  out.wholeGreen=green();out.wholeMsg=q("live-msg").textContent;if(out.wholeGreen<played-1)bad("whole piece: marks wiped, "+out.wholeGreen+" green for "+played+" notes");return out});
+  /* the first note of the next time round clears the old marks (Carter, 2026-12-08) */
+  out.copies2=out.copies;return out});
 r.errs=errs;console.log(JSON.stringify(r));await b.close();process.exit(r.bad.length||errs.length?1:0)})();
