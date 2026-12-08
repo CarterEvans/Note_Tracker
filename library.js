@@ -178,8 +178,8 @@ function markMeasure(view,i){
 /* playhead (Carter, 2026-12-06): with a BPM set, a bar runs across each measure showing exactly where the music is.
    get() returns the running try ({tl, pos()}) or null; the bar goes when it returns null. */
 function playhead(view,get){
-  if(!view||!view.osmd||view.ph)return;const bar=document.createElement("div");bar.className="playhead";bar.hidden=true;view.holder.appendChild(bar);view.ph=bar;
-  const step=()=>{const r=view.ph===bar&&bar.isConnected?get():null;if(!r){bar.remove();if(view.ph===bar)view.ph=null;return}
+  if(!view||!view.osmd)return;view.phGet=get;if(view.ph)return;const bar=document.createElement("div");bar.className="playhead";bar.hidden=true;view.holder.appendChild(bar);view.ph=bar;
+  const step=()=>{const r=view.ph===bar&&bar.isConnected?view.phGet():null;if(!r){bar.remove();if(view.ph===bar)view.ph=null;return}
     try{const p=r.pos(),tl=r.tl;let b=null;for(const x of tl.bars)if(p>=x.at)b=x;
       if(p<0||!b||p>tl.length){bar.hidden=true}else{const rel=Math.min(b.written??b.length,(p-b.at)*((b.written??b.length)/(b.length||1))),x=sheetX(view,b.i,rel),box=measureBox(view,b.i);
         if(x==null||!box)bar.hidden=true;else{const u=10*view.osmd.zoom;Object.assign(bar.style,{left:(x*u-1)+"px",top:box.top+"px",height:box.height+"px"});bar.hidden=false}}}catch(e){bar.hidden=true}
@@ -264,7 +264,10 @@ function sheetX(view,m,rel,depth=0){
   const staves=ms[m].filter(Boolean),box=staves[0].PositionAndShape,pts=[];
   for(const x of staves)for(const e of x.staffEntries||[])if(e.relInMeasureTimestamp)pts.push([e.relInMeasureTimestamp.RealValue*4,e.PositionAndShape.AbsolutePosition.x]);
   /* one x per time: a whole-measure rest in the other staff sits mid-bar, so take the leftmost entry at each time */
-  pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);for(let i=pts.length-1;i>0;i--)if(Math.abs(pts[i][0]-pts[i-1][0])<1e-6)pts.splice(i,1);const end=[bar.length,box.AbsolutePosition.x+box.Size.width];
+  pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);for(let i=pts.length-1;i>0;i--)if(Math.abs(pts[i][0]-pts[i-1][0])<1e-6)pts.splice(i,1);let end=[bar.length,box.AbsolutePosition.x+box.Size.width];
+  /* after the last note of a measure, head for the next measure's first note when it's on the same line (Carter, 2026-12-08:
+     the playhead lagged at the barline instead of moving on to the next note) */
+  try{const nx=ms[m+1]&&ms[m+1].filter(Boolean)[0];if(nx&&sc.measures[m+1]&&depth<2&&Math.abs(nx.PositionAndShape.AbsolutePosition.y-box.AbsolutePosition.y)<1){const x=sheetX(view,m+1,0,depth+1);if(x!=null&&x>end[1])end=[bar.length,x]}}catch(e){}
   if(!pts.length)return box.AbsolutePosition.x+box.Size.width*Math.max(0,rel)/bar.length;
   if(rel<pts[0][0])return pts[0][1]-(pts[0][0]-rel)/Math.max(.25,pts[0][0])*Math.max(0,pts[0][1]-box.AbsolutePosition.x);
   let lo=pts[0],hi=end;for(const p of pts){if(p[0]<=rel+1e-6)lo=p;else{hi=p;break}}

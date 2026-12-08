@@ -30,10 +30,10 @@ await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1500);
 await p.evaluate(async()=>{localStorage.removeItem("pianoTimingLog");localStorage.removeItem("prPrefs");await music.goTo("minuet",{hand:"right",from:1,to:4,speed:100})});
 await p.evaluate(()=>document.getElementById('pr-open').click());await p.waitForTimeout(2500);
 const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id),out={bad:[]},w=ms=>new Promise(r=>setTimeout(r,ms)),ch=(id,v)=>{q(id).checked=v;q(id).dispatchEvent(new Event("change"))};
-  ch("metro2",false);ch("spot2",false);ch("live2",true);q("go").click();await w(100);
+  ch("metro2",false);ch("spot2",false);ch("live2",true);(q("go").click(),q("ref")&&!q("ref").hidden&&(q("rmetro").checked=q("metro2").checked,q("rgo").click()));await w(100);
   const score=parseScore(library.get("minuet").xml),st=learn.follower(buildTimeline(score,{from:0,to:3,hand:"right"}).notes).steps;
   let seen=false;for(let k=0;k<st.length;k++){for(const n of st[k].notes)practice.play(n.midi,60);await w(Math.round((st[k+1]?st[k+1].at-st[k].at:1)*600));const ph=document.querySelector("#songStage .playhead");if(ph&&!ph.hidden)seen=true}
-  out.heads=document.querySelectorAll("#songStage .tmHead").length;out.playhead=seen;q("go").click();await w(200);out.msg=q("live-msg").textContent;
+  out.heads=document.querySelectorAll("#songStage .tmHead").length;out.playhead=seen;(q("go").click(),q("ref")&&!q("ref").hidden&&(q("rmetro").checked=q("metro2").checked,q("rgo").click()));await w(200);out.msg=q("live-msg").textContent;
   const d=JSON.parse(localStorage.getItem("pianoTimingLog")||"{}");out.keys=Object.keys(d);out.bpms=d["own:piece:minuet"]?Object.keys(d["own:piece:minuet"].b):[];out.firstKeys=d["own:piece:minuet"]?Object.keys(Object.values(d["own:piece:minuet"].b)[0]).slice(0,4):[];out.step0=st[0].notes.map(n=>timingPlace.noteKey(n));{const b=d["own:piece:minuet"]?d["own:piece:minuet"].b:{},all=new Set(Object.values(b).flatMap(o=>Object.keys(o)));for(const k of out.step0)if(!all.has(k))out.bad.push("first note "+k+" not logged")}
   {const x='<score-partwise><part-list><score-part id="P1"/></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>A</step><alter>-1</alter><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>';const n=buildTimeline(parseScore(x),{}).notes[0];out.flat=n&&n.sp;if(!n||!n.sp||n.sp.l!=="A"||n.sp.a!==-1)out.bad.push("A-flat not kept as written: "+JSON.stringify(n&&n.sp))}
   if(!out.heads)out.bad.push("no placement copies at own pace");if(!seen)out.bad.push("no playhead at own pace");if(!out.bpms.length)out.bad.push("nothing logged at own pace");else if(Math.abs(+out.bpms[0]-100)>10)out.bad.push("played at 100 BPM, logged "+out.bpms[0]);
@@ -48,10 +48,10 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
     if(!out.avgBands.some(t=>/usually ↗ \d+% faster/.test(t)))out.bad.push("Average view should label measures you usually take faster: "+out.avgBands);
     q("tpavg").click();await w(200);if(document.querySelector("#songStage .tempoBand"))out.bad.push("bands should go when the average view closes")}
   /* whole piece with problem spots on: the spotter finds you; the notes it used to find you count too (Carter: "the very first note is not being registered") */
-  localStorage.removeItem("pianoTimingLog");q("whole2").click();await w(300);ch("spot2",true);q("go").click();await w(200);
+  localStorage.removeItem("pianoTimingLog");q("whole2").click();await w(300);ch("spot2",true);(q("go").click(),q("ref")&&!q("ref").hidden&&(q("rmetro").checked=q("metro2").checked,q("rgo").click()));await w(200);
   const st2=learn.follower(buildTimeline(score,{hand:"right"}).notes).steps;
   for(let k=0;k<Math.min(14,st2.length);k++){for(const n of st2[k].notes)practice.play(n.midi,60);await w(Math.round((st2[k+1]?st2[k+1].at-st2[k].at:1)*600))}
-  q("go").click();await w(200);const d2=JSON.parse(localStorage.getItem("pianoTimingLog")||"{}"),b2=d2["own:piece:minuet"]?d2["own:piece:minuet"].b:{},all2=new Set(Object.values(b2).flatMap(o=>Object.keys(o)));
+  (q("go").click(),q("ref")&&!q("ref").hidden&&(q("rmetro").checked=q("metro2").checked,q("rgo").click()));await w(200);const d2=JSON.parse(localStorage.getItem("pianoTimingLog")||"{}"),b2=d2["own:piece:minuet"]?d2["own:piece:minuet"].b:{},all2=new Set(Object.values(b2).flatMap(o=>Object.keys(o)));
   out.spotKeys=all2.size;for(const k of st2[0].notes.map(n=>timingPlace.noteKey(n)))if(!all2.has(k))out.bad.push("spotter: first note "+k+" not logged ("+all2.size+" logged)");
   /* one hand: highlights cover only that hand's staff (Carter, 2026-12-06) */
   {const hgt=()=>{const r=document.querySelector("#songStage .range");return r?r.offsetHeight:0};const sel=v=>{q("hand2").value=v;q("hand2").dispatchEvent(new Event("change"))};
