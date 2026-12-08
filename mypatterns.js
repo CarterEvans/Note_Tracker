@@ -1,4 +1,4 @@
-/* Carter created patterns: play a figure on the piano, see exactly which keys were pressed (per hand), then name it
+/* Known figures (renamed from Carter created patterns, 2026-12-08): play a figure on the piano, see exactly which keys were pressed (per hand), then name it
    and save it into the pattern library (patternLib.mine). Saved patterns are offered in Sight reading under their own
    family and are spotted in Free play and Jazz improv like the library's own.
 
@@ -24,8 +24,8 @@ const myPatterns=(()=>{
 #mypatpage .hrow{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;text-align:left;border-bottom:1px solid #333;padding:6px 0}
 #mypatpage fieldset{text-align:left;border:1px solid #444;border-radius:10px;margin:10px 0}#mypatpage label{display:inline-block;margin:4px 12px 4px 0;line-height:2}#mypatpage input[type=text],#mypatpage input[type=number],#mypatpage select{font:inherit;padding:4px}
 #mypatpage .mpcode{width:16em;font-family:ui-monospace,monospace}#mypatpage .mpcard{border:1px solid #3a3f4d;border-radius:8px;padding:6px 10px;margin:8px 0}#mp-msg{min-height:22px;color:#9fc3ff}#mp-msg.bad{color:#ffb020}#mp-list td{vertical-align:middle}#mp-list code{white-space:nowrap}</style>
-<button class="back" id="mp-back">‹ Home</button><h2>Carter created patterns</h2>
-<p>Play a figure on the piano. Every key you press shows up below, split into hands (for chords, by how far apart the keys are). Click a step to leave it out. Both hands are saved as separate patterns from the same take (untick a hand to save only the other). Then name it and save it. Saved patterns appear in Sight reading under <b>Carter created patterns</b> and are spotted while you play in Free play.</p>
+<button class="back" id="mp-back">‹ Home</button><h2>Known figures</h2>
+<p>Play a figure on the piano. Every key you press shows up below, split into hands (for chords, by how far apart the keys are). Click a step to leave it out. Both hands are saved as separate patterns from the same take (untick a hand to save only the other). Then name it and save it. Saved patterns appear in Sight reading under <b>Known figures</b> and are spotted while you play in Free play.</p>
 <div id="mp-take"></div>
 <div><button id="mp-clear">Start over</button><button id="mp-hear">🔊 Hear it</button>
 <label><input type="checkbox" id="mp-auto" checked> Start a new take when I play after a 3 second pause</label>
@@ -500,7 +500,7 @@ const myPatterns=(()=>{
       const saved=M.add({name:nameOf(x),group,code:x.code,played,pair,desc:f("desc").value.trim(),hand:f("hand").value,rhythm:withR?r:undefined,rhythmId:rid,bpm:withR?+$$("bpm").value:undefined,exact:$$("exact").checked});
       if(!saved)return msg("Couldn't save: browser storage is full or blocked.",true);
       done.push("“"+nameOf(x)+"” as "+x.code)}
-    msg("Saved "+done.join(" and ")+". Find "+(two?"them":"it")+" in Sight reading under Carter created patterns.");
+    msg("Saved "+done.join(" and ")+". Find "+(two?"them":"it")+" in Sight reading under Known figures.");
     $$("name").value="";
   }
 

@@ -114,7 +114,7 @@ const figures=(()=>{
     const slots=base?cell.map(c=>slotTxt(slotOf(c.main,c.chord||ch),base.slot)).join(" "):null;
     const span=Math.max(...C.slice(s,(e0??s+p.L)+1).flatMap(c=>c.ms))-Math.min(...C.slice(s,(e0??s+p.L)+1).flatMap(c=>c.ms));
     const reps=s0!=null?Math.round((e0-s0+1)/Math.max(1,per)*10)/10:p.starts.length;
-    const out={view:p.view,notes:p.notes,repeats:reps,count:p.starts.length,cover:p.cover,cell:{chrom,start:startTone,slots,rhythm:cell.map(c=>c.rhy).join(" ")},span,hand:C[0].hand,code:V[p.view].slice(p.starts[0],p.starts[0]+p.L).join(" ")};
+    const out={view:p.view,notes:p.notes,repeats:reps,count:p.starts.length,cover:p.cover,cell:{chrom,start:startTone,slots,rhythm:cell.map(c=>c.rhy).join(" "),rootOff:ch?((first.main-ch.root)%12+12)%12:null},span,hand:C[0].hand,code:V[p.view].slice(p.starts[0],p.starts[0]+p.L).join(" ")};
     out.name=nameOf(out.cell,C,s,e0??s+p.L);return out}
   const VIEW={slot:"chord slots",semi:"semitones",dir:"direction"};
   const stretchText=x=>(x.name?x.name+": ":"")+"cell "+x.cell.chrom+(x.cell.slots?" (slots "+x.cell.slots+(x.cell.start?", from the "+x.cell.start:"")+")":"")+" · "+x.cell.rhythm.replace(/\/\d+/g,"")+" · ×"+x.repeats+" · span "+x.span+" st · "+x.texture.layer+(x.texture.motion.length?", "+x.texture.motion.join(", "):"")+" · by "+VIEW[x.view];

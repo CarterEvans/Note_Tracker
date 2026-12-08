@@ -2,7 +2,7 @@
    "Chord progressions" lists the right-hand progressions worked out from theory (patternlib.js), grouped by
    progression ("triad ii V I"), each drawn on a staff in C with a button to hear it and one to practice it in
    Sight reading; a whole group can be practiced at once. "Other library patterns" lists the rest of the built-in
-   library by family. Carter's own recorded patterns stay on the Carter created patterns page. */
+   library by family. Carter's own recorded patterns are on the Known figures page. */
 const patternsPage=(()=>{
   const PL=window.patternLib,FAM="Chord progressions",$$=id=>document.getElementById("pl-"+id);
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
@@ -46,7 +46,7 @@ const patternsPage=(()=>{
   }
   function drawLib(){
     const fams=[...new Set(PL.NOTES.filter(p=>!p.mine&&p.path[0]!==FAM).map(p=>p.path[0]))];
-    $$("lib").innerHTML="<p>The rest of the built-in pattern library. Your own recorded patterns are on the Carter created patterns page.</p>"+fams.map(f=>{const l=PL.NOTES.filter(p=>!p.mine&&p.path[0]===f);
+    $$("lib").innerHTML="<p>The rest of the built-in pattern library. Your own recorded patterns are on the Known figures page.</p>"+fams.map(f=>{const l=PL.NOTES.filter(p=>!p.mine&&p.path[0]===f);
       return`<details><summary>${esc(f)} <small>(${l.length})</small></summary><table><tr><th>Pattern</th><th>Code</th><th>Hand</th><th></th></tr>`+
         l.map(p=>`<tr><td>${esc(p.path.slice(1).join(" › ")||f)}${p.from?`<br><small>Heard in: ${esc(p.from)}</small>`:""}</td><td><code>${esc(p.code)}</code></td><td>${p.hand==="any"?"either":p.hand}</td><td><button data-drill="${esc(p.id)}">Practice ›</button></td></tr>`).join("")+"</table></details>"}).join("");
   }
