@@ -173,7 +173,7 @@ const practice=(()=>{
     const s=settings();clearMarks();anchor=null;shade();$("prReview").innerHTML="";showReview(false);
     const panel=h=>{$("prReview").innerHTML=h;q("res").hidden=false;showReview(true);return $("prReview")};
     if(learn.begin({piece,score,view,hand:s.hand,from:s.from,to:s.to,fromAt:s.fromAt,toAt:s.toAt,onset:ownOnset,wait:()=>q("wait4").checked,live:()=>q("live").checked,accomp:accomp(s.from,s.to),msq:60000/(score.tempo*q("speed").value/100),msg:t=>q("live-msg").textContent=t,beat:t=>q("beat").textContent=t,panel,
-      end:()=>setTimeout(stop,0),
+      end:()=>setTimeout(stop,0),runEnd:ownSettle,
       setSection:(hand,a,b)=>{learn.clear();spotting=false;q("hand").value=hand;select(a-1,b-1);showReview(false);q("live-msg").textContent="Section set to measures "+a+"–"+b+" ("+hand+"). Press Start."},
       refine:(hand,a,b,speed)=>{learn.clear();learn.bgStop();auto=false;q("metro").checked=true;q("hand").value=hand;select(a-1,b-1);q("speed").value=speed;sync();showReview(false);mode_();q("live-msg").textContent="Metronome on at "+speed+"%: press Start."}}))q("go").textContent=auto?"▶ Start":"■ Stop";
   }
@@ -218,6 +218,8 @@ const practice=(()=>{
     if(window.playhead)playhead(view,()=>own&&learn.active()&&own.tl===tl?{tl,pos:()=>{const p=own.pos();return p==null?-1:p}}:null)}
   function ownOnset(x){if(!own)return;const nc=own.changes.length,ups=own.add(x.s,x.t,x.k);if(!q("tpl").checked||!view||!view.tm)return;if(own.changes.length!==nc)tempoBands(changeBands(own.changes));
     for(const u of ups)for(const n of u.notes)timingPlace.liveMark(view,n,u.ms,60000/u.msq)}
+  /* the end of a time through: place the copies of the chords still waiting for notes after them (Carter, 2026-12-08) */
+  function ownSettle(){if(!own||!view||!view.tm||!q("tpl").checked)return;try{for(const u of own.finish())for(const n of u.notes)timingPlace.liveMark(view,n,u.ms,60000/u.msq)}catch(e){}}
   function ownFlush(){if(!own)return;const o=own;own=null;try{o.finish();const b=timingPlace.logOwn("own:piece:"+piece.id,o,pieceGrid());
     if(b)q("live-msg").textContent="Your average tempo: about "+b+" BPM."+(o.changes.length?" Tempo changes: "+o.changes.slice(-3).map(c=>"m"+(c.m+1)+" "+c.from+"→"+c.to).join(", ")+".":"")+(o.pauses.length?" "+o.pauses.length+" pause"+(o.pauses.length>1?"s":"")+" (longest "+(Math.max(...o.pauses.map(p=>p.ms))/1000).toFixed(1)+" s), left out of the tempo.":"");
     tempoBands(changeBands(o.changes));const ch=timingPlace.tempoChart(o);if(ch&&$("prReview")){$("prReview").insertAdjacentHTML("afterbegin",ch);showReview(true)}}catch(e){console.warn("own timing",e)}}

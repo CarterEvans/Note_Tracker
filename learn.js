@@ -373,15 +373,16 @@ const learn=(()=>{
         /* went back to an earlier spot: clear the marks so only the new try shows (Carter, 2026-12-04) */
         /* moved on past notes you left out: take back the wrong-note marks of the notes that turned out right */
         else if(kind==="ahead"){if(ctx.view&&ctx.view.ghosts){ctx.view.ghosts=ctx.view.ghosts.filter(g=>!(x.midis.includes(g.midi)&&(g.m===x.from.m||g.m===x.to.m)));redrawGhosts(ctx.view)}point(x.to)}
-        else if(kind==="back"){paintMeasures(ctx.view,[]);if(from-x.m<=SMALL)clearFrom(x);else clearNotes();ctx.msg("Going again from measure "+(x.m+1)+".")}else{ctx.msg("");point(x)}},
+        else if(kind==="back"){/* marks stay once placed (Carter, 2026-12-08): they're updated as you play the notes again */paintMeasures(ctx.view,[]);ctx.msg("Going again from measure "+(x.m+1)+".")}else{ctx.msg("");point(x)}},
       done:r=>{if(!r)return;const run=judge(r),list=load();list.push({date:Date.now(),...s,...run});keep(list);runs++;last={run,s,base:tl.base};
         /* started over part way: wipe the old run's marks so the sheet shows only the new try (Carter, 2026-12-04) */
-        if(!r.complete){paintMeasures(ctx.view,[]);clearNotes();ctx.msg("Starting over.");return}
+        if(ctx.runEnd)ctx.runEnd();if(!r.complete){paintMeasures(ctx.view,[]);ctx.msg("Starting over.");return}
         paintMeasures(ctx.view,run.measures);
         if(r.complete){const n=streak(list,s);ctx.msg(run.clean?"✓ Clean run: "+Math.min(n,NEED)+" of "+NEED:"Run finished. Press Stop for advice, or go again.");
           /* learned: cheer, but keep looping the section until you press Stop (Carter, 2026-12-04: the loop used to end here) */
           if(n===NEED){if(window.stats)stats.cheer("Measures "+s.from+"–"+s.to+" learned: "+NEED+" clean runs in a row.");ctx.msg("✓ Learned: "+NEED+" clean runs in a row. Keep looping, or press Stop for what to do next.")}
-          clearNotes();point(f.current())}}});
+          /* the green marks stay for the next time round (Carter, 2026-12-08: wiping them at the end of a short loop lost your place) */
+          point(f.current())}}});
     paintMeasures(c.view,[]);clearNotes();c.msg("Play at your own pace."+(liveOn()?" Colours appear after each run-through.":""));point(f.current());return true;
   }
 
@@ -391,16 +392,16 @@ const learn=(()=>{
     ctx=c;last=null;const tl=buildTimeline(c.score,{hand:c.hand});
     if(!tl.notes.length){c.msg("There are no notes for that hand in this piece.");return false}
     spot={piece:c.piece.id,name:c.piece.name,hand:c.hand};spotM=-1;
-    const show=x=>{if(!x)return;if(x.m!==spotM){clearNotes();spotM=x.m}point(x)};
+    const show=x=>{if(!x)return;spotM=x.m;point(x)};
     sp=spotter(tl.notes,{other:tl.other,on:(kind,x)=>{
       if(kind==="onset"){if(ctx.onset)ctx.onset(x);return}
       const live=!ctx.live||ctx.live();
       if(kind==="ok"){accompany(x);if(live){colorNote(ctx.view,x,"#1a9c58");painted.push(x)}}
       else if(kind==="wrong"){if(!live)return;ghost(ctx.view,{...x,rel:x.at},c.hand);ctx.msg("✗ "+noteName(x.midi)+" (measure "+(x.m+1)+")")}
-      else if(kind==="found"){if(x.m===spotM)clearFrom(x);else{clearNotes();spotM=-1}ctx.msg("Found you: measure "+(x.m+1)+".");show(x)}
+      else if(kind==="found"){ctx.msg("Found you: measure "+(x.m+1)+".");show(x)}
       else if(kind==="step")show(x);
-      else if(kind==="lost"){clearNotes();ctx.msg("");ctx.beat("Listening for where you are…")}
-      else if(kind==="end"){clearNotes();ctx.beat("That's the end of the piece. Play anywhere to carry on.")}}});
+      else if(kind==="lost"){ctx.msg("");ctx.beat("Listening for where you are…")}
+      else if(kind==="end"){ctx.beat("That's the end of the piece. Play anywhere to carry on.")}}});
     paintMeasures(c.view,problems(spotAll()[spotKey(spot.piece,spot.hand)]));clearNotes();
     c.msg("Play anywhere in the piece and jump around as you like. After a few notes it finds where you are.");c.beat("Listening for where you are…");return true;
   }
