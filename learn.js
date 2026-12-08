@@ -360,7 +360,7 @@ const learn=(()=>{
     try{if(!accAc){const ac=new (window.AudioContext||window.webkitAudioContext)();accAc={ac,syn:pianoSound.voice(ac)}}accAc.ac.resume();for(const n of list)accAc.syn.on(n.midi,accAc.ac.currentTime+.01,Math.max(.12,n.dur*msq/1000*.9),60)}catch(e){}}
   function begin(c){
     ctx=c;runs=0;last=null;
-    const tl=buildTimeline(c.score,{from:c.from-1,to:c.to-1,hand:c.hand});
+    const tl=buildTimeline(c.score,{from:c.from-1,to:c.to-1,hand:c.hand,fromAt:c.fromAt,toAt:c.toAt});
     if(!tl.notes.length){c.msg("There are no notes for that hand in those measures.");return false}
     const s={piece:c.piece.id,name:c.piece.name,hand:c.hand,from:c.from,to:c.to};
     f=follower(tl.notes,{wait:c.wait,

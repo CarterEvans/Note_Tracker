@@ -90,7 +90,9 @@ function playOrder(measures,repeats){
 }
 
 /* Expected notes for a section. from/to are 0-based written measure indexes. */
-function buildTimeline(score,{from=0,to=score.measures.length-1,repeats=false,hand="both",tempos=false}={}){
+/* fromAt/toAt (Carter, 2026-12-08): a loop that starts and ends on single notes. fromAt = written offset (quarters) of the
+   first note kept in measure from; toAt = of the last note kept in measure to, which then ends at the next written note. */
+function buildTimeline(score,{from=0,to=score.measures.length-1,repeats=false,hand="both",tempos=false,fromAt=null,toAt=null}={}){
   /* tempo in force at the start of each written measure */
   let now=score.tempo,base=null;const starts=score.measures.map(m=>{const s=now;for(const c of m.tempos||[])now=c.bpm;return s});
   const notes=[],other=[],bars=[],pedals=[],open={};let t=0;
@@ -100,9 +102,11 @@ function buildTimeline(score,{from=0,to=score.measures.length-1,repeats=false,ha
     let opening=tempos?starts[i]:score.tempo;for(const c of changes)if(c.at<.001)opening=c.bpm;if(base===null)base=opening;
     /* stretch written time so that slower passages take longer, measured in beats at the opening tempo */
     const warp=x=>{let from=0,bpm=opening,sum=0;for(const c of changes){if(c.at>=x)break;sum+=(c.at-from)*base/bpm;from=c.at;bpm=c.bpm}return sum+(x-from)*base/bpm};
-    const length=warp(m.length);bars.push({i,at:t,length,written:m.length,warp,beats:m.beats,type:m.type});
+    let written=m.length;if(toAt!=null&&i===to){const nx=m.notes.filter(n=>n.at>toAt+.001).map(n=>n.at);if(nx.length)written=Math.min(...nx)}
+    const length=warp(written);bars.push({i,at:t,length,written,warp,beats:m.beats,type:m.type});
     for(const p of m.pedals||[])pedals.push({at:t+warp(Math.max(0,Math.min(m.length,p.at))),type:p.type});
     for(const n of [...m.notes].sort((a,b)=>a.at-b.at)){
+      if((fromAt!=null&&i===from&&n.at<fromAt-.001)||(toAt!=null&&i===to&&n.at>toAt+.001))continue;
       const key=n.staff+":"+n.midi;
       const dur=warp(n.at+n.dur)-warp(n.at);
       if(n.tieStop&&open[key]){open[key].dur+=dur;if(!n.tieStart)delete open[key];continue}

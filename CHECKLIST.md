@@ -450,3 +450,11 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Starting BPM lists each tempo you've played at (metronome or own pace); picking one redraws the sheet and the timing list.
 - [ ] Hand: both / right / left shows only that hand's averages.
 - [ ] With the metronome, measures you rush or drag on average (30 ms or more) get a "↗ rushes" / "↘ drags" band.
+- [ ] Starting BPM has "Any BPM (all tempos)" at the top once two or more tempos are logged; it pools every try (metronome and own pace) and the list reads "Timing at any BPM".
+
+## 56. Loop from one note to another
+- [ ] A tap on a measure still loops that whole measure (a second tap ends the loop there).
+- [ ] Press on a note and drag to another note (mouse or finger): the loop starts on the first note and ends on the second; small blue brackets mark both ends, and the message names the measure and beat.
+- [ ] With the metronome: the count-in leads into the measure, you come in on your chosen note, and the loop goes round right after the end note.
+- [ ] At your own pace: it waits for the chosen first note and finishes on the end note.
+- [ ] Tapping a measure or ✕ clears the note ends.

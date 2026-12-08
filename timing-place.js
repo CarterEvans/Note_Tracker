@@ -58,13 +58,21 @@ const timingPlace=(()=>{
   /* BPMs logged for a source, with how many tries at each */
   function bpms(src){const s=load()[src];if(!s)return[];return Object.entries(s.b).map(([b,ns])=>({bpm:+b,tries:Math.max(0,...Object.values(ns).map(a=>a.length))})).sort((a,b)=>a.bpm-b.bpm)}
   /* per note at one BPM: average ms, tries, how many went past the edge */
-  function averages(src,bpm){const s=load()[src],m=new Map();if(!s||!s.b[bpmKey(bpm)])return m;const shs=(s.sh||{})[bpmKey(bpm)]||{};
-    for(const[k,a]of Object.entries(s.b[bpmKey(bpm)])){const ms=a.map(x=>x[1]),w=a.map(x=>x[3]===undefined?1:x[3]),W=w.reduce((t,x)=>t+x,0)||1,
+  /* bpm "any" (Carter, 2026-12-08): every logged tempo of every src in the list pooled, each try counted in beats and
+     shown in ms at the tries' average BPM (map.ref) */
+  function averages(src,bpm){if(bpm==="any")return pooled(Array.isArray(src)?src:[src]);const s=load()[src],m=new Map();if(!s||!s.b[bpmKey(bpm)])return m;const shs=(s.sh||{})[bpmKey(bpm)]||{};
+    for(const[k,a]of Object.entries(s.b[bpmKey(bpm)]))m.set(k,one(a,60000/bpm,shs[k]));return m}
+  function pooled(srcs){const L=load(),by={};let tw=0,tb=0;
+    for(const sr of srcs){const s=L[sr];if(!s||!s.b)continue;for(const[bk,notes]of Object.entries(s.b)){const b=+bk;if(!(b>0))continue;const q=60000/b;
+      for(const[k,a]of Object.entries(notes)){(by[k]||(by[k]=[])).push(...a.map(x=>[x[0],x[1]/q,x[2],x[3]]));tw+=a.length;tb+=a.length*b}}}
+    const ref=tw?Math.round(tb/tw):60,msq=60000/ref,m=new Map();
+    for(const[k,a]of Object.entries(by))m.set(k,one(a.map(x=>[x[0],x[1]*msq,x[2],x[3]]),msq,null));m.ref=ref;return m}
+  function one(a,msq,sh0){{const ms=a.map(x=>x[1]),w=a.map(x=>x[3]===undefined?1:x[3]),W=w.reduce((t,x)=>t+x,0)||1,
         off=ms.reduce((t,x,i)=>t+w[i]*x,0)/W,sd=Math.sqrt(ms.reduce((t,x,i)=>t+w[i]*(x-off)**2,0)/W),slips=w.filter(x=>x<1).length,
-        past=a.filter(x=>x[2]&&!(x[3]<1)).length,sh=shs[k]||[0,0,0,0];
-      m.set(k,{off:Math.round(off),n:a.length,past,sd:Math.round(sd),slips,level:sh[0],run:sh[1],health:sh[2],
+        past=a.filter(x=>x[2]&&!(x[3]<1)).length,sh=sh0||[0,0,0,0];
+      return{off:Math.round(off),n:a.length,past,sd:Math.round(sd),slips,level:sh[0],run:sh[1],health:sh[2],
         early:ms.filter((x,i)=>x<-SHIELD.ON_TIME&&w[i]===1).length,late:ms.filter((x,i)=>x>SHIELD.ON_TIME&&w[i]===1).length,ok:ms.filter(x=>Math.abs(x)<=SHIELD.ON_TIME).length,
-        desc:describe(ms,60000/bpm,past,w)})}return m}
+        desc:describe(ms,msq,past,w)}}}
   /* plain words for a note's timing (Carter, 2026-12-06): "about an eighth of a beat late on average, shaky" */
   const FR=[[1/16,"a sixteenth of a beat"],[1/8,"an eighth of a beat"],[1/4,"a quarter of a beat"],[1/3,"a third of a beat"],[1/2,"half a beat"],[3/4,"three quarters of a beat"],[1,"a whole beat"],[1.5,"a beat and a half"],[2,"two beats"]];
   function beats(ms,msq){const q=Math.abs(ms)/msq;let best=FR[0];for(const f of FR)if(Math.abs(Math.log(q/f[0]))<Math.abs(Math.log(q/best[0])))best=f;return(q>2.5?"more than two beats":"about "+best[1])}
