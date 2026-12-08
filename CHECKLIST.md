@@ -443,3 +443,10 @@ Menu → Carter created patterns, with the piano connected.
 
 ## 54. Copies of notes a step apart sit on their own heads
 - [ ] Sight reading (or Music practice) with Feedback on: play a chord with two notes a step apart (e.g. E F, or B C). Where the sheet puts one head on the other side of the stem, its coloured copy is on that side too, lined up with its black note.
+
+## 55. Problem spots panel: choose what shows on the sheet
+- [ ] The switch next to the practice controls reads "Live feedback".
+- [ ] ⚑ Problem spots opens a panel at the top: tick or untick Average note placement, Average tempo (where you speed up or slow down) and Problem measures; the sheet changes straight away.
+- [ ] Starting BPM lists each tempo you've played at (metronome or own pace); picking one redraws the sheet and the timing list.
+- [ ] Hand: both / right / left shows only that hand's averages.
+- [ ] With the metronome, measures you rush or drag on average (30 ms or more) get a "↗ rushes" / "↘ drags" band.
