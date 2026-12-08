@@ -207,7 +207,11 @@ function measureAt(view,event){
 }
 /* how far the engraver moved this note's head sideways (Carter, 2026-12-07): in a chord with notes a step apart one
    head sits on the other side of the stem, and the timing copy should sit on its own note. Pixels, 0 if not moved. */
+/* cached per note and zoom (Carter, 2026-12-08: reading every head's position on every played note made playing very slow) */
 function headShift(view,t){
+  const key=view.osmd.zoom+"|"+t.m+"|"+t.rel+"|"+t.midi,c=view.hsC||(view.hsC=new Map());if(view.hsO!==view.osmd.GraphicSheet){view.hsO=view.osmd.GraphicSheet;c.clear()}
+  if(c.has(key))return c.get(key);const v=headShift0(view,t);c.set(key,v);return v}
+function headShift0(view,t){
   try{for(const gm of view.osmd.GraphicSheet.MeasureList[t.m])if(gm)for(const se of gm.staffEntries){if(Math.abs(se.relInMeasureTimestamp.RealValue*4-t.rel)>.01)continue;
     for(const ve of se.graphicalVoiceEntries)for(const g of ve.notes){if(g.sourceNote.halfTone+12!==t.midi)continue;
       const el=g.getSVGGElement&&g.getSVGGElement(),hs=el?[...el.querySelectorAll(".vf-notehead")]:[];if(hs.length<2||g.vfnoteIndex==null||g.vfnoteIndex>=hs.length)return 0;
@@ -276,7 +280,7 @@ function drawTiming(view,t){
   if(!view.osmd)return;
   try{const staves=view.osmd.GraphicSheet.MeasureList[t.m],staff=staves[t.staff-1]?t.staff:1,gm=staves[staff-1],u=10*view.osmd.zoom,top=gm.PositionAndShape.AbsolutePosition.y*u;
     const x0=sheetX(view,t.m,t.rel);if(x0==null)return;const head=headShift(view,t),X0=x0*u+head;
-    const add=(cls,l,tp,w,h,title)=>{const e=document.createElement("div");e.className="tmk "+cls;Object.assign(e.style,{left:l+"px",top:tp+"px",width:w+"px",height:h+"px"});if(title)e.dataset.tip=title;view.holder.appendChild(e);return e};
+    const add=(cls,l,tp,w,h,title)=>{const e=document.createElement("div");e.className="tmk "+cls;e.dataset.tk=t.m+"|"+t.rel+"|"+t.midi;Object.assign(e.style,{left:l+"px",top:tp+"px",width:w+"px",height:h+"px"});if(title)e.dataset.tip=title;view.holder.appendChild(e);return e};
     add("tmLine",X0-.75,top-1.5*u,1.5,7*u);
     if(t.off==null)return;
     /* the spacing around the note itself (pixels per beat), so an offset never jumps across a bar line's padding */
@@ -307,7 +311,12 @@ function drawTiming(view,t){
     box.hidden=false;const W=box.offsetWidth,H=box.offsetHeight;box.style.left=Math.min(innerWidth-W-8,e.clientX+14)+"px";box.style.top=(e.clientY+18+H>innerHeight?e.clientY-H-10:e.clientY+18)+"px"});
   document.addEventListener("scroll",hide,true)})();
 function wipeTiming(view){if(view&&view.box)view.box.querySelectorAll(".tmk").forEach(e=>e.remove())}
-function setTiming(view,list){if(!view)return;view.tm=list||[];wipeTiming(view);for(const t of view.tm)drawTiming(view,t)}
+function setTiming(view,list){if(!view)return;view.tm=list||[];wipeTiming(view);
+  /* read every head position first, then draw: reading between drawing forced the page to lay out again each time */
+  if(view.osmd)for(const t of view.tm)try{headShift(view,t)}catch(e){}
+  for(const t of view.tm)drawTiming(view,t)}
+/* redraw one note's marks only (a note just played) */
+function redrawTiming(view,t){if(!view||!view.box)return;const k=t.m+"|"+t.rel+"|"+t.midi;view.box.querySelectorAll('.tmk[data-tk="'+k+'"]').forEach(e=>e.remove());drawTiming(view,t)}
 function wipeGhosts(view){if(view&&view.box)view.box.querySelectorAll(".ghost,.ghostName").forEach(e=>e.remove())}
 function clearGhosts(view){wipeGhosts(view);if(view&&view.ghosts)view.ghosts.length=0}
 function redrawGhosts(view){wipeGhosts(view);for(const g of view.ghosts||[])drawGhost(view,g);if(view&&view.tm)setTiming(view,view.tm);if(view&&view.tb)setTempoBands(view,view.tb)}
