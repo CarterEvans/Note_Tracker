@@ -469,3 +469,8 @@ Menu → Carter created patterns, with the piano connected.
 ## 58. Speed and repeated chords (Benny and the Jets)
 - [ ] Playing fast chords on the practice screen keeps up: no lag between pressing keys and the marks.
 - [ ] A song with the same chord repeated: play one chord with a note left out, carry on. The following chords are still marked green and the place isn't lost.
+
+## 59. Looping: green stays until the next time round
+- [ ] Loop measure 1 of Bennie and the Jets at your own pace. After chord 4 all four chords stay green; playing chord 1 again clears them and starts fresh.
+- [ ] Every chord in the loop gets its timing copy when you finish the loop (not only the first and last).
+- [ ] Whole piece: unchanged.
