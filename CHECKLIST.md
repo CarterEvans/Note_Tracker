@@ -528,3 +528,9 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Play a figure with the clicks (for example quarter, eighth, eighth, quarter): the Rhythm box reads it correctly even if you're a little off the click.
 - [ ] Changing the BPM restarts the clicks at the new speed. Leaving the page stops them, and coming back starts them again (the tick is remembered).
 - [ ] With "Metronome from the piano" on in Settings, the clicks come from the P-225.
+
+## 66. Figure families (Broken chord › Alberti)
+- [ ] ⛶ Analysis after an Alberti bass: the lane and the figure card say "Broken chord › Alberti …" (the known figure's name when it matches one).
+- [ ] Other figures show their family: Block chord (› stabs), Arpeggio › up/down, Scale run › up/down, Octaves, Repeated note, Trill, Tremolo; a broken shape on chord tones with no name of its own = just "Broken chord".
+- [ ] Known figures → Discovered in your playing: grouped by family, with "Broken chord ×N · of which Alberti … ×M".
+- [ ] Older pieces show families too (no re-read needed).

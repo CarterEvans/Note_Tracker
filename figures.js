@@ -209,6 +209,24 @@ const figures=(()=>{
     if(abs.every(d=>d>=1&&d<=2)&&(ints.every(d=>d>0)||ints.every(d=>d<0)))return"scale run "+(ints[0]>0?"up":"down");
     if(seg.every(e=>e.size===1)&&abs.every(d=>d>=3&&d<=12)){if(ints.every(d=>d>0))return"arpeggio up";if(ints.every(d=>d<0))return"arpeggio down";return"broken chord"}
     return null}
+  /* the family umbrella (Carter, 2026-12-08): a general family matched by shape type, a specific figure by its exact
+     slot order or a known figure's name, shown "Broken chord › Alberti (0 2 1 2)" (Conklin's general-to-specific ladder).
+     Works on stored figures too (name, form, cell.slots, known). */
+  function familyOf(x){const n=x.name||"",f=x.form||"",sl=x.cell&&x.cell.slots;let fam,spec="";
+    if(n==="trill")fam="Trill";
+    else if(/tremolo/.test(n)){fam="Tremolo";if(/octave/.test(n))spec="octave"}
+    else if(n==="repeated chord stabs"){fam="Block chord";spec="stabs"}
+    else if(n==="block chords"||/^block/.test(f))fam="Block chord";
+    else if(n==="octaves")fam="Octaves";
+    else if(/^repeated/.test(n)){fam="Repeated note";if(/double/.test(n))spec="double notes"}
+    else if(n==="Alberti bass"){fam="Broken chord";spec="Alberti (0 2 1 2)"}
+    else if(/^scale run/.test(n)){fam="Scale run";spec=n.replace("scale run ","")}
+    else if(/^arpeggio/.test(n)){fam="Arpeggio";spec=n.replace("arpeggio ","")}
+    else if(n==="broken chord")fam="Broken chord";
+    else if(/^(up|down)/.test(f)){fam=sl?"Arpeggio":"Line";spec=f.split(" ")[0]}
+    else fam=sl?"Broken chord":"Line";
+    const k=x.known&&x.known.name;if(k)spec=k;
+    return{family:fam,specific:spec,label:fam+(spec?" › "+spec:"")}}
   /* parts inside one cycle: another figure of this piece (same hand, shorter) whose whole cell sits there, or a known figure */
   function partsOf(f,figs,E,KF){const out=[],p=f.cell.length,a=f.start;
     for(const g of figs){if(g===f||g.h!==f.h||g.cell.length>=p)continue;const q=g.cell.length,T=g.T;
@@ -217,17 +235,17 @@ const figures=(()=>{
       if(k&&!out.some(o=>o.from<ev[ev.length-1].t&&ev[0].t<o.to))out.push({from:ev[0].t,to:ev[ev.length-1].t+Math.max(ev[ev.length-1].dur,1),known:k.id,label:k.name})}
     return out.sort((x,y)=>x.from-y.from)}
   /* one run of a figure, in the shape the older lists read (from, to, cell, repeats, view) */
-  function stretchOf(f,r,E){return{from:E[r.s].t,to:E[r.e].t+Math.max(E[r.e].dur,1),fig:f.id,name:f.name||undefined,cell:{chrom:f.cellCode.chrom,start:f.cellCode.start,slots:f.cellCode.slots,rhythm:f.cellCode.rhythm,rootOff:f.cellCode.rootOff},
+  function stretchOf(f,r,E){return{from:E[r.s].t,to:E[r.e].t+Math.max(E[r.e].dur,1),fig:f.id,name:f.name||undefined,family:familyOf({name:f.name,form:f.form,cell:f.cellCode,known:f.known}).label,cell:{chrom:f.cellCode.chrom,start:f.cellCode.start,slots:f.cellCode.slots,rhythm:f.cellCode.rhythm,rootOff:f.cellCode.rootOff},
     repeats:Math.round((r.e-r.s+1)/f.cell.length*10)/10,span:f.span,view:f.pr,rhythmView:f.rr,form:f.form,odd:r.odd.map(i=>E[i].t),known:f.known?f.known.id:undefined,tex:{layer:"",motion:[]}}}
-  const slimFig=f=>({id:f.id,hand:f.h,read:f.pr+"|"+f.rr,cell:f.cellCode,form:f.form,name:f.name||undefined,repeats:f.repeats,cycles:f.cycles,span:f.span,from:f.from,to:f.to,cyc:f.cyc,
+  const slimFig=f=>({id:f.id,hand:f.h,read:f.pr+"|"+f.rr,cell:f.cellCode,form:f.form,name:f.name||undefined,family:familyOf({name:f.name,form:f.form,cell:f.cellCode,known:f.known}).label,repeats:f.repeats,cycles:f.cycles,span:f.span,from:f.from,to:f.to,cyc:f.cyc,
     runs:f.runs.map(r=>[r.s,r.e]),odd:f.odd,parts:f.parts,layers:f.layers,known:f.known?{id:f.known.id,name:f.known.name}:null,chance:f.chance});
   /* ---------------- words ---------------- */
-  const figText=x=>(x.known?x.known.name+" · ":"")+x.form+" · "+(x.cell.rhythm||"").replace(/\/\d+/g,"")+" · ×"+x.repeats;
+  const figText=x=>familyOf(x).label+" · "+x.form+" · "+(x.cell.rhythm||"").replace(/\/\d+/g,"")+" · ×"+x.repeats;
   const stretchText=x=>(x.name?x.name+": ":"")+(x.form?x.form+" · ":"")+"cell "+x.cell.chrom+(x.cell.slots?" (slots "+x.cell.slots+(x.cell.start?", from the "+x.cell.start:"")+")":"")+" · "+x.cell.rhythm.replace(/\/\d+/g,"")+" · ×"+x.repeats+(x.span!=null?" · span "+x.span+" st":"")+(x.view?" · by "+(P_NAME[x.view]||x.view)+(x.rhythmView?" + "+R_NAME[x.rhythmView]:""):"")+(x.odd&&x.odd.length?" · "+x.odd.length+" odd note"+(x.odd.length>1?"s":"")+" (?)":"");
   const layerText=l=>[l.prog?"over "+l.prog:"",l.len,l.voicing?"voicing "+l.voicing:"",l.form,l.rhythm?"rhythm "+l.rhythm:"",l.key,l.hand==="R"?"right hand":l.hand==="L"?"left hand":""].filter(Boolean).join(" · ");
   const text=f=>{if(!f)return"";const F=f.figures||[];return["R","L"].map(h=>{const s=F.filter(x=>x.hand===h);return s.length?(h==="R"?"RH":"LH")+": "+s.slice(0,3).map(x=>x.form+" ×"+x.repeats).join(" → ")+(s.length>3?" …":""):""}).filter(Boolean).join(" · ")};
   /* what is kept with the piece */
   const store=f=>f?{v:2,figs:f.figures,links:f.links,bg:f.background,R:(f.hands.R.stretches||[]),L:(f.hands.L.stretches||[])}:null;
-  return{analyse,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
+  return{analyse,familyOf,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
 })();
 if(typeof window!=="undefined")window.figures=figures;
