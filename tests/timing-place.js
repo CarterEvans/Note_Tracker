@@ -52,9 +52,9 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
     const A=TP.averages(["piece:minuet"],"any");out.anyN=[...A.values()].map(x=>x.n);if(Math.max(...out.anyN)!==3)bad("Any BPM should pool 3 tries per note: "+out.anyN)}}}
   /* starting closes the average view */
   out.tmk=document.querySelectorAll(".tmk").length;out.lines=document.querySelectorAll(".tmLine").length;
-  q("go").click();await w(100);if(q("tpavg").classList.contains("on"))bad("starting didn't close the average view");
+  (q("go").click(),q("ref")&&!q("ref").hidden&&(q("rmetro").checked=q("metro2").checked,q("rgo").click()));await w(100);if(q("tpavg").classList.contains("on"))bad("starting didn't close the average view");
   q("tpavg").click();out.busyMsg=q("live-msg").textContent;if(q("tpavg").classList.contains("on"))bad("average view opened while playing");
-  q("go").click();await w(100);
+  (q("go").click(),q("ref")&&!q("ref").hidden&&(q("rmetro").checked=q("metro2").checked,q("rgo").click()));await w(100);
   /* Problem spots shows averages logged with the metronome even when it's off now, and outside the chosen measures (Carter, 2026-12-07) */
   if(q("tpavg").classList.contains("on"))q("tpavg").click();q("metro2").checked=false;q("metro2").dispatchEvent(new Event("change"));q("from").value=5;q("to").value=6;
   q("tpavg").click();await w(100);out.crossOpt=(document.querySelector("#prReview .tpCtl .tp-bpm option:checked")||{}).textContent;out.crossHeads=document.querySelectorAll(".tmHead").length;

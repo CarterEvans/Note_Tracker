@@ -458,3 +458,10 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] With the metronome: the count-in leads into the measure, you come in on your chosen note, and the loop goes round right after the end note.
 - [ ] At your own pace: it waits for the chosen first note and finishes on the end note.
 - [ ] Tapping a measure or ✕ clears the note ends.
+- [ ] A loop dragged from a measure's first note (or to its last note) still shows both brackets.
+
+## 57. The app reads your playing all the time; Start = refinement practice
+- [ ] Open a piece and just play: the notes are followed (whole piece: anywhere; chosen measures: those) and logged with no Start pressed. The button still reads "▶ Start".
+- [ ] Start opens a small box: Metronome tick + BPM. Go with the metronome = count-in at that BPM; Go without = own pace on the chosen measures with a report at the end. Stop ends it; the next note you play goes back to reading.
+- [ ] Live feedback off: no colours, no note copies and no purple playhead line, but Problem spots still gets the timing afterwards.
+- [ ] The purple line moves on toward the next measure's first note instead of waiting at the barline (same line of music).

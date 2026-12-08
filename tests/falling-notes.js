@@ -13,14 +13,14 @@ const r=await p.evaluate(async()=>{localStorage.removeItem("prView");const out={
   out.on=[falling.on(),!!cv&&!cv.hidden,document.getElementById("sheetBox").style.visibility,document.getElementById("prView").textContent];
   if(!falling.on()||!cv||cv.hidden)bad("the falling notes view didn't open");out.idleShown=falling.stats().shown;if(!out.idleShown)bad("no notes drawn before starting");
   /* own pace: the notes wait, then move on as you play */
-  ch("metro2",false);q("go").click();await w(300);const p0=falling.stats().pos;
+  ch("metro2",false);(q("go").click(),q("ref")&&!q("ref").hidden&&(q("rmetro").checked=q("metro2").checked,q("rgo").click()));await w(300);const p0=falling.stats().pos;
   const score=parseScore(library.get("minuet").xml),st=learn.spotter(buildTimeline(score,{hand:"right"}).notes).steps;
   await w(500);const pWait=falling.stats().pos;for(const s of st.slice(0,6)){for(const n of s.notes)practice.play(n.midi,60);await w(60)}await w(500);const p1=falling.stats().pos;
   out.ownPace=[p0,pWait,p1];if(Math.abs(pWait-p0)>.01)bad("notes moved while waiting at your own pace");if(!(p1>p0+1))bad("notes didn't move on as you played: "+out.ownPace);
-  q("go").click();await w(200);
+  (q("go").click(),q("ref")&&!q("ref").hidden&&(q("rmetro").checked=q("metro2").checked,q("rgo").click()));await w(200);
   /* metronome on: they fall in time */
-  ch("metro2",true);q("go").click();await w(600);const t1=falling.stats().pos;await w(1000);const t2=falling.stats().pos;out.timed=[t1,t2];
-  if(!(t2>t1+1))bad("notes didn't fall with the metronome: "+out.timed);q("go").click();await w(300);
+  ch("metro2",true);(q("go").click(),q("ref")&&!q("ref").hidden&&(q("rmetro").checked=q("metro2").checked,q("rgo").click()));await w(600);const t1=falling.stats().pos;await w(1000);const t2=falling.stats().pos;out.timed=[t1,t2];
+  if(!(t2>t1+1))bad("notes didn't fall with the metronome: "+out.timed);(q("go").click(),q("ref")&&!q("ref").hidden&&(q("rmetro").checked=q("metro2").checked,q("rgo").click()));await w(300);
   /* tap a bar to loop it */
   const rc=cv.getBoundingClientRect(),bars=buildTimeline(score,{hand:"both"}).bars,ppb=rc.height/8,cur=falling.stats().pos||0;
   const yb=rc.top+rc.height-4-((bars[1].at+.5)-cur)*ppb;cv.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,clientX:rc.left+200,clientY:yb}));await w(100);
