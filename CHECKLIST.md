@@ -465,3 +465,7 @@ Menu → Carter created patterns, with the piano connected.
 - [ ] Start opens a small box: Metronome tick + BPM. Go with the metronome = count-in at that BPM; Go without = own pace on the chosen measures with a report at the end. Stop ends it; the next note you play goes back to reading.
 - [ ] Live feedback off: no colours, no note copies and no purple playhead line, but Problem spots still gets the timing afterwards.
 - [ ] The purple line moves on toward the next measure's first note instead of waiting at the barline (same line of music).
+
+## 58. Speed and repeated chords (Benny and the Jets)
+- [ ] Playing fast chords on the practice screen keeps up: no lag between pressing keys and the marks.
+- [ ] A song with the same chord repeated: play one chord with a note left out, carry on. The following chords are still marked green and the place isn't lost.

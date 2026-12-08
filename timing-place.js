@@ -95,7 +95,7 @@ const timingPlace=(()=>{
     return out}
   /* live: put one played note's copy where it was played */
   function liveMark(view,n,ms,bpm){if(!view||!view.tm||!window.setTiming)return;const t=view.tm.find(x=>x.m===n.m&&Math.abs(x.rel-n.rel)<.01&&x.midi===n.midi);if(!t)return;
-    t.off=Math.round(ms);t.q=ms/(60000/bpm);t.live=true;t.n=0;setTiming(view,view.tm)}
+    t.off=Math.round(ms);t.q=ms/(60000/bpm);t.live=true;t.n=0;if(window.redrawTiming)redrawTiming(view,t);else setTiming(view,view.tm)}
   /* the notes whose timing needs work at one BPM, worst first, in plain words */
   function problemNotes(src,bpm,tl){const avg=averages(src,bpm),seen=new Set(),out=[],names="CDEFGAB",acc={"-2":"𝄫","-1":"♭","0":"","1":"♯","2":"𝄪"};
     for(const n of tl.notes){const k=noteKey(n);if(seen.has(k))continue;seen.add(k);const a=avg.get(k);if(!a||a.n<2)continue;

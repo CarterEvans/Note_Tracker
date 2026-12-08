@@ -169,7 +169,12 @@ const learn=(()=>{
           else{bump(st[pos].m,"wrong",1);hist(st[pos].m);on("wrong",{midi:R.m,m:st[pos].m,at:st[pos].notes[0].rel})}}
         const s=st[pos],free=s.notes.find(n=>n.midi===m&&!got.has(n));
         if(free){if(!got.size)started(pos,t);got.add(free);hist(null);on("ok",free);if(s.notes.every(n=>got.has(n)))advance();return}
-        if(has(pos,m))return;
+        /* the same key again, struck as a new chord (Carter, 2026-12-08: in a song of repeated chords, a chord played with a
+           note left out kept the app on it, and every later chord went unmarked): that chord is done without the note left
+           out, and this key starts the next one */
+        if(has(pos,m)){const pk=recent[recent.length-2];if(!(got.size&&pk&&t-pk.t>CHORD_GAP&&has(pos+1,m)))return;
+          bump(s.m,"missed",1);on("missed",s);advance();if(pos<0)return;const s2=st[pos],f2=s2.notes.find(n=>n.midi===m&&!got.has(n));
+          if(f2){started(pos,t);got.add(f2);hist(null);on("ok",f2);if(s2.notes.every(n=>got.has(n)))advance()}return}
         if(pos>home()+2&&has(home(),m)){rest={m,t};return}
         /* a note written a step or two ahead: wait for the next note to tell a skip from a wrong note */
         for(let j=pos+1;j<=pos+2&&j<st.length;j++)if(has(j,m)){pend={j,m,t};return}
