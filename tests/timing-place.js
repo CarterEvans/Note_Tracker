@@ -43,7 +43,13 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   cb("place").checked=true;cb("place").dispatchEvent(new Event("change"));cb("tempo").checked=true;cb("tempo").dispatchEvent(new Event("change"));await w(50);
   if(!/Starting BPM/.test(document.querySelector("#prReview .tpCtl").textContent))bad("no Starting BPM filter");
   const hs=()=>document.querySelector("#prReview .tpCtl .tp-hand");hs().value="left";hs().dispatchEvent(new Event("change"));await w(50);out.leftHeads=document.querySelectorAll(".tmHead").length;if(out.leftHeads)bad("left hand filter still shows right hand copies: "+out.leftHeads);
-  hs().value="right";hs().dispatchEvent(new Event("change"));await w(50);if(document.querySelectorAll(".tmHead").length!==4)bad("right hand filter lost the copies")}
+  hs().value="right";hs().dispatchEvent(new Event("change"));await w(50);if(document.querySelectorAll(".tmHead").length!==4)bad("right hand filter lost the copies")
+  /* Any BPM pools every tempo (Carter, 2026-12-08) */
+  TP.log("piece:minuet",bpm*2,T.notes.slice(0,4).map((x,i)=>({n:x,ms:[-20,0,12,450][i]})),TP.grid(buildTimeline(sc)));
+  q("tpavg").click();q("tpavg").click();await w(50);{const bs=document.querySelector("#prReview .tpCtl .tp-bpm");out.anyOpt=bs&&bs.options[0].textContent;if(!/Any BPM/.test(out.anyOpt||""))bad("no Any BPM option: "+out.anyOpt);
+  else{bs.value="0";bs.dispatchEvent(new Event("change"));await w(50);out.anyHeads=document.querySelectorAll(".tmHead").length;out.anyList=[...document.querySelectorAll("#prReview .tpList")].map(e=>e.innerText.slice(0,40)).join(" || ");out.anyCur=bs.value+"|"+document.querySelector("#prReview .tpCtl .tp-bpm").value;
+    if(out.anyHeads!==4||!/any BPM/.test(out.anyList))bad("Any BPM view wrong: "+out.anyHeads+" / "+out.anyList.slice(0,80));
+    const A=TP.averages(["piece:minuet"],"any");out.anyN=[...A.values()].map(x=>x.n);if(Math.max(...out.anyN)!==3)bad("Any BPM should pool 3 tries per note: "+out.anyN)}}}
   /* starting closes the average view */
   out.tmk=document.querySelectorAll(".tmk").length;out.lines=document.querySelectorAll(".tmLine").length;
   q("go").click();await w(100);if(q("tpavg").classList.contains("on"))bad("starting didn't close the average view");
@@ -52,7 +58,7 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   /* Problem spots shows averages logged with the metronome even when it's off now, and outside the chosen measures (Carter, 2026-12-07) */
   if(q("tpavg").classList.contains("on"))q("tpavg").click();q("metro2").checked=false;q("metro2").dispatchEvent(new Event("change"));q("from").value=5;q("to").value=6;
   q("tpavg").click();await w(100);out.crossOpt=(document.querySelector("#prReview .tpCtl .tp-bpm option:checked")||{}).textContent;out.crossHeads=document.querySelectorAll(".tmHead").length;
-  if(!/metronome/.test(out.crossOpt||"")||out.crossHeads<4)bad("Problem spots should show the metronome averages with the metronome off and other measures chosen: "+out.crossOpt+" / "+out.crossHeads);
+  if(!/metronome|Any BPM/.test(out.crossOpt||"")||out.crossHeads<4)bad("Problem spots should show the metronome averages with the metronome off and other measures chosen: "+out.crossOpt+" / "+out.crossHeads);
   q("tpavg").click();q("metro2").checked=true;q("metro2").dispatchEvent(new Event("change"));
   return out});
 if(process.env.SHOT){await p.evaluate(()=>{document.getElementById('pr-tpavg').click()});await p.waitForTimeout(300);await p.screenshot({path:process.env.SHOT})}
