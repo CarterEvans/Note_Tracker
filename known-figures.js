@@ -40,12 +40,13 @@ const knownFigures=(()=>{
     return[...g.values()].map(o=>{const known=match(o),fm=F()&&F().familyOf?F().familyOf({name:o.name,form:o.form,cell:o.cell,known:known?{name:known.path.slice(-1)[0]}:o.known0}):{family:"",specific:"",label:""};
       return{...o,pieces:o.pieces.size,scores:[...o.scores],habit:o.pieces.size>=H,known,family:fm.family,specific:fm.specific,label:fm.label}}).sort((a,b)=>b.habit-a.habit||b.pieces-a.pieces||b.count-a.count)}
   /* the known figure a discovered cell is (same chord reading, a hand that fits), if any */
-  function match(o){const want=o.cell.slots;if(!want)return null;const hand=o.hand==="R"?"right":"left";
-    return PL.NOTES.find(p=>(p.hand===hand||p.hand==="any")&&(()=>{const f=figOf(p);return f&&f.slots&&rot(f.slots,want)})())||null}
+  /* same rules as matchCell (exact intervals, else the chord slots around the cycle, only plain chord tones, no block
+     chords, 3+ notes): a melody fragment like "1+2" or a progression of block chords no longer matches loosely */
+  function match(o){const m=matchCell(o.cell,o.hand);return m?PL.NOTES.find(p=>p.id===m.id)||null:null}
   /* the known figure a cycle of played notes is (figures.js): the exact intervals first (your own figures are kept exact), then
      the chord slots around the cycle. Indexed once, again after the library changes */
   let IDX=null;
-  const canon=sl=>{const A=sl.split(" ");if(A.some(x=>isNaN(parseInt(x,10))))return null;const out=[];for(let k=0;k<A.length;k++){const r=[...A.slice(k),...A.slice(0,k)].map(x=>parseInt(x,10)),m=r[0];out.push(r.map(y=>y-m).join(" "))}return out.sort()[0]};
+  const canon=sl=>{const A=sl.split(" ");if(A.some(x=>!/^-?\d+$/.test(x)))return null;const out=[];for(let k=0;k<A.length;k++){const r=[...A.slice(k),...A.slice(0,k)].map(x=>parseInt(x,10)),m=r[0];out.push(r.map(y=>y-m).join(" "))}return out.sort()[0]};
   function index(){if(IDX)return IDX;IDX={chrom:new Map(),slots:new Map()};for(const p of PL.NOTES){const f=figOf(p);if(!f||f.notes<2)continue;const hs=p.hand==="any"?["R","L"]:[p.hand==="right"?"R":"L"];
       for(const h of hs){const k1=h+"|"+f.chrom;if(!IDX.chrom.has(k1)||p.mine)IDX.chrom.set(k1,p);if(f.slots&&!/\[/.test(f.chrom)){const c=canon(f.slots);if(c){const k2=h+"|"+c;if(!IDX.slots.has(k2)||p.mine)IDX.slots.set(k2,p)}}}}
     return IDX}

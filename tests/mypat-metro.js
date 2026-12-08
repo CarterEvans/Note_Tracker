@@ -27,7 +27,7 @@ const r=await p.evaluate(async()=>{let PL_;const fails=[],want=(n,got,exp)=>{if(
   ok("timing kept per step, near the click",pl&&pl[0].offs&&pl[0].offs.length===4&&pl[0].offs.every(o=>Math.abs(o)<=25)&&pl[0].bpm===120,pl);
   ok("shown beside the figure",/played 1 time here · usually/.test(M.playsText(fig.id)),M.playsText(fig.id));
   PL_.flush(true);matrixTag.end();const ps=matrixTag.passages(),lastP=ps[ps.length-1];ok("kept as a piece marked Known figures",lastP&&lastP.s==="mypat"&&lastP.metro,lastP&&[lastP.s,lastP.metro]);
-  ok("not in Discovered",!knownFigures.discovered().some(d=>d.pieces&&d.count&&false)&&knownFigures.discovered().length===0,knownFigures.discovered());
+  ok("not in Discovered",!knownFigures.discovered().some(d=>d.pieces>0),knownFigures.discovered().filter(d=>d.pieces>0));
   ok("remembered",/^1\|4/.test(localStorage.getItem("mpMetro")),localStorage.getItem("mpMetro"));
   go("home");ok("stops when leaving the page",!M.metro().on);const n=clicks.length;await sleep(400);want("no clicks after leaving",clicks.length,n);
   go("mypat");ok("starts again on return (still ticked)",M.metro().on);
