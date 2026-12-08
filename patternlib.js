@@ -201,10 +201,14 @@ const patternLib=(()=>{
   /* ---- Carter created patterns: figures recorded from the piano (mypatterns.js) and named by hand ----
      Kept in this browser under localStorage "myPatterns" as {notes:[...],rhythms:[...]}, each entry shaped like the ones
      above plus mine:true and a "made" date. Their ids start "mine:" and never change, like the library's. */
-  const MINE_KEY="myPatterns",MINE_FAM="Carter created patterns",MINE_RFAM="Carter created rhythms";
+  /* renamed "Known figures" / "Known rhythms" (Carter, 2026-12-08). Saved entries and synced copies may still carry the
+     old family names: they are read under the new names (mineStore), and written with them on their next save, so
+     nothing saved is lost and ids (and statistics) never change */
+  const MINE_KEY="myPatterns",MINE_FAM="Known figures",MINE_RFAM="Known rhythms",OLD_FAM={"Carter created patterns":MINE_FAM,"Carter created rhythms":MINE_RFAM};
+  const newFam=e=>e&&Array.isArray(e.path)&&OLD_FAM[e.path[0]]?{...e,path:[OLD_FAM[e.path[0]],...e.path.slice(1)]}:e;
   /* "edited" stamps each change and "deleted" remembers removed ids with when, so two browsers' copies can be merged
      (pattern-sync.js) */
-  const mineStore=()=>{try{const m=JSON.parse(localStorage.getItem(MINE_KEY));return{notes:Array.isArray(m&&m.notes)?m.notes:[],rhythms:Array.isArray(m&&m.rhythms)?m.rhythms:[],deleted:m&&m.deleted&&typeof m.deleted==="object"?m.deleted:{}}}catch(e){return{notes:[],rhythms:[],deleted:{}}}};
+  const mineStore=()=>{try{const m=JSON.parse(localStorage.getItem(MINE_KEY));return{notes:Array.isArray(m&&m.notes)?m.notes.map(newFam):[],rhythms:Array.isArray(m&&m.rhythms)?m.rhythms.map(newFam):[],deleted:m&&m.deleted&&typeof m.deleted==="object"?m.deleted:{}}}catch(e){return{notes:[],rhythms:[],deleted:{}}}};
   function loadMine(){
     for(const L of[NOTES,RHYTHMS])for(let i=L.length-1;i>=0;i--)if(L[i].mine)L.splice(i,1);
     const m=mineStore();
@@ -238,7 +242,8 @@ const patternLib=(()=>{
       p.edited=Date.now();return saveMine(m)},
     remove(id){const m=mineStore();m.notes=m.notes.filter(x=>x.id!==id);m.rhythms=m.rhythms.filter(x=>x.id!==id);m.deleted[id]=Date.now();return saveMine(m)},
     /* the whole store at once, from a sync (from: "sync", so the sync doesn't answer its own change) */
-    replace(m,from){return saveMine({notes:m.notes||[],rhythms:m.rhythms||[],deleted:m.deleted||{}},from)},
+    replace(m,from){return saveMine({notes:(m.notes||[]).map(newFam),rhythms:(m.rhythms||[]).map(newFam),deleted:m.deleted||{}},from)},
+    OLD_FAM,
     reload:loadMine
   };
    /* lengths in eighths */

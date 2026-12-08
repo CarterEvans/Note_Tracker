@@ -494,3 +494,11 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Repeated right-hand chord stabs, then an octave melody: two stretches, "repeated chord stabs" then "octaves".
 - [ ] A scale up: "scale run up".
 - [ ] ↻ Re-read all (Re-read past playing) fills in figures for your older saved playing.
+
+## 62. Known figures (renamed from Carter created patterns)
+- [ ] ☰ menu and the page say "Known figures"; every pattern you saved before is still there with its name, group and statistics.
+- [ ] Sync (if on): still syncs; your other browser shows the patterns under Known figures after a refresh.
+- [ ] Sight reading: a family picker set to your saved patterns still works.
+- [ ] Known figures page → "All known figures": 📚 Library figures shows each one in the figure code (Alberti Bass = 0 7 4 7, slots 0 2 1 2, from the 1); 🥁 Known rhythms shows rhythm units.
+- [ ] 🔎 Discovered in your playing: after ↻ Re-read all on Home, your patterns of play are listed; ones that are a library figure say "= <name>"; others can be named and saved (group "Discovered").
+- [ ] Sight reading picks the figures you play more often a bit more often.

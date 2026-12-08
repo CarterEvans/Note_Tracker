@@ -27,7 +27,7 @@ const patternMatrix=(()=>{
     {id:"space",name:"Spacing",values:[["close","close"],["open","open (spread)"],["octTop","octave on top"],["shell","shell 1-3-7"],["rootless","rootless 3-5-7-9"]],def:["close"],
       note:"Open voicings are wider than an octave, so they're played broken or as arpeggios, not as block chords. Shell and rootless need 7th or 6th chords."},
     {id:"lead",name:"Chord to chord",values:[["near","nearest inversion"],["same","same inversion"],["player","as players connect them"]],def:["near"],
-      note:"“As players connect them” moves each chord the way it was played into the next one in your playing (Free play, recordings, Carter created patterns); a change nobody has played yet uses the nearest inversion."},
+      note:"“As players connect them” moves each chord the way it was played into the next one in your playing (Free play, recordings, Known figures); a change nobody has played yet uses the nearest inversion."},
     {id:"fig",name:"Figure",values:[["block","block"],["rolled","rolled"],["brUp","broken up"],["brDown","broken down"],["brUpDown","broken up and back"],["alberti","Alberti (low-high-mid-high)"],
       ["arp1Up","arpeggio 1 octave up"],["arp1Down","arpeggio 1 octave down"],["arp1UpDown","arpeggio 1 octave up and back"],["arp2Up","arpeggio 2 octaves up"],["arp2Down","arpeggio 2 octaves down"],["arp2UpDown","arpeggio 2 octaves up and back"],
       ["arpAllUp","arpeggio all octaves up"],["arpAllUpDown","arpeggio all octaves up and back"],["split","bass then chord"],["stride","stride (low bass, chord)"],["octave","octave bass"],["rootFifth","root and fifth"],["passing","with passing notes"]],def:["block"]},

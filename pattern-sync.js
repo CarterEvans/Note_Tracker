@@ -1,4 +1,4 @@
-/* Shared pattern library: keeps "Carter created patterns" (patternLib.mine) the same in every browser that uses the
+/* Shared pattern library: keeps "Known figures" (formerly Carter created patterns) (patternLib.mine) the same in every browser that uses the
    same sync code, through the free Supabase project already used for shared sight reading ratings.
    Setup: setup/shared-patterns.sql (run once in the Supabase SQL editor) and README ("Shared patterns").
    The sync code is kept in this browser (localStorage "myPatternsSync"). The database only stores a hash of it, and

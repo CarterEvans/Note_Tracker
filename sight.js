@@ -34,7 +34,7 @@ const sightGen=(()=>{
     /* quick mode keeps one label per genre and difficulty, so its tries group together in Statistics */
     if(o.quick)return["Quick",(o.styleName||"Any style")+", "+["","easy","medium","hard"][o.diff],...parts].join(" · ");
     if(o.cat==="patterns"){
-      /* Carter created patterns have "mine:" ids, so they are shown by their code like the library's own */
+      /* Known figures (formerly Carter created patterns) have "mine:" ids, so they are shown by their code like the library's own */
       const PLx=window.patternLib,lab=l=>(l||[]).map(id=>{const x=PLx&&(PLx.note(id)||PLx.rhythm(id));return x&&x.mine?x.code:id}).join(" / ");
       parts.push(o.prog);if(o.hand!=="right")parts.push("LH "+lab(o.lpat));if(o.hand!=="left")parts.push("RH "+lab(o.rpat));parts.push("rhythm "+lab(o.rhythms));if(o.blend)parts.push("blended");if(o.sync&&o.hand==="both")parts.push("hands share the rhythm");return parts.join(" · ")}
     parts.push(lengths(o.lengths)+" notes");
@@ -630,7 +630,7 @@ const sight=(()=>{
   /* ticked boxes the current category, style and time signature show; hidden ones keep their tick for later */
   const boxes=n=>[...document.querySelectorAll(`input[name=sr-${n}]`)],shown=e=>e.parentElement.style.display!=="none";
   const tickedShown=n=>boxes(n).filter(e=>e.checked&&shown(e)).map(e=>e.value);
-  const famOf=v=>v.startsWith("fam:")?v.slice(4):null,kindOf=v=>famOf(v)?"patterns":v;
+  const FAM_ALIAS={"Carter created patterns":"Known figures"},famOf=v=>v.startsWith("fam:")?(FAM_ALIAS[v.slice(4)]||v.slice(4)):null,kindOf=v=>famOf(v)?"patterns":v;
   q("jump").value="2";q("hand").value="right";q("rightOct").value="4";q("leftOct").value="3";
   try{const p=JSON.parse(localStorage.getItem("srPrefs"));if(p){for(const f of FIELDS)if(p[f]!==undefined)q(f).value=p[f];for(const f of TICKS)if(p[f]!==undefined)q(f).checked=p[f];for(const g of GROUPS)if(p[g])document.querySelectorAll(`input[name=sr-${g}]`).forEach(e=>e.checked=p[g].includes(e.value));
     /* settings saved before quarter-note triplets became opt-in: untick them once */
@@ -655,7 +655,9 @@ const sight=(()=>{
     return{weight:id=>clamp(1+.5*((score[id]||0)+pooled(id)),.15,4),leap:clamp(.25*Math.pow(.75,count("jumpy"))*Math.pow(1.3,count("boring")),.03,.7),
       borrow:clamp(.6+.05*side(true)-.05*side(false),.2,.9)};
   }
-  const wany=(a,id=x=>x.id||x)=>{const L=liking(),w=a.map(x=>L.weight(id(x))),sum=w.reduce((s,v)=>s+v,0);let t=Math.random()*sum;for(let i=0;i<a.length;i++){t-=w[i];if(t<=0)return a[i]}return a[a.length-1]};
+  /* …and toward the known figures you actually play (known-figures.js) */
+  const playedW=k=>window.knownFigures&&typeof k==="string"&&PL.note(k)?knownFigures.weight(PL.note(k).id):1;
+  const wany=(a,id=x=>x.id||x)=>{const L=liking(),w=a.map(x=>L.weight(id(x))*playedW(id(x))),sum=w.reduce((s,v)=>s+v,0);let t=Math.random()*sum;for(let i=0;i<a.length;i++){t-=w[i];if(t<=0)return a[i]}return a[a.length-1]};
   function quickPick(o){
     /* 🎲 the app writes the whole piece: a random genre, key, time and length, both hands, every choice left to the app */
     const all=!!(q("qall")&&q("qall").checked);
@@ -666,7 +668,7 @@ const sight=(()=>{
     const famsFor=side=>[...new Set(pool(side).map(p=>p.path[0]))];
     /* each hand can have its own pattern, rhythm and note values; "app picks" leaves it to the genre */
     const want={right:{p:V("rPat"),r:V("rRhy"),v:NVv("nvR")},left:{p:V("lPat"),r:V("lRhy"),v:NVv("nvL")}};
-    const famOfPick=x=>x.startsWith("fam:")?x.slice(4):x?(PL.note(x)||{path:[""]}).path[0]:"";
+    const famOfPick=x=>x.startsWith("fam:")?({"Carter created patterns":"Known figures"}[x.slice(4)]||x.slice(4)):x?(PL.note(x)||{path:[""]}).path[0]:"";
     const rPick=famOfPick(want.right.p),lPick=famOfPick(want.left.p);
     const rf=rPick&&famsFor("right").concat(rPick).includes(rPick)?rPick:any(famsFor("right"));
     const lprefs=[...(o.beats===3&&Math.random()<.5?["Waltz"]:[]),...(LH_PREF[style]||LH_PREF[""])].filter(f=>famsFor("left").includes(f));
@@ -787,7 +789,7 @@ const sight=(()=>{
     q("summary").textContent=(fam||G.CATS[c])+": "+G.describe(options());q("warn").textContent="";
   }
   q("modeTabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;q("mode").value=b.dataset.mode;refresh();save()});
-  /* Carter created patterns (mypatterns.js) can be saved while the app is open: their boxes and menu entries are
+  /* Known figures (mypatterns.js) can be saved while the app is open: their boxes and menu entries are
      rebuilt in place, keeping what was ticked */
   function syncMine(){
     const F=PL.mine.FAMILY,box=$("srSetupBody"),isMine=v=>String(v).startsWith("mine:");

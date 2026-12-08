@@ -435,7 +435,7 @@ const learn=(()=>{
       if(!window.myPatterns||!myPatterns.fromMeasure){out.textContent="The pattern page isn't loaded.";return}
       const r=myPatterns.fromMeasure(ctx.score,x.m,{hand:s.hand,piece:{id:s.piece,name:s.name}});
       if(r.error){out.textContent=r.error;return}b.remove();
-      out.innerHTML="Saved "+r.saved.map(p=>"“"+esc(p.path[p.path.length-1])+"” ("+p.hand+" hand, <code>"+esc(p.code)+"</code>)").join(" and ")+" as needing practice. Find "+(r.saved.length>1?"them":"it")+" in Carter created patterns, What to practice and Sight reading."});
+      out.innerHTML="Saved "+r.saved.map(p=>"“"+esc(p.path[p.path.length-1])+"” ("+p.hand+" hand, <code>"+esc(p.code)+"</code>)").join(" and ")+" as needing practice. Find "+(r.saved.length>1?"them":"it")+" in Known figures, What to practice and Sight reading."});
     const fg=box.querySelector("[data-forget]");if(fg)fg.onclick=()=>{if(!confirm("Clear the problem spot history for this piece and hand?"))return;const all=spotAll();delete all[spotKey(s.piece,s.hand)];try{localStorage.setItem(SPOT_KEY,JSON.stringify(all))}catch(e){}paintMeasures(ctx.view,[]);ctx.panel("<p>Cleared.</p>")};
   }
   const esc=t=>String(t).replace(/[<&>"']/g,c=>"&#"+c.charCodeAt(0)+";");

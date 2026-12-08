@@ -63,7 +63,7 @@ const weak=(()=>{
   function needsPractice(){
     if(!window.patternLib||!patternLib.mine)return[];
     return patternLib.mine.list().notes.filter(p=>p.needs).slice(-5).map(p=>({severity:30,kind:"Needs practice",title:p.path[p.path.length-1]+", "+(p.hand==="left"?"left":"right")+" hand",
-      why:(p.src&&p.src.name?"A problem spot in "+p.src.name+", measure "+(p.src.m+1)+". ":"")+"Drill it as a pattern in sight reading. Mark it practiced under Carter created patterns once it's easy.",action:{type:"minePattern",id:p.id}}));
+      why:(p.src&&p.src.name?"A problem spot in "+p.src.name+", measure "+(p.src.m+1)+". ":"")+"Drill it as a pattern in sight reading. Mark it practiced under Known figures once it's easy.",action:{type:"minePattern",id:p.id}}));
   }
   async function mount(box,data){
     await library.ready();if(!box.isConnected)return;
