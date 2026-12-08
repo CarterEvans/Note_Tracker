@@ -28,14 +28,22 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   q("live2").checked=true;q("live2").dispatchEvent(new Event("change"));
   q("live2").checked=true;q("live2").dispatchEvent(new Event("change"));
   q("tpavg").click();if(q("tpl").checked)bad("average view left placement on");out.spotsToo=/Problem spots/.test(document.getElementById("prReview").innerText);if(!out.spotsToo)bad("Problem spots button didn't show the spots list");if(q("live").checked||q("live2").checked)bad("average view left live feedback on");if(!q("tpavg").classList.contains("on"))bad("average view didn't open");
-  out.box=q("tpbox").textContent;
+  out.box=(document.querySelector("#prReview .tpCtl")||{}).textContent||"";if(!/Average note placement/.test(out.box)||!/Hand/.test(out.box))bad("Problem spots panel lacks the layer choices: "+out.box);
   q("live2").checked=true;q("live2").dispatchEvent(new Event("change"));if(q("tpavg").classList.contains("on"))bad("placement left the average view open");if(!q("live2").checked)bad("closing the average view didn't turn live feedback back on");
   /* a logged try shows in the average view */
   const sc=parseScore(library.get("minuet").xml),T=buildTimeline(sc,{from:0,to:3,hand:"right"}),bpm=Math.round(sc.tempo*10)/10;
   TP.log("piece:minuet",bpm,T.notes.slice(0,4).map((x,i)=>({n:x,ms:[-40,0,25,900][i]})),TP.grid(buildTimeline(sc)));
   TP.log("piece:minuet",bpm,T.notes.slice(0,4).map((x,i)=>({n:x,ms:[-40,0,25,900][i]})),TP.grid(buildTimeline(sc)));
-  q("tpavg").click();await w(50);out.tpList=(document.querySelector("#prReview .tpList")||{}).innerText||"";if(!/Timing at/.test(out.tpList))bad("Problem spots has no timing list");out.tip=[...document.querySelectorAll(".tmk")].map(e=>e.dataset.tip).filter(Boolean).join(" | ").slice(0,300);if(!/on average \(/.test(out.tip))bad("copies should carry a plain-word description");{const hot=document.querySelector(".tmHot");if(!hot)bad("no hover spot on the written notes");else{hot.dispatchEvent(new MouseEvent("mousemove",{bubbles:true,clientX:200,clientY:200}));const tt=document.querySelector(".tmTip");out.hover=tt&&!tt.hidden?tt.innerText:"";if(!/Measure \d+ right hand/.test(out.hover)||!/on average/.test(out.hover))bad("hovering a note should show its timing in words: "+out.hover)}}out.heads=document.querySelectorAll(".tmHead").length;out.past=document.querySelectorAll(".tmHead.past").length;out.sel=(q("tpbox").querySelector("select")||{}).value;
+  q("tpavg").click();await w(50);out.tpList=(document.querySelector("#prReview .tpList")||{}).innerText||"";if(!/Timing at/.test(out.tpList))bad("Problem spots has no timing list");out.tip=[...document.querySelectorAll(".tmk")].map(e=>e.dataset.tip).filter(Boolean).join(" | ").slice(0,300);if(!/on average \(/.test(out.tip))bad("copies should carry a plain-word description");{const hot=document.querySelector(".tmHot");if(!hot)bad("no hover spot on the written notes");else{hot.dispatchEvent(new MouseEvent("mousemove",{bubbles:true,clientX:200,clientY:200}));const tt=document.querySelector(".tmTip");out.hover=tt&&!tt.hidden?tt.innerText:"";if(!/Measure \d+ right hand/.test(out.hover)||!/on average/.test(out.hover))bad("hovering a note should show its timing in words: "+out.hover)}}out.heads=document.querySelectorAll(".tmHead").length;out.past=document.querySelectorAll(".tmHead.past").length;out.sel=(document.querySelector("#prReview .tpCtl .tp-bpm")||{}).value;
   if(out.heads!==4)bad("average view should show 4 copies, shows "+out.heads);if(out.past!==1)bad("the 900 ms note should sit at the edge marked past: "+out.past);
+  /* layers: untick placement hides copies; tempo layer draws rush/drag bands */
+  {const cb=k=>document.querySelector('#prReview .tpCtl input[data-ly="'+k+'"]');out.bands=document.querySelectorAll(".tempoBand").length;if(!out.bands)bad("tempo layer drew no rush/drag band");
+  cb("place").checked=false;cb("place").dispatchEvent(new Event("change"));await w(50);if(document.querySelectorAll(".tmHead").length)bad("unticking note placement left copies");
+  cb("tempo").checked=false;cb("tempo").dispatchEvent(new Event("change"));await w(50);if(document.querySelectorAll(".tempoBand").length)bad("unticking tempo left bands");
+  cb("place").checked=true;cb("place").dispatchEvent(new Event("change"));cb("tempo").checked=true;cb("tempo").dispatchEvent(new Event("change"));await w(50);
+  if(!/Starting BPM/.test(document.querySelector("#prReview .tpCtl").textContent))bad("no Starting BPM filter");
+  const hs=()=>document.querySelector("#prReview .tpCtl .tp-hand");hs().value="left";hs().dispatchEvent(new Event("change"));await w(50);out.leftHeads=document.querySelectorAll(".tmHead").length;if(out.leftHeads)bad("left hand filter still shows right hand copies: "+out.leftHeads);
+  hs().value="right";hs().dispatchEvent(new Event("change"));await w(50);if(document.querySelectorAll(".tmHead").length!==4)bad("right hand filter lost the copies")}
   /* starting closes the average view */
   out.tmk=document.querySelectorAll(".tmk").length;out.lines=document.querySelectorAll(".tmLine").length;
   q("go").click();await w(100);if(q("tpavg").classList.contains("on"))bad("starting didn't close the average view");
@@ -43,7 +51,7 @@ const r=await p.evaluate(async()=>{const q=id=>document.getElementById("pr-"+id)
   q("go").click();await w(100);
   /* Problem spots shows averages logged with the metronome even when it's off now, and outside the chosen measures (Carter, 2026-12-07) */
   if(q("tpavg").classList.contains("on"))q("tpavg").click();q("metro2").checked=false;q("metro2").dispatchEvent(new Event("change"));q("from").value=5;q("to").value=6;
-  q("tpavg").click();await w(100);out.crossOpt=(q("tpbox").querySelector("select option:checked")||{}).textContent;out.crossHeads=document.querySelectorAll(".tmHead").length;
+  q("tpavg").click();await w(100);out.crossOpt=(document.querySelector("#prReview .tpCtl .tp-bpm option:checked")||{}).textContent;out.crossHeads=document.querySelectorAll(".tmHead").length;
   if(!/metronome/.test(out.crossOpt||"")||out.crossHeads<4)bad("Problem spots should show the metronome averages with the metronome off and other measures chosen: "+out.crossOpt+" / "+out.crossHeads);
   q("tpavg").click();q("metro2").checked=true;q("metro2").dispatchEvent(new Event("change"));
   return out});
