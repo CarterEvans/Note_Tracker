@@ -17,7 +17,7 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,info)=>{if(!c)fails.pu
   document.getElementById("anaTab").click();const svg=a.querySelector(".anSheet svg");ok("sheet drawn",svg&&svg.querySelectorAll("ellipse").length>10);
   const boxes=[...a.querySelectorAll(".anBox")];ok("boxes under the sheet",boxes.length>=3,boxes.length);
   const labels=[...svg.querySelectorAll("text")].map(x=>x.textContent);ok("lane labels",["Chords","Right hand","Left hand"].every(l=>labels.includes(l)),labels.slice(-12));
-  ok("chord names",labels.includes("C")&&labels.includes("G/B"),labels);ok("Alberti in a lane (by its form)",labels.some(l=>/Figure \d · broken 0 2 1 2/.test(l)),labels);
+  ok("chord names",labels.includes("C")&&labels.includes("G/B"),labels);ok("Alberti in a lane (under its family)",labels.some(l=>/Figure \d · Broken chord › Alberti/.test(l)),labels);
   const cards=[...a.querySelectorAll(".anFig")];ok("figure cards with one cycle of notation",cards.length>=1&&cards.every(c=>c.querySelector(".anMini svg ellipse")),cards.map(c=>c.textContent.slice(0,80)));
   ok("figure card shows ×N and layers",cards.some(c=>/×\d/.test(c.textContent)&&/over I/.test(c.textContent)),cards.map(c=>c.textContent.slice(0,200)));
   /* lined up: the first chord box starts near the first note, the G box sits right of the C box */

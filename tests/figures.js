@@ -22,7 +22,12 @@ const r=await p.evaluate(carter=>{const fails=[],want=(n,got,exp)=>{if(JSON.stri
     const{f}=go(ns,tm(16));const L=f.figures.filter(x=>x.hand==="L");want("Alberti: one LH figure",L.length,1);
     ok("Alberti covers all 32 notes",L[0]&&L[0].runs.length===1&&L[0].runs[0][1]-L[0].runs[0][0]===31,L[0]&&L[0].runs);
     ok("Alberti cell 0 2 1 2 from the root, broken",L[0]&&L[0].cell.slots==="0 2 1 2"&&L[0].cell.chrom==="0 7 4 7"&&/broken 0 2 1 2/.test(L[0].form),L[0]&&[L[0].cell,L[0].form]);
-    ok("Alberti is the known figure or labelled",L[0]&&(L[0].known||L[0].chance),L[0])}
+    ok("Alberti is the known figure or labelled",L[0]&&(L[0].known||L[0].chance),L[0]);
+    ok("Alberti sits under Broken chord",L[0]&&/^Broken chord › Alberti/.test(L[0].family),L[0]&&L[0].family);
+    want("umbrella: no known figure",figures.familyOf({name:"Alberti bass",form:"broken 0 2 1 2",cell:{slots:"0 2 1 2"}}).label,"Broken chord › Alberti (0 2 1 2)");
+    want("umbrella: stabs",figures.familyOf({name:"repeated chord stabs",form:"block 3",cell:{}}).label,"Block chord › stabs");
+    want("umbrella: arpeggio",figures.familyOf({name:"arpeggio up",form:"up 0 1 2",cell:{slots:"0 1 2"}}).label,"Arpeggio › up");
+    want("umbrella: plain broken chord",figures.familyOf({form:"broken 0 2 1",cell:{slots:"0 2 1"}}).label,"Broken chord")}
   /* 3. IV V I as block chords, then IV V I as arpeggios: two figures linked by their progression and chord length */
   {const ns=[],ch=[[53,57,60],[55,59,62],[48,52,55]];for(let rep=0;rep<2;rep++)ch.forEach((c,i)=>{const t=(rep*3+i)*2000;c.forEach(m=>ns.push(N(t,m+12,1900)));ns.push(N(t,c[0]-12,1900,1))});
     for(let rep=0;rep<3;rep++)ch.forEach((c,i)=>{const t=12000+(rep*3+i)*2000;c.concat([c[0]+12]).forEach((m,k)=>ns.push(N(t+k*500,m-12,480,1)))});
