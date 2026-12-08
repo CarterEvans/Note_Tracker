@@ -14,14 +14,16 @@ for(const f of["tonal-chord.js","figure-background.js","chord-read.js","figures.
 const {chordRead,figures}=win;
 const PCS={C:0,"B#":0,"C#":1,Db:1,D:2,"D#":3,Eb:3,E:4,Fb:4,F:5,"E#":5,"F#":6,Gb:6,G:7,"G#":8,Ab:8,A:9,"A#":10,Bb:10,B:11,Cb:11};
 const keys={},count={pieces:0,notes:0,by:{}};let STYLE="classical";
-const LMIN=3,LMAX=8,COMBO="slot|dur";
+const LMIN=3,LMAX=+(process.env.LMAX||8),BMAX=+(process.env.BMAX||1e9),COMBO="slot|dur";
+/* beats in a note-length symbol ("e", "q.", "s3", "fast") */
+const BV={w:4,h:2,q:1,e:.5,s:.25,t:.125,fast:.125},beatsOf=d=>{const m=/^(fast|[whqest])(\.*)(3?)/.exec(d||"");if(!m)return null;let b=BV[m[1]]*(m[2]?1.5:1);if(m[3])b*=2/3;return b};
 /* every 3-8 event window of a hand's chord-slot + note-length symbols that repeats inside the piece (so it is a figure
    there), counted once per piece; the window's first move is dropped (it leads in from outside). One example kept. */
 function add(style,notes,time,keyPc){if(notes.length<20)return;style=style==="classical"?STYLE:style;let T=null;
   try{const h=chordRead.analyse(notes,[],{time,keyPc});T=figures.tokensOf(notes,{time,harmony:h})}catch(e){console.warn("skip",e.message);return}
   for(const hand of["R","L"]){const toks=T[hand][COMBO],E=T.events[hand];if(!toks)continue;
     for(let L=LMIN;L<=LMAX;L++){const seen=new Map();
-      for(let i=0;i+L<=toks.length;i++){const w=toks.slice(i,i+L);if(w.some(x=>x==null))continue;if(E.slice(i,i+L).every(e=>e.size===1)&&new Set(E.slice(i,i+L).map(e=>e.main)).size===1&&L>3)continue;
+      for(let i=0;i+L<=toks.length;i++){const w=toks.slice(i,i+L);if(w.some(x=>x==null))continue;if(BMAX<1e9){const b=w.reduce((a,x)=>a+(beatsOf(x.split("|")[1])||0),0);if(b>BMAX)continue}if(E.slice(i,i+L).every(e=>e.size===1)&&new Set(E.slice(i,i+L).map(e=>e.main)).size===1&&L>3)continue;
         const k=hand+"|"+["·"+w[0].slice(w[0].indexOf("|")),...w.slice(1)].join(" ");seen.set(k,(seen.get(k)||0)+1);if(seen.get(k)===2){const ex=E.slice(i,i+L),b=ex[0].main;
           const g=keys[style+"\u0002"+k]||(keys[style+"\u0002"+k]={pieces:0,ex:ex.map(e=>e.size>1?"["+e.ms.map(m=>m-b).join(" ")+"]":String(e.main-b)).join(" ")});g.pieces++}}}}
   count.pieces++;count.notes+=notes.length;count.by[style]=(count.by[style]||0)+1}
@@ -64,17 +66,17 @@ if(args[0]==="--merge"){for(const f of args.slice(1).filter(a=>a.endsWith(".json
     for(const[k,g]of Object.entries(o.keys)){const G=keys[k];if(!G)keys[k]=g;else G.pieces+=g.pieces}}}
 else for(const sub of fs.readdirSync(DIR)){const p=path.join(DIR,sub);STYLE=/mozart/i.test(sub)?"classical":/rom/i.test(sub)?"romantic":"classical";if(/pop909/i.test(sub))pop(p);else if(fs.statSync(p).isDirectory())dcml(p)}
 if(PART){for(const k in keys)if(keys[k].pieces<3)delete keys[k];fs.writeFileSync(PART,JSON.stringify({count,keys}));console.log("\npart",PART,count.pieces,"pieces",Object.keys(keys).length,"shapes",Math.round((Date.now()-t0)/1000),"s");process.exit(0)}
-const MIN=+(opt("--min")||20),TOP=+(opt("--top")||30),out={built:new Date().toISOString().slice(0,10),pieces:count.by,styles:{}};
+const ALL=args.includes("--all"),MIN=+(opt("--min")||20),TOP=ALL?1e9:+(opt("--top")||30),out={built:new Date().toISOString().slice(0,10),pieces:count.by,styles:{}};
 const NN=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"],nn=x=>NN[((x%12)+12)%12]+(x>=12?"'".repeat(Math.floor(x/12)):x<0?",".repeat(Math.ceil(-x/12)):"");
 const spell=ch=>(ch||"").replace(/\[([^\]]*)\]/g,(m,a)=>a.split(" ").map(Number).map(nn).join("+")).split(" ").map(t=>/^-?\d+$/.test(t)?nn(+t):t).join(" ");
 const parse=k=>{const[hand,...rest]=k.split("|");const toks=k.slice(2).split(" ").map(t=>t.split("|"));return{hand,toks}};
-for(const style of Object.keys(count.by)){const min=Math.min(MIN,Math.ceil(count.by[style]*.25));
+for(const style of Object.keys(count.by)){const min=ALL?MIN:Math.min(MIN,Math.ceil(count.by[style]*.25));
   let L=Object.entries(keys).filter(([k,g])=>k.startsWith(style+"\u0002")&&g.pieces>=min).map(([k,g])=>({k:k.split("\u0002")[1],...g}));
   /* the longest shapes: a shorter one goes when a longer one containing it is in at least 95% as many pieces (nearly always together) */
   const by=new Map(L.map(x=>[x.k,x]));const inner=k=>{const[h,...r]=[k.slice(0,1),...k.slice(2).split(" ")];return r};
   for(const x of L){const t=inner(x.k);if(t.length<4)continue;for(const cut of[t.slice(1),t.slice(0,-1)]){const head=cut[0];const kk=x.k[0]+"|"+["·"+head.slice(head.indexOf("|")),...cut.slice(1)].join(" ");const y=by.get(kk);if(y&&x.pieces>=.95*y.pieces)y.drop=true}}
   /* rotations of one cycle (same notes started at another point) are one figure: keep the one in most pieces */
-  L=L.filter(x=>!x.drop).sort((a,b)=>b.pieces-a.pieces||b.k.length-a.k.length);const rot=new Set(),keep=[];
+  L=L.filter(x=>ALL||!x.drop).sort((a,b)=>b.pieces-a.pieces||b.k.length-a.k.length);const rot=new Set(),keep=[];
   for(const x of L){const ex=x.ex.split(" ");if(rot.has(x.k[0]+"|"+x.ex))continue;keep.push(x);
     const n=ex.length;for(let r=1;r<n;r++){const sh=[...ex.slice(r),...ex.slice(0,r)];rot.add(x.k[0]+"|"+sh.join(" "))}}
   const fam=x=>{const ev=x.ex.split(/ (?![^\[]*\])/),pit=ev.map(e=>e.startsWith("[")?null:+e),block=ev.every(e=>e.startsWith("[")),fast=/fast/.test(x.k);
@@ -88,7 +90,7 @@ for(const style of Object.keys(count.by)){const min=Math.min(MIN,Math.ceil(count
     if(d.every(v=>v!=null&&v>0))return"Arpeggio › up";if(d.every(v=>v!=null&&v<0))return"Arpeggio › down";
     const s=x.k.slice(2).split(" ").map(t=>t.split("|")[0]);if(/^· 2 -1 1/.test(s.join(" "))&&ev.length>=4)return"Broken chord › Alberti";
     return ev.some(e=>e.startsWith("["))?"Broken chord (with chords)":"Broken chord"};
-  const rows=keep.slice(0,TOP).map(x=>{const t=x.k.slice(2).split(" ").map(z=>z.split("|"));return{hand:x.k[0],family:fam(x),slots:t.map(z=>z[0]).join(" "),rhythm:t.map(z=>z[1]).join(" "),spelled:spell(x.ex),notes:t.length,pieces:x.pieces,share:Math.round(x.pieces/count.by[style]*100)}});
+  const rows=keep.slice(0,TOP).map(x=>{const t=x.k.slice(2).split(" ").map(z=>z.split("|"));return{hand:x.k[0],family:fam(x),slots:t.map(z=>z[0]).join(" "),rhythm:t.map(z=>z[1]).join(" "),spelled:spell(x.ex),notes:t.length,beats:Math.round(t.reduce((a,z)=>a+(beatsOf(z[1])||0),0)*100)/100,inside:!!x.drop,pieces:x.pieces,share:Math.round(x.pieces/count.by[style]*100)}});
   out.styles[style]={pieces:count.by[style],min,rows}}
-fs.mkdirSync(path.join(ROOT,"tools","out"),{recursive:true});fs.writeFileSync(path.join(ROOT,"tools","out","shape-candidates.json"),JSON.stringify(out,null,1));
+fs.mkdirSync(path.join(ROOT,"tools","out"),{recursive:true});fs.writeFileSync(path.join(ROOT,"tools","out",ALL?"shape-all.json":"shape-candidates.json"),ALL?JSON.stringify(out):JSON.stringify(out,null,1));
 console.log(JSON.stringify(count.by),Math.round((Date.now()-t0)/1000)+" s")

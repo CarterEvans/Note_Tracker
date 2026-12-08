@@ -84,8 +84,8 @@ if(args[0]==="--merge"){for(const f of args.slice(1).filter(a=>a.endsWith(".json
     for(const[k,g]of Object.entries(o.K)){if(!K[k])K[k]=g;else{K[k].pieces+=g.pieces;if(g.lens){const L=K[k].lens=K[k].lens||{};for(const x in g.lens)L[x]=(L[x]||0)+g.lens[x]}}}for(const[s,a]of Object.entries(o.arp)){const A=arp[s]||(arp[s]={cycles:0,one:0,hist:{}});A.cycles+=a.cycles;A.one+=a.one;for(const n in a.hist)A.hist[n]=(A.hist[n]||0)+a.hist[n]}}}
 else for(const sub of fs.readdirSync(DIR)){const p=path.join(DIR,sub);STYLE=/mozart/i.test(sub)?"classical":/rom/i.test(sub)?"romantic":"classical";if(/pop909/i.test(sub))pop(p);else if(fs.statSync(p).isDirectory())dcml(p)}
 if(PART){const PR=+(process.env.PRUNE||3);for(const k in K)if(K[k].pieces<PR)delete K[k];fs.writeFileSync(PART,JSON.stringify({count,K,arp}));console.log("\npart",PART,count.pieces,"pieces",Object.keys(K).length,"keys",Math.round((Date.now()-t0)/1000),"s");process.exit(0)}
-const MIN=+(opt("--min")||20),TOP=+(opt("--top")||30),out={built:new Date().toISOString().slice(0,10),pieces:count.by,arp,styles:{}};
-for(const style of Object.keys(count.by)){const min=Math.min(MIN,Math.ceil(count.by[style]*.25)),st=out.styles[style]={pieces:count.by[style],min};
+const ALL=args.includes("--all"),MIN=+(opt("--min")||20),TOP=ALL?1e9:+(opt("--top")||30),out={built:new Date().toISOString().slice(0,10),pieces:count.by,arp,styles:{}};
+for(const style of Object.keys(count.by)){const min=ALL?MIN:Math.min(MIN,Math.ceil(count.by[style]*.25)),st=out.styles[style]={pieces:count.by[style],min};
   for(const kind of["block","prog","pfig"]){let L=Object.entries(K).filter(([k,g])=>k.startsWith(style+"\u0002"+kind+"\u0002")&&g.pieces>=min).map(([k,g])=>({key:k.split("\u0002")[2],pieces:g.pieces,share:Math.round(g.pieces/count.by[style]*100),ex:g.ex}));
     /* progressions: a shorter one goes when a longer one containing it is in nearly as many pieces; rotations of a loop are one */
     if(kind==="prog"){const by=new Map(L.map(x=>[x.key,x]));for(const x of L){const R=x.key.split(" \u2013 ");if(R.length<3)continue;
@@ -95,7 +95,7 @@ for(const style of Object.keys(count.by)){const min=Math.min(MIN,Math.ceil(count
     /* progression figures: a cell that is a shorter cell played twice ("0 0 · q q" = "0 · q") is the same figure; at most 3 figures per chord run */
     if(kind==="pfig"){const unit=k=>{const P=k.split("|"),sl=P[3].split(" "),rh=P[4].split(" ");for(let p=1;p<sl.length;p++){if(sl.length%p)continue;if(sl.every((x,i)=>x===sl[i%p])&&rh.every((x,i)=>x===rh[i%p])){P[3]=sl.slice(0,p).join(" ");P[4]=rh.slice(0,p).join(" ");break}}return P.join("|")};
       const best=new Map();for(const x of L.sort((a,b)=>b.pieces-a.pieces)){const u=unit(x.key);if(!best.has(u))best.set(u,{...x,key:u})}
-      const per={};L=[...best.values()].filter(x=>{const pr=x.key.split("|")[0];per[pr]=(per[pr]||0)+1;return per[pr]<=3})}
+      const per={};L=[...best.values()].filter(x=>{const pr=x.key.split("|")[0];per[pr]=(per[pr]||0)+1;return ALL||per[pr]<=3})}
     st[kind]=L.sort((a,b)=>b.pieces-a.pieces).slice(0,TOP)}}
-fs.mkdirSync(path.join(ROOT,"tools","out"),{recursive:true});fs.writeFileSync(path.join(ROOT,"tools","out","prog-candidates.json"),JSON.stringify(out,null,1));
+fs.mkdirSync(path.join(ROOT,"tools","out"),{recursive:true});fs.writeFileSync(path.join(ROOT,"tools","out",ALL?"prog-all.json":"prog-candidates.json"),ALL?JSON.stringify(out):JSON.stringify(out,null,1));
 console.log(JSON.stringify(count.by),JSON.stringify(arp),Math.round((Date.now()-t0)/1000)+" s")
