@@ -54,9 +54,10 @@ const knownFigures=(()=>{
     const n=x=>{const v=x.map(s=>parseInt(s,10));if(v.some(isNaN))return null;const m=v[0];return v.map(y=>y-m).join(" ")};
     for(let k=1;k<A.length;k++){const r=n([...A.slice(k),...A.slice(0,k)]);if(r&&r===n(B))return true}return false};
   /* how often you play a known figure (pieces it turned up in), for sight reading to lean toward */
-  let playCache=null,playAt=0;
-  function played(){if(playCache&&Date.now()-playAt<30000)return playCache;const m=new Map();for(const d of discovered())if(d.known)m.set(d.known.id,(m.get(d.known.id)||0)+d.pieces);playCache=m;playAt=Date.now();return m}
+  let playCache=null,playAt=0,playKey="";
+  function played(){const key=String((localStorage.getItem("mxPassages")||"").length);if(playCache&&key===playKey&&Date.now()-playAt<30000)return playCache;playKey=key;const m=new Map();for(const d of discovered())if(d.known)m.set(d.known.id,(m.get(d.known.id)||0)+d.pieces);playCache=m;playAt=Date.now();return m}
   const weight=id=>1+Math.min(3,(played().get(id)||0)*.5);
+  const playCount=id=>played().get(id)||0;
   /* ---------------- naming a discovered pattern: it becomes one of your known figures ---------------- */
   const DEG={0:"1",1:"b2",2:"2",3:"b3",4:"3",5:"4",6:"#4",7:"5",8:"b6",9:"6",10:"b7",11:"7"};
   const tok=s=>{const o=Math.floor(s/12),d=((s%12)+12)%12;return DEG[d]+(o>0?"'".repeat(o):o<0?",".repeat(-o):"")};
@@ -87,6 +88,6 @@ const knownFigures=(()=>{
     addEventListener("patternlib-change",()=>{playCache=null;IDX=null;if(document.getElementById("kf-disc").open)drawDisc()})}
   addEventListener("patternlib-change",()=>{IDX=null});
   if(document.readyState==="loading")addEventListener("DOMContentLoaded",mount);else mount();
-  return{figOf,figText,unitsOf,discovered,match,matchCell,weight,codeOf,nameIt};
+  return{figOf,figText,unitsOf,discovered,match,matchCell,weight,playCount,codeOf,nameIt};
 })();
 window.knownFigures=knownFigures;
