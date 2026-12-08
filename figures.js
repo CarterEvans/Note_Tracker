@@ -215,6 +215,8 @@ const figures=(()=>{
   /* the family umbrella (Carter, 2026-12-08): a general family matched by shape type, a specific figure by its exact
      slot order or a known figure's name, shown "Broken chord › Alberti (0 2 1 2)" (Conklin's general-to-specific ladder).
      Works on stored figures too (name, form, cell.slots, known). */
+  /* chord slots with no note off the chord (no "+2", "−1"): only then is it a chord figure rather than a melodic line */
+  const plain=sl=>!!sl&&!/[+−]/.test(sl);
   function familyOf(x){const n=x.name||"",f=x.form||"",sl=x.cell&&x.cell.slots;let fam,spec="";
     if(n==="trill")fam="Trill";
     else if(/tremolo/.test(n)){fam="Tremolo";if(/octave/.test(n))spec="octave"}
@@ -226,8 +228,9 @@ const figures=(()=>{
     else if(/^scale run/.test(n)){fam="Scale run";spec=n.replace("scale run ","")}
     else if(/^arpeggio/.test(n)){fam="Arpeggio";spec=n.replace("arpeggio ","")}
     else if(n==="broken chord")fam="Broken chord";
-    else if(/^(up|down)/.test(f)){fam=sl?"Arpeggio":"Line";spec=f.split(" ")[0]}
-    else fam=sl?"Broken chord":"Line";
+    else if(/^(up|down)/.test(f)){const ch=(x.cell&&x.cell.chrom||"").split(" ").map(Number),st=ch.length>1&&!/\[/.test(x.cell.chrom)&&ch.slice(1).every((v,i)=>Math.abs(v-ch[i])>=1&&Math.abs(v-ch[i])<=2);
+      fam=st?"Scale run":plain(sl)?"Arpeggio":"Line";spec=f.split(" ")[0]}
+    else fam=plain(sl)?"Broken chord":"Line";
     const k=x.known&&x.known.name;if(k)spec=k;
     return{family:fam,specific:spec,label:fam+(spec?" › "+spec:"")}}
   /* parts inside one cycle: another figure of this piece (same hand, shorter) whose whole cell sits there, or a known figure */
