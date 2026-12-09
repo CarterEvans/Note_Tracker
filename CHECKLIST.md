@@ -598,3 +598,11 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Each octave reads "Octave on the root"; each arpeggio "Arpeggio up from the 5th/3rd/root, 3 notes" with its rhythm ("quarter ×3").
 - [ ] An Alberti bass reads one "Alberti (root, 3rd, 5th)" per chord; a scale run "Scale run up/down"; a melody shows as "Line" pieces.
 - [ ] Older pieces opened on the Analysis page get their Pieces list too (read again on open).
+
+## 78. Chord namer fixes (bass, colour, struck chords, trills, key)
+- [ ] Play a low octave on a new root (e.g. F under notes left over from a C chord): a new chord starts right there, named from the F.
+- [ ] Right hand only, D G B above middle C: reads "G", not "G/D". A left-hand note can still be a slash bass.
+- [ ] Hold a G chord, then play an E octave on top: still G (with an added 6), not "Em/G". Two new notes (or a new low note) change the chord.
+- [ ] Strike G E C, then D G C: two chords (C, then Csus2/Gsus4), not one.
+- [ ] Trill between two neighbouring keys over a chord: the chord keeps its name (the trill's other key doesn't make it minor or add a note).
+- [ ] The key shown on Home/Analysis fits the chords (ii V I in C reads C major even if the notes alone looked like G).
