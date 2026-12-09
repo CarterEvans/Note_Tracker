@@ -674,6 +674,8 @@ const matrixTag=(()=>{
     if(p.plays.length&&window.stats&&stats.addPlays)stats.addPlays(p.plays);
     if(r){last={...last,roles:r.roles,chords:r.chords,chord:r.chords[r.chords.length-1]||last.chord,line:r.lines[r.lines.length-1]||last.line,form:anyFormOf(r.form)?r.form:null,time:r.time,harmony:r.harmony,figures:r.figures,ps:p.id,done:true};show()}
     try{dispatchEvent(new CustomEvent("matrix-piece",{detail:{id:p.id,...(r||{})}}))}catch(e){}
+    /* BACHI reads the finished piece in the background, so the Analysis page has it ready (speed-up, 2026-12-09) */
+    if(r&&window.bachi)setTimeout(()=>analysis.bachiBg(p.id),400);
     return r}
   /* (kept for older callers and tests: the display after a pause; nothing is saved) */
   function settle(){return null}
@@ -825,7 +827,7 @@ const matrixTag=(()=>{
     /* BACHI runs once per piece (and again when its beat reading changes); the model loads the first time (about 26 MB) */
     const bachiBusy={},bachiErr={},bachiDone={};
     function bachiKey(p){const t=p.time||{};return(window.bachi?bachi.V:0)+":"+(t.sig||t.meter||"")+":"+(t.bpm||"")+":"+(t.beats?t.beats.length:0)+":"+p.notes.length}
-    function bachiNote(){if(bachiErr.msg)return"couldn't run: "+bachiErr.msg;return window.bachi&&bachi.state==="ready"?"reading the chords…":"loading the chord model (about 26 MB, first time only)…"}
+    function bachiNote(){if(bachiErr.msg)return"couldn't run: "+bachiErr.msg;return window.bachi&&bachi.state==="ready"?"reading the chords…":"loading the chord model (about 21 MB download the first time; a few seconds to start)…"}
     function bachiRun(p){if(!window.bachi||!p.time||bachiBusy[p.id]||bachiErr.msg)return;const k=bachiKey(p);if(p.bachi&&p.bachi.k===k||bachiDone[p.id]===k)return;bachiBusy[p.id]=1;bachiDone[p.id]=k;
       bachi.analyse(passNotes(p),p.time).then(r=>{const q=passes().find(x=>x.id===p.id);if(q){q.bachi={k,v:r.v,ms:r.ms,chords:r.chords.map(c=>({t:c.t,e:c.e,name:c.name,words:c.words,rootPc:c.rootPc,bassPc:c.bassPc,quality:c.quality}))};savePass(q)}},
         e=>{bachiErr.msg=String(e&&e.message||e).slice(0,120);console.info("BACHI chord model not available:",String(e&&e.message||e))}).finally(()=>{delete bachiBusy[p.id];if(sel===p.id)render()})}
@@ -871,7 +873,7 @@ const matrixTag=(()=>{
     function close(){const a=el();a.hidden=true;document.body.style.overflow="";removeEventListener("keydown",onKey)}
     /* a new piece while the page is open: show it */
     function update(){const a=document.getElementById("fpAna");if(a&&!a.hidden&&!picked){sel=null;render()}}
-    return{open,close,render,update,isOpen:()=>{const a=document.getElementById("fpAna");return!!a&&!a.hidden}}})();
+    return{open,close,render,update,bachiBg:id=>{const q=passes().find(x=>x.id===id);if(q)bachiRun(q)},isOpen:()=>{const a=document.getElementById("fpAna");return!!a&&!a.hidden}}})();
   /* the readout lives in the Identification tab of the drawer on Home (Carter, 2026-12-07); older pages: under the chord name */
   function mount(){const names=document.getElementById("fpIdent")||document.getElementById("names");if(!names||document.getElementById("mxRead"))return;
     names.insertAdjacentHTML("beforeend",`<div id="mxRead" style="font-size:12px;color:#aaa;line-height:1.4;margin-top:4px"><label style="margin-right:8px"><input type="checkbox" id="mxAuto"${auto()?" checked":""}> Tempo from my playing</label><span class="t"></span><div class="p"></div><div class="c"></div><div class="v"></div><div class="l"></div><div class="f"></div><div class="h"></div><div class="fg"></div><div class="ps"><a href="#" class="psT" style="color:#8ab">↻ Re-read past playing</a><div class="psL" style="display:none"></div></div></div>`);
