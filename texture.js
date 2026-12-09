@@ -13,7 +13,7 @@
    BEH without breaking stored labels. Not here yet: sublayers (stride "HS3(S1/H3)"). Distance (2023): dLabel (12 marks), dNotes (vertical/horizontal features per bar, bars[].f). */
 const texture=(()=>{
   /* starting values (tweakable values doc, "Texture labels") */
-  const SET={SAME:50,SAME_SPAN:150,S_COVER:.75,S_MAX_CYCLE:8,PERIODIC:.6,H_TONES:.8,BEH:.8,HELD_BEATS:1.5,REPEAT:.5,SCALE:.6,SPARSE:.5,JOIN_GAP:5,JOIN_TOGETHER:.8,MIN_UNITS:2};
+  const SET={SAME:60,SAME_SPAN:150,S_COVER:.75,S_MAX_CYCLE:8,PERIODIC:.6,H_TONES:.8,BEH:.8,HELD_BEATS:1.5,REPEAT:.5,SCALE:.6,SPARSE:.5,JOIN_GAP:5,JOIN_TOGETHER:.8,MIN_UNITS:2};
   const BEH="hpotrbs".split("");
   const W_ROLE={M:"melody",H:"chords",S:"repeated notes",HS:"repeating chord pattern",MS:"repeating riff",MH:"melody in chords",MHS:"repeating melody in chords"};
   const W_BEH={h:"struck together",p:"in parallel 3rds/6ths",o:"in octaves",t:"held",r:"repeated",b:"back and forth",s:"scale runs"};
