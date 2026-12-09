@@ -45,6 +45,9 @@ const chordRead=(()=>{
     present:.15,         /* weight a note needs to count as sounding (for missing tones, the bass, the chord candidates) */
     floor:.05,          /* weights below this are dropped */
     fullTriad:-4,       /* a chord missing its root, 3rd or 5th when the sounding notes make another chord complete (Carter's full-triad guard) */
+    skipRun:true,       /* inner notes of a scale run don't count toward chord points */
+    extNeedsCore:true,  /* a 7th/6th/9th chord needs its root or 3rd sounding, not only remembered */
+    skipPassing:false,  /* stepping-in-and-out notes shorter than a beat don't count either */
     reach:16            /* semitones one hand can span: a lowest note further than this below the top note is a separate bass (slash name) */
   };
   let PCN=["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];const FLAT=PCN,SHARP=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"],ASC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
@@ -84,6 +87,12 @@ const chordRead=(()=>{
     for(const h of[0,1]){const G=groups[h];G.forEach((g,k)=>{for(const n of g.ns){const near=x=>x?Math.min(...x.ns.map(o=>Math.abs(o.midi-n.midi))):null;const a=near(G[k-1]),b=near(G[k+1]),st=d=>d!=null&&d>=1&&d<=2;
       /* the first or last note of a hand's line is judged on its one side */
       n.step=(a!=null||b!=null)&&(a==null||st(a))&&(b==null||st(b));n.long=n.dur>=beatAt(n.t)*.95}})}
+    /* a scale run: 3+ single notes in a row in one hand, each a step (1-2 semitones) the same way, each under a beat;
+       its inner notes (not the first or last) are left out of the chord tally (Carter, 2026-12-09) */
+    for(const h of[0,1]){const G=groups[h];let k=0;while(k<G.length){let j=k,dir=0;
+      while(j+1<G.length&&G[j].ns.length===1&&G[j+1].ns.length===1){const d=G[j+1].ns[0].midi-G[j].ns[0].midi,sg=Math.sign(d);
+        if(Math.abs(d)<1||Math.abs(d)>2||(dir&&sg!==dir)||G[j].ns[0].dur>=beatAt(G[j].ns[0].t)*.95)break;dir=sg;j++}
+      if(j-k>=2)for(let q=k+1;q<j;q++)G[q].ns[0].run=true;k=Math.max(j,k+1)}}
     /* a left-hand broken chord or arpeggio: 3+ single notes in a row, each a leap (a 3rd up to an octave); one pass = one
        direction. Every note of a pass sounds for the whole pass, and the pass's lowest note is its bass */
     const passes=[];{const S=groups[1].filter(g=>g.ns.length===1);let run=[];
@@ -158,7 +167,7 @@ const chordRead=(()=>{
     return out}
   /* ---------------- 3b. chord boundaries by tally ---------------- */
   function tallyAt(notes,t,ctx){const out=[];out.bass=[];const look=TALLY.halfLife*1000*Math.log2(1/TALLY.floor)+ctx.beatAt(t)*TALLY.afterRelease;
-    for(const n of notes){if(n.t>t)break;if(n.ped||n.t<t-look-60000&&n.ringTo<t)continue;const beat=ctx.beatAt(n.t);let w;
+    for(const n of notes){if(n.t>t)break;if(n.ped||n.t<t-look-60000&&n.ringTo<t)continue;if(n.run&&TALLY.skipRun||TALLY.skipPassing&&n.step&&!n.long&&!n.pool)continue;const beat=ctx.beatAt(n.t);let w;
       /* after release the memory runs from the next key press (a rest keeps the chord in mind) */
       /* a chord (3+ keys struck together) is forgotten once another chord is struck; single notes and pairs stay in mind */
       if(t>=n.ringTo&&n.nextBig!=null&&n.nextBig<=t)continue;
@@ -171,6 +180,9 @@ const chordRead=(()=>{
   const TRIADS=[[0,4,7],[0,3,7],[0,3,6],[0,4,8]],fullTriad=here=>{for(let r=0;r<12;r++)if(here[r])for(const T of TRIADS)if(T.every(d=>here[(r+d)%12]))return true;return false};
   function tallyScore(k,items,ctx,parts){const{root,ty}=keyOf(k),tones=tonesOf(root,ty);let s=0;const add=(name,v)=>{if(!v)return;s+=v;if(parts)parts[name]=(parts[name]||0)+v};
     const pw=new Array(12).fill(0);for(const{n,w}of items)pw[n.midi%12]+=w;
+    /* a 7th/6th/9th chord needs its root or 3rd actually sounding, not only remembered (else C + the next bar's B D = Cmaj9) */
+    if(TALLY.extNeedsCore&&ty.tones.some(tt=>tt.job==="need")){const firm=new Set(items.filter(x=>!x.mem&&x.w>=TALLY.present).map(x=>x.n.midi%12));const ri=ty.tones.findIndex(tt=>tt.job==="root"),ti=ty.tones.findIndex(tt=>tt.job==="third");
+      if(!(ri>=0&&firm.has(tones[ri]))&&!(ti>=0&&firm.has(tones[ti])))add("7th/9th chord with no root or 3rd sounding",-20)}
     /* a released note still in mind only helps the chords it belongs to: it never counts against one */
     for(const{n,p,mem}of items){if(tones.includes(n.midi%12))add("notes in the chord",POINTS.inChord*p);else if(!mem)add(n.step&&!n.long&&!n.pool?"passing notes":"notes outside the chord",(n.step&&!n.long&&!n.pool?POINTS.passNote:POINTS.otherNote)*p)}
     const here=pw.map(x=>x>=TALLY.present);if(here.filter(Boolean).length>=2)ty.tones.forEach((tt,j)=>{if(here[tones[j]])return;if(tt.job==="root")add("missing root",POINTS.missingRoot);else if(tt.job==="third")add("missing 3rd",POINTS.missing3);else if(tt.job==="fifth")add("missing 5th",POINTS.missing5)});
