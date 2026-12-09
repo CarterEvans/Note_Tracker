@@ -18,6 +18,10 @@ const r=await p.evaluate(async()=>{const A=timeRead.analyse,bad=[],out={},N=(t,m
   /* metronome on: its tempo and time signature as they are, even with no accents and a little rushing */
   {const ns=[];for(let i=0;i<16;i++)ns.push(N(100+i*500-(i%2?20:0),62,450,60));const a=A(ns,[],{metro:true,bpm:120,beats:3,t0:100});out.metro=[a.sig,a.bpm,a.metro];
     if(a.sig!=="3/4"||a.bpm!==120||!a.metro)bad.push("metronome on should use its 120 BPM 3/4: "+out.metro)}
+  /* a rolled chord with an octave (keys 15-45 ms apart) then a quick arpeggio: the chord stays one chord on the sheet (Carter, 2026-12-09) */
+  {const ns=[[0,66,1086,0],[20,62,1134,0],[38,35,189,1],[53,71,1108,0],[69,74,1094,0],[83,47,204,1],[535,54,580,1],[1047,59,735,1],[1585,62,407,1]].map(([t,m,d,l])=>N(t,m,d,70,l));
+    const a=A(ns,[]),sh=timeRead.sheet(ns,[],a),on=sh.ev.filter(e=>e[1]===1&&[66,62,35,71,74,47].includes(e[2])&&e[0]<300).map(e=>e[0]);out.roll=[a.bpm,on];
+    if(new Set(on).size!==1)bad.push("rolled chord split on the sheet: "+JSON.stringify(out.roll))}
   /* through Free play: a piece played, then 8 s of silence ends it and the sheet shows */
   go("free");await new Promise(r=>setTimeout(r,300));const t0=performance.now();
   const notes=[];for(let i=0;i<24;i++)notes.push({t:t0+i*600,midi:60+(i%3?4:0),left:0,dur:550,v:i%3?50:85});

@@ -29,7 +29,7 @@ const chordRead=(()=>{
     changeAgain:-5,     /* changing again within half a beat */
     passingMax:.5       /* a passing chord lasts this much of a measure or less */
   };
-  const SETTINGS={sameTime:50,beam:40,cands:30,keyClose:.05,boundary:"tally"};
+  const SETTINGS={sameTime:60,beam:40,cands:30,keyClose:.05,boundary:"tally"};
   /* chord boundaries by tally (Carter, 2026-12-08): at every key press, every chord the sounding notes could be is scored
      with POINTS; the highest is the chord. A note counts while its key or the sustain pedal holds it, fading as it rings out;
      the chord changes only when a new chord leads the current one by `margin` points and keeps that lead for `hold` beats.

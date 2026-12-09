@@ -19,7 +19,7 @@
    Not here yet (spec): misplay points, non-chord tone types, per-note roman numerals, markers, style guessing, MGDP. */
 const figures=(()=>{
   /* starting values (values doc) */
-  const SET={FAST:120,MIN_NOTES:3,MIN_REPEATS:2,MAX_LEN:32,SAME:50,SAME_SPAN:150,SAME_LEN:.2,CHANCE_X:3,CHANCE_P:.01,HABIT:3,CANDS:40};
+  const SET={FAST:120,MIN_NOTES:3,MIN_REPEATS:2,MAX_LEN:32,SAME:60,SAME_SPAN:150,SAME_LEN:.2,CHANCE_X:3,CHANCE_P:.01,HABIT:3,CANDS:40};
   const P_READ=["semi","step","slot","deg","contour"],R_READ=["dur","place","lss"];
   const SPEC={semi:5,step:4,slot:3,deg:2,contour:1,dur:3,place:2,lss:1};
   const P_NAME={semi:"semitones",step:"scale steps",slot:"chord slots",deg:"scale degrees",contour:"contour"},R_NAME={dur:"note values",place:"place in the beat",lss:"longer/shorter"};

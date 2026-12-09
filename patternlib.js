@@ -372,10 +372,10 @@ const patternLib=(()=>{
     const heard=window.matrixTag?matrixTag.tempo(use.map(n=>n.t)):null,bpm=heard||ctx.bpm||80;
     const fifths=ctx.fifths??guessKey(use),unit=30000/Math.min(240,Math.max(30,bpm)),scale=scaleOf(fifths),plays=[];
     /* keys within 60 ms are one chord; each chord's keys are given to a hand */
-    {const all=[];for(const n of use){const g=all[all.length-1];if(g&&n.t-g.last<40&&n.t-g.t<150){g.ns.push(n);g.last=n.t}else all.push({t:n.t,last:n.t,ns:[n]})}
+    {const all=[];for(const n of use){const g=all[all.length-1];if(g&&n.t-g.last<60&&n.t-g.t<150){g.ns.push(n);g.last=n.t}else all.push({t:n.t,last:n.t,ns:[n]})}
       const H=hands(all.map(g=>g.ns.map(n=>n.midi)));all.forEach((g,i)=>g.ns.forEach((n,k)=>n.left=H[i][k]==="l"?1:0))}
     for(const left of[0,1]){const groups=[];
-      for(const n of use.filter(n=>n.left===left)){const g=groups[groups.length-1];if(g&&n.t-g.last<40&&n.t-g.t<150){g.last=n.t;if(!g.midis.includes(n.midi))g.midis.push(n.midi)}else groups.push({t:n.t,last:n.t,midis:[n.midi]})}
+      for(const n of use.filter(n=>n.left===left)){const g=groups[groups.length-1];if(g&&n.t-g.last<60&&n.t-g.t<150){g.last=n.t;if(!g.midis.includes(n.midi))g.midis.push(n.midi)}else groups.push({t:n.t,last:n.t,midis:[n.midi]})}
       groups.forEach(g=>g.midis.sort((a,b)=>a-b));
       for(const x of recognize(groups,scale,1)){const seq=groups.slice(x.i,x.i+x.L),next=groups[x.i+x.L];
                 /* the last note's length is unknown when nothing follows soon, so it takes the length of the one before */
