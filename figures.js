@@ -199,7 +199,11 @@ const figures=(()=>{
     const TY=sym=>(window.chordRead&&chordRead.TYPES||[]).find(y=>y.sym===sym);
     /* the voicing is this figure's own notes over that chord, pooled (one cycle's notes inside the chord) */
     const vOf=(c,i0,i1)=>{const ms=E.slice(i0,i1+1).filter(e=>e.t>=c.t-SET.SAME&&e.t<c.e).flatMap(e=>e.ms),ty=TY(c.sym);if(!ms.length||!ty||!chordRead.voicingOf)return voicingWords(null);try{return voicingWords(chordRead.voicingOf(ms,c.root,ty,c.sym,c.t,false))}catch(e){return voicingWords(null)}};
-    const ch1=(c,i0,i1)=>({rn:c.rn||c.name,type:typeWords(c.sym),vo:vOf(c,i0,i1)}),under=(a,b)=>ctx.chords.filter(c=>c&&c.e>a+SET.SAME&&c.t<b-SET.SAME);
+    /* a broken figure over one chord (bass then arpeggio…) is named by its bass and the chord tone its arpeggio starts on
+       (Carter, 2026-12-09: the same figure in another inversion is a version of it, not a new figure) */
+    const block=/^block/.test(f.form||"");
+    const vOf2=(c,i0,i1)=>{if(!block){const w=arpWords(E.slice(i0,i1+1).filter(e=>e.t>=c.t-SET.SAME&&e.t<c.e),c);if(w)return w}return vOf(c,i0,i1)};
+    const ch1=(c,i0,i1)=>({rn:c.rn||c.name,type:typeWords(c.sym),vo:vOf2(c,i0,i1)}),under=(a,b)=>ctx.chords.filter(c=>c&&c.e>a+SET.SAME&&c.t<b-SET.SAME);
     {const o=[];for(const c of under(f.cyc.from,f.cyc.to)){const x=ch1(c,f.start,f.start+p-1),l=o[o.length-1];if(!l||l.rn!==x.rn)o.push(x)}f.over=o;
       /* a one-chord figure (Alberti…) whose cycle crosses a chord change is the figure moving from one chord into the next
          (Carter, 2026-12-09: Mozart starts the new chord's pattern on the shared note): filed as that change, e.g.
@@ -213,7 +217,7 @@ const figures=(()=>{
           const own=per.filter(q=>q.ms.some(m=>!per.some(z=>z!==q&&z.ms.includes(m))));
           if(own.length>=2){const vw=q=>{const ty=TY(q.c.sym);try{return voicingWords(ty&&chordRead.voicingOf?chordRead.voicingOf(q.ms,q.c.root,ty,q.c.sym,q.c.t,false):null)}catch(e){return voicingWords(null)}};
             const lab=own.map(q=>q.c.rn||q.c.name).join(" → ")+" ("+own.map(q=>nm(q.c)+", "+vw(q)).join(" → ")+")",y=chg.get(lab)||{label:lab,n:0};y.n++;chg.set(lab,y);continue}
-          const one=own[0]||per.sort((a,b)=>b.ms.length-a.ms.length)[0];if(one&&one.ms.length){const ty=TY(one.c.sym);let vo;try{vo=voicingWords(ty&&chordRead.voicingOf?chordRead.voicingOf(one.ms,one.c.root,ty,one.c.sym,one.c.t,false):null)}catch(e){vo=voicingWords(null)}
+          const one=own[0]||per.sort((a,b)=>b.ms.length-a.ms.length)[0];if(one&&one.ms.length){const ty=TY(one.c.sym);let vo=block?null:arpWords(E.slice(i,i+p).filter(e=>e.ms.some(m=>one.ms.includes(m))),one.c);if(!vo)try{vo=voicingWords(ty&&chordRead.voicingOf?chordRead.voicingOf(one.ms,one.c.root,ty,one.c.sym,one.c.t,false):null)}catch(e){vo=voicingWords(null)}
             const k=typeWords(one.c.sym)+"|"+vo,y=all.get(k)||{type:typeWords(one.c.sym),vo,n:0};y.n++;all.set(k,y)}continue}
         for(const c of cs){const x=ch1(c,i,i+p-1),k=x.type+"|"+x.vo,y=all.get(k)||{type:x.type,vo:x.vo,n:0};y.n++;all.set(k,y)}}
       /* a cycle missing a note over its chord (no spacing to name) joins the full version of the same position */
@@ -230,6 +234,20 @@ const figures=(()=>{
   function typeWords(sym){return sym==null?"chord":TYPEW[sym]||sym}
   function voicingWords(v){if(!v||!v.emphasis)return"no chord tones";const b=v.emphasis.bottom,inv={"1":"root position","3":"1st inversion","5":"2nd inversion","7":"3rd inversion"}[b]||b+" in the bass";
     const g=v.core&&v.core.gaps||[],sp=g.length&&g.every(x=>x===1)?"close":g.length?"open ("+g.join(" ")+")":"";const ex=(v.extras||[]).length;return[inv,sp,ex?"+"+ex+" extra":""].filter(Boolean).join(", ")}
+  /* a bass + arpeggio version in words: "root in the bass, arpeggio from the 5th (2nd inversion)". ev = one cycle's events
+     over chord c (each {ms}); null when there's no bass under at least two single notes */
+  const DEGW={"1":"root","3":"3rd","5":"5th","7":"7th","9":"9th","2":"2nd","4":"4th","6":"6th","11":"11th","13":"13th"};
+  const INV={"1":"root position","3":"1st inversion","5":"2nd inversion","7":"3rd inversion"};
+  function arpWords(ev,c){if(!c||!c.tones||!ev||ev.length<3)return null;const dg=m=>{const k=c.tones.indexOf(mod(m,12));return k<0?null:String(c.degs[k])};
+    const lo=Math.min(...ev.flatMap(e=>e.ms)),bass=ev.find(e=>e.ms.includes(lo)),up=ev.filter(e=>e!==bass);
+    if(up.length<2||up.some(e=>e.size>1)||Math.min(...up.map(e=>e.ms[0]))<=Math.max(...bass.ms))return null;
+    /* an arpeggio: the notes above the bass go one way (Alberti, rocking… go back and forth and keep the plain voicing) */
+    const d=up.slice(1).map((e,i)=>Math.sign(e.ms[0]-up[i].ms[0]));if(!(d.every(x=>x>0)||d.every(x=>x<0)))return null;
+    const b=dg(lo),st=dg(Math.min(...up.map(e=>e.ms[0])));if(b==null||st==null)return null;
+    return(DEGW[b]||b)+" in the bass, arpeggio from the "+(DEGW[st]||st)+(INV[st]?" ("+INV[st]+")":"")}
+  /* the versions of one figure, pooled over the chords it plays on: [{label:"root in the bass, arpeggio from the 5th (2nd inversion)", n}] */
+  function versionsOf(x){const m=new Map();for(const c of x&&x.chordsUnder||[]){if(!/arpeggio from/.test(c.vo))continue;m.set(c.vo,(m.get(c.vo)||0)+c.n)}
+    return[...m].map(([label,n])=>({label,n})).sort((a,b)=>b.n-a.n)}
   const RW={s:"16th",e:"8th",q:"quarter","q.":"dotted quarter",h:"half","h.":"dotted half",w:"whole",fast:"fast",t:"32nd"};
   function rhythmWords(r){const v=(r||"").split(" ").filter(Boolean).map(x=>{const b=x.split("@")[0];return RW[b]||b}),out=[];
     for(const x of v){const l=out[out.length-1];if(l&&l.x===x)l.n++;else out.push({x,n:1})}return out.map(o=>o.n>1?o.x+" ×"+o.n:o.x).join(", ")||"no rhythm"}
@@ -336,6 +354,6 @@ const figures=(()=>{
   const text=f=>{if(!f)return"";const F=f.figures||[];return["R","L"].map(h=>{const s=F.filter(x=>x.hand===h);return s.length?(h==="R"?"RH":"LH")+": "+s.slice(0,3).map(x=>x.form+" ×"+x.repeats).join(" → ")+(s.length>3?" …":""):""}).filter(Boolean).join(" · ")};
   /* what is kept with the piece */
   const store=f=>f?{v:2,figs:f.figures,links:f.links,bg:f.background,R:(f.hands.R.stretches||[]),L:(f.hands.L.stretches||[])}:null;
-  return{analyse,familyOf,nameWords,shapeWords,NAMES,tree,treePaths,deliveryOf,rhythmWords,voicingWords,typeWords,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
+  return{analyse,familyOf,nameWords,shapeWords,NAMES,tree,treePaths,deliveryOf,rhythmWords,voicingWords,arpWords,versionsOf,typeWords,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
 })();
 if(typeof window!=="undefined")window.figures=figures;

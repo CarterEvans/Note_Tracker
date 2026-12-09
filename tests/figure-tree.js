@@ -17,6 +17,14 @@ if(alb){ok("a cycle holding only C notes is not a change",!(alb.changesUnder||[]
   const paths=figures.treePaths(alb,"chord");
   ok("…and the chord voicing under Chords",paths.some(p=>p[0]==="Chords"&&p[1]==="major triad"),paths);
   ok("word name: Alberti in 8ths",figures.nameWords(alb)==="Alberti in 8ths",figures.nameWords(alb))}
+/* bass octave + arpeggio in another inversion (Carter, 2026-12-09): one figure, each version named by the chord tone its arpeggio starts on */
+{const ns2=[],Q=500,prog=[[48,[0,4,7]],[41,[0,4,7]],[43,[0,4,7]],[48,[0,4,7]]];let t=0;
+  for(const inv of[2,2,1,1])for(const[b,tri]of prog){ns2.push(N(t,b,450,1),N(t+5,b+12,450,1));const r=b+24,c=[r+tri[0],r+tri[1],r+tri[2]],up=inv===1?[c[1],c[2],c[0]+12]:[c[2]-12,c[0],c[1]];
+    up.forEach((m,k)=>ns2.push(N(t+Q*(k+1),m,450,1)));t+=4*Q}
+  const time2={beats:Array.from({length:80},(_,i)=>i*500),meter:4,pickup:0,sig:"4/4",bpm:120},h2=chordRead.analyse(ns2,[],{time:time2,keyPc:0}),r2=figures.analyse(ns2,{time:time2,harmony:h2,bpm:120,keyPc:0});
+  const L=(r2.figures||[]).filter(f=>f.hand==="L");ok("2nd and 1st inversion arpeggios are one figure",L.length===1,L.map(f=>f.form));
+  const v=L.length?figures.versionsOf(L[0]).map(q=>q.label):[];
+  ok("versions named",v.some(x=>/arpeggio from the 5th \(2nd inversion\)/.test(x))&&v.some(x=>/arpeggio from the 3rd \(1st inversion\)/.test(x)),v)}
 /* word names from rank order (Claude's draft names, figures.NAMES) */
 const W=(form,chrom,rhythm,name)=>figures.nameWords({form,name,cell:{chrom,rhythm,slots:""}});
 ok("block repeated",W("block 2","[0 4] [0 4]","e e")==="Repeated block chord in 8ths",W("block 2","[0 4] [0 4]","e e"));
