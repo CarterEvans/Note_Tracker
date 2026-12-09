@@ -162,7 +162,10 @@ const timeRead=(()=>{
      line, ready for sheetRender(). notes as for analyse(), a = its result */
   function sheet(input,ped,a){if(!a||!a.beats||a.beats.length<2)return null;const pos=posOf(a.beats),c=a.sig==="6/8",Q=500,unit=c?Q*1.5:Q,m=a.meter,ph=a.pickup||0;
     const sh0=ph?m-ph:0,T=t=>Math.max(0,(pos(t)+sh0)*unit),ev=[];
-    for(const n of input){if(!n||n.midi==null)continue;const t=T(n.t);ev.push([t,1,n.midi,n.v||70]);if(n.dur!=null)ev.push([Math.max(t+1,T(n.t+n.dur)),0,n.midi])}
+    /* keys pressed together (both hands, the same 40 ms / 150 ms rule as the analysis) are written as one chord at the first
+       key's press, so a rolled chord isn't split into sixteenths when the beat is quick (Carter, 2026-12-09) */
+    const ok=input.filter(n=>n&&n.midi!=null).sort((x,y)=>x.t-y.t),at=new Map();for(const g of groupsOf(ok))for(const n of g.ns)at.set(n,g.t);
+    for(const n of ok){const t=T(at.get(n)),off=n.dur!=null?n.t+n.dur:null;ev.push([t,1,n.midi,n.v||70]);if(off!=null)ev.push([Math.max(t+1,T(off)),0,n.midi])}
     for(const[t,d]of ped||[])ev.push([T(t),2,d?1:0]);ev.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);
     return{bpm:60000/Q,beats:c?6:m,den:c?8:4,ev,len:ev.length?ev[ev.length-1][0]+Q:Q,pickup:!!ph,T}}
   /* how sure the guess is, in words */
