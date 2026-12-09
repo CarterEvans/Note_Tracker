@@ -201,8 +201,16 @@ const figures=(()=>{
     const vOf=(c,i0,i1)=>{const ms=E.slice(i0,i1+1).filter(e=>e.t>=c.t-SET.SAME&&e.t<c.e).flatMap(e=>e.ms),ty=TY(c.sym);if(!ms.length||!ty||!chordRead.voicingOf)return voicingWords(null);try{return voicingWords(chordRead.voicingOf(ms,c.root,ty,c.sym,c.t,false))}catch(e){return voicingWords(null)}};
     const ch1=(c,i0,i1)=>({rn:c.rn||c.name,type:typeWords(c.sym),vo:vOf(c,i0,i1)}),under=(a,b)=>ctx.chords.filter(c=>c&&c.e>a+SET.SAME&&c.t<b-SET.SAME);
     {const o=[];for(const c of under(f.cyc.from,f.cyc.to)){const x=ch1(c,f.start,f.start+p-1),l=o[o.length-1];if(!l||l.rn!==x.rn)o.push(x)}f.over=o;
-      const all=new Map();for(const r of f.runs)for(let i=r.s;i+p-1<=r.e;i+=p){const a=E[i].t,b=E[i+p-1].t+Math.max(E[i+p-1].dur,1);for(const c of under(a,b)){const x=ch1(c,i,i+p-1),k=x.type+"|"+x.vo,y=all.get(k)||{type:x.type,vo:x.vo,n:0};y.n++;all.set(k,y)}}
-      f.chordsUnder=[...all.values()].sort((a,b)=>b.n-a.n)}
+      /* a one-chord figure (Alberti…) whose cycle crosses a chord change is the figure moving from one chord into the next
+         (Carter, 2026-12-09: Mozart starts the new chord's pattern on the shared note): filed as that change, e.g.
+         "I → IV (C major → F major)", not as a voicing of either chord */
+      const rootOf=c=>(String(c.name||"").match(/^[A-G][♯♭#b]?/)||[""])[0],nm=c=>(rootOf(c)+" "+typeWords(c.sym).replace(/ triad$/,"")).trim();
+      const all=new Map(),chg=new Map();for(const r of f.runs)for(let i=r.s;i+p-1<=r.e;i+=p){const a=E[i].t,b=E[i+p-1].t+Math.max(E[i+p-1].dur,1),cs=under(a,b);
+        if(cs.length>1&&o.length<=1){const lab=cs.map(c=>c.rn||c.name).join(" → ")+" ("+cs.map(nm).join(" → ")+")",y=chg.get(lab)||{label:lab,n:0};y.n++;chg.set(lab,y);continue}
+        for(const c of cs){const x=ch1(c,i,i+p-1),k=x.type+"|"+x.vo,y=all.get(k)||{type:x.type,vo:x.vo,n:0};y.n++;all.set(k,y)}}
+      /* a cycle missing a note over its chord (no spacing to name) joins the full version of the same position */
+      for(const[k,y]of[...all]){if(/,/.test(y.vo)||/no chord|in the bass/.test(y.vo))continue;const full=[...all.values()].filter(z=>z!==y&&z.type===y.type&&z.vo.startsWith(y.vo+",")).sort((a,b)=>b.n-a.n)[0];if(full){full.n+=y.n;all.delete(k)}}
+      f.chordsUnder=[...all.values()].sort((a,b)=>b.n-a.n);f.changesUnder=[...chg.values()].sort((a,b)=>b.n-a.n)}
     f.layers={prog:chs.length?prog.join(" "):null,len:lens.length?(lu.every(x=>x===lu[0])?lu[0]+" beats each":lu.join(" ")):null,
       voicing:vo.length?[...new Set(vo)].slice(0,4).join(", "):null,form:f.form,rhythm:f.cellCode.rhythm,key:ctx.keyName,hand:f.h};
     return f}
@@ -225,8 +233,9 @@ const figures=(()=>{
     if(fm.family==="Scale run")out.push(view==="delivery"?["Scale runs",del,rh]:["Scale runs",del,rh]);
     else if(fm.family==="Line")out.push(["Lines",(x.form||"").split(" ")[0]||"line",rh]);
     else if(["Trill","Tremolo","Repeated note","Octaves"].includes(fm.family))out.push(["Other",fm.label,rh]);
-    else if(view==="delivery"){const under=ov.length>1?"over "+ov.map(o=>o.rn).join(" "):ov.length?ov[0].type+", "+ov[0].vo:"no chord read";out.push(["By delivery",del,rh,under])}
-    else{const cu=x.chordsUnder&&x.chordsUnder.length?x.chordsUnder:ov;if(ov.length>1)out.push(["Chord progressions",ov.map(o=>o.rn).join(" "),del,rh]);
+    else if(view==="delivery"){const under=ov.length>1?"over "+ov.map(o=>o.rn).join(" → "):ov.length?ov[0].type+", "+ov[0].vo:"no chord read";out.push(["By delivery",del,rh,under])}
+    else{const cu=x.chordsUnder&&x.chordsUnder.length?x.chordsUnder:ov;if(ov.length>1)out.push(["Chord progressions",ov.map(o=>o.rn).join(" → "),del,rh]);
+      for(const c of x.changesUnder||[])out.push(["Chord progressions",c.label,del,rh]);
       for(const o of cu)out.push(["Chords",o.type,o.vo,del,rh]);if(!cu.length)out.push(["Chords","no chord read",del,rh])}
     return out}
   /* the tree: {name, n (figures under it), kids:[...], figs:[ids]} */
@@ -284,7 +293,7 @@ const figures=(()=>{
   function stretchOf(f,r,E){return{from:E[r.s].t,to:E[r.e].t+Math.max(E[r.e].dur,1),fig:f.id,name:f.name||undefined,family:familyOf({name:f.name,form:f.form,cell:f.cellCode,known:f.known}).label,cell:{chrom:f.cellCode.chrom,start:f.cellCode.start,slots:f.cellCode.slots,rhythm:f.cellCode.rhythm,rootOff:f.cellCode.rootOff},
     repeats:Math.round((r.e-r.s+1)/f.cell.length*10)/10,span:f.span,view:f.pr,rhythmView:f.rr,form:f.form,odd:r.odd.map(i=>E[i].t),known:f.known?f.known.id:undefined,tex:{layer:"",motion:[]}}}
   const slimFig=f=>({id:f.id,hand:f.h,read:f.pr+"|"+f.rr,cell:f.cellCode,form:f.form,name:f.name||undefined,family:familyOf({name:f.name,form:f.form,cell:f.cellCode,known:f.known}).label,repeats:f.repeats,cycles:f.cycles,span:f.span,from:f.from,to:f.to,cyc:f.cyc,
-    runs:f.runs.map(r=>[r.s,r.e]),odd:f.odd,parts:f.parts,layers:f.layers,over:f.over,chordsUnder:f.chordsUnder,known:f.known?{id:f.known.id,name:f.known.name}:null,chance:f.chance});
+    runs:f.runs.map(r=>[r.s,r.e]),odd:f.odd,parts:f.parts,layers:f.layers,over:f.over,chordsUnder:f.chordsUnder,changesUnder:f.changesUnder,known:f.known?{id:f.known.id,name:f.known.name}:null,chance:f.chance});
   /* ---------------- words ---------------- */
   const figText=x=>familyOf(x).label+" · "+x.form+" · "+(x.cell.rhythm||"").replace(/\/\d+/g,"")+" · ×"+x.repeats;
   const stretchText=x=>(x.name?x.name+": ":"")+(x.form?x.form+" · ":"")+"cell "+x.cell.chrom+(x.cell.slots?" (slots "+x.cell.slots+(x.cell.start?", from the "+x.cell.start:"")+")":"")+" · "+x.cell.rhythm.replace(/\/\d+/g,"")+" · ×"+x.repeats+(x.span!=null?" · span "+x.span+" st":"")+(x.view?" · by "+(P_NAME[x.view]||x.view)+(x.rhythmView?" + "+R_NAME[x.rhythmView]:""):"")+(x.odd&&x.odd.length?" · "+x.odd.length+" odd note"+(x.odd.length>1?"s":"")+" (?)":"");
