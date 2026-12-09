@@ -233,9 +233,36 @@ const figures=(()=>{
   const RW={s:"16th",e:"8th",q:"quarter","q.":"dotted quarter",h:"half","h.":"dotted half",w:"whole",fast:"fast",t:"32nd"};
   function rhythmWords(r){const v=(r||"").split(" ").filter(Boolean).map(x=>{const b=x.split("@")[0];return RW[b]||b}),out=[];
     for(const x of v){const l=out[out.length-1];if(l&&l.x===x)l.n++;else out.push({x,n:1})}return out.map(o=>o.n>1?o.x+" ×"+o.n:o.x).join(", ")||"no rhythm"}
+  /* ---- word names (Claude's first draft, 2026-12-09; Carter may rename: list in the "Figure names" doc) ----
+     shape words come from the rank order of the cycle's notes (0 = lowest), the noun from the family, the rhythm from the cell */
+  const NAMES={rising:"Rising",falling:"Falling",alberti:"Alberti",rocking:"Rocking",upBack:"Up and back",downBack:"Down and back",arch:"Arch",dip:"Dip",zigzag:"Zigzag",
+    octaveBack:"Octave leap and back",bassChord:"Bass then chord",chordBass:"Chord then bass",block:"Block chord",blockRep:"Repeated block chord",phrase:"Repeated phrase",
+    scaleUp:"Scale run up",scaleDown:"Scale run down",trill:"Trill",tremolo:"Tremolo",octaves:"Octaves",repeated:"Repeated note",
+    nouns:{"Broken chord":"broken chord",Arpeggio:"arpeggio",Line:"melody line"},
+    each:{s:"16ths",e:"8ths",q:"quarters",h:"halves",t:"32nds",fast:"fast notes"},PHRASE_MIN:10};
+  function shapeWords(x){const fm=familyOf(x),f=(x.form||"").split(" "),toks=(x.form||"").replace(/^\S+\s*/,"").match(/\[[^\]]*\]|\S+/g)||[],n=toks.length,N=NAMES;
+    if(n>=N.PHRASE_MIN)return N.phrase;
+    if(fm.family==="Trill")return N.trill;if(fm.family==="Tremolo")return N.tremolo;if(fm.family==="Octaves")return N.octaves;if(fm.family==="Repeated note")return N.repeated;
+    if(fm.family==="Scale run")return/down/.test(fm.specific||f[0])?N.scaleDown:N.scaleUp;
+    if(fm.family==="Block chord"){const g=(x.cell&&x.cell.chrom||"").match(/\[[^\]]*\]/g)||[];return g.length>1&&new Set(g).size===1?N.blockRep:N.block}
+    const ch=toks.map(t=>/\[/.test(t)),r=toks.map(t=>+t.replace(/[\[\]]/g,""));
+    if(ch.every(Boolean))return new Set(toks).size===1?N.blockRep:N.block;
+    if(n===2&&ch[0]!==ch[1]){const lo=ch[0]?r[1]<r[0]:r[0]<r[1];if(lo)return ch[0]?N.chordBass:N.bassChord}
+    const noun=N.nouns[fm.family]||"figure",c=(x.cell&&x.cell.chrom||"").split(" ").map(Number);let w;
+    if(n===3&&r[0]===r[2]&&Math.abs(c[1]-c[0])===12)w=N.octaveBack;
+    else if(n===4&&r[0]===0&&r[1]===2&&r[2]===1&&r[3]===2)return N.alberti;
+    else if(n>=4&&new Set(r).size===2&&r.every((v,i)=>i<2||v===r[i-2]))w=N.rocking;
+    else if(r.every((v,i)=>!i||v>r[i-1]))w=N.rising;else if(r.every((v,i)=>!i||v<r[i-1]))w=N.falling;
+    else{const d=r.slice(1).map((v,i)=>Math.sign(v-r[i])).filter(Boolean),turns=d.slice(1).filter((v,i)=>v!==d[i]).length;
+      w=turns===1?(d[0]>0?(r[r.length-1]===r[0]||n===4?N.upBack:N.arch):(r[r.length-1]===r[0]||n===4?N.downBack:N.dip)):N.zigzag}
+    return w+" "+noun}
+  function rhythmShort(r){const v=(r||"").split(" ").filter(Boolean).map(x=>x.split("@")[0]);if(!v.length)return"";const u=[...new Set(v)];
+    if(u.length===1&&NAMES.each[u[0]])return"in "+NAMES.each[u[0]];return v.length<=4?"("+rhythmWords(r)+")":", mixed rhythm"}
+  /* the figure's name in words: shape + rhythm ("Alberti in 8ths", "Rising broken chord (half, quarter ×2)"); a known name wins */
+  function nameWords(x){if(x.known&&x.known.name)return x.known.name;const sw=shapeWords(x);if(sw===NAMES.phrase){const b=(x.cell&&x.cell.rhythm||"").split(" ").filter(Boolean).length;return sw+" ("+b+" notes)"}const r=rhythmShort(x.cell&&x.cell.rhythm);return sw+(r?(r[0]===","?r:" "+r):"")}
   function deliveryOf(x){const fm=familyOf(x),c=x.cell||{};
-    if(fm.family==="Scale run"){const ch=(c.chrom||"").split(" ").map(Number),st=ch.slice(1).map((v,i)=>Math.abs(v-ch[i]));return(fm.specific||(ch[ch.length-1]>=ch[0]?"up":"down"))+" by steps"+(st.length?" ("+st.join(" ")+")":"")}
-    return fm.label+(c.slots&&!/Alberti/.test(fm.label)?" · slots "+c.slots:"")}
+    if(fm.family==="Scale run"){const ch=(c.chrom||"").split(" ").map(Number),st=ch.slice(1).map((v,i)=>Math.abs(v-ch[i]));return shapeWords(x)+(st.length?" · steps "+st.join(" "):"")}
+    return shapeWords(x)+(c.slots?" · "+c.slots:"")}
   /* every place a figure sits in the tree: lists of [level names], leaf = the figure */
   function treePaths(x,view){const fm=familyOf(x),c=x.cell||{},rh=rhythmWords(c.rhythm),del=deliveryOf(x),ov=x.over||[],out=[];
     if(fm.family==="Scale run")out.push(view==="delivery"?["Scale runs",del,rh]:["Scale runs",del,rh]);
@@ -309,6 +336,6 @@ const figures=(()=>{
   const text=f=>{if(!f)return"";const F=f.figures||[];return["R","L"].map(h=>{const s=F.filter(x=>x.hand===h);return s.length?(h==="R"?"RH":"LH")+": "+s.slice(0,3).map(x=>x.form+" ×"+x.repeats).join(" → ")+(s.length>3?" …":""):""}).filter(Boolean).join(" · ")};
   /* what is kept with the piece */
   const store=f=>f?{v:2,figs:f.figures,links:f.links,bg:f.background,R:(f.hands.R.stretches||[]),L:(f.hands.L.stretches||[])}:null;
-  return{analyse,familyOf,tree,treePaths,deliveryOf,rhythmWords,voicingWords,typeWords,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
+  return{analyse,familyOf,nameWords,shapeWords,NAMES,tree,treePaths,deliveryOf,rhythmWords,voicingWords,typeWords,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
 })();
 if(typeof window!=="undefined")window.figures=figures;

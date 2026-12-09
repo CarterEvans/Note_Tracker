@@ -15,5 +15,12 @@ const alb=(res.figures||[]).find(f=>/Alberti/.test(f.family||f.name||""));ok("Al
 if(alb){ok("a cycle holding only C notes is not a change",!(alb.changesUnder||[]).length,alb.changesUnder);
   ok("no odd bass voicings from half cycles",!(alb.chordsUnder||[]).some(c=>/in the bass/.test(c.vo)),alb.chordsUnder);
   const paths=figures.treePaths(alb,"chord");
-  ok("…and the chord voicing under Chords",paths.some(p=>p[0]==="Chords"&&p[1]==="major triad"),paths)}
+  ok("…and the chord voicing under Chords",paths.some(p=>p[0]==="Chords"&&p[1]==="major triad"),paths);
+  ok("word name: Alberti in 8ths",figures.nameWords(alb)==="Alberti in 8ths",figures.nameWords(alb))}
+/* word names from rank order (Claude's draft names, figures.NAMES) */
+const W=(form,chrom,rhythm,name)=>figures.nameWords({form,name,cell:{chrom,rhythm,slots:""}});
+ok("block repeated",W("block 2","[0 4] [0 4]","e e")==="Repeated block chord in 8ths",W("block 2","[0 4] [0 4]","e e"));
+ok("bass then chord",W("broken 0 [1]","0 [-2 2]","q q")==="Bass then chord in quarters",W("broken 0 [1]","0 [-2 2]","q q"));
+ok("rising arpeggio from a dyad is not chord-then-bass",/^Rising/.test(W("up [0] 1 2","[0 12] 7 12","e e e")),W("up [0] 1 2","[0 12] 7 12","e e e"));
+ok("mixed rhythm joiner",/, mixed rhythm$/.test(W("broken 0 2 1 3 0","0 7 4 12 0","e s s q e")),W("broken 0 2 1 3 0","0 7 4 12 0","e s s q e"));
 console.log(JSON.stringify({fails},null,1));process.exit(fails.length?1:0);

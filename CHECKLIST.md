@@ -580,3 +580,8 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 ## 74. Figures across a chord change
 - [ ] Alberti over C, then the right hand moves to F halfway through a left-hand cycle that still only plays C notes: the figure stays under C major (no "in the bass" voicing).
 - [ ] A cycle whose notes really belong to two chords shows under Chord progressions as "I → IV (C major, voicing → F major, voicing)".
+
+## 75. Figure names in words
+- [ ] ⛶ Analysis figure cards are titled in words, e.g. "Alberti in 8ths", "Rising broken chord in 16ths", "Repeated block chord in 8ths", with the family code small and grey beside it.
+- [ ] The tree's delivery level uses the same words.
+- [ ] Very long repeats (10+ notes) read "Repeated phrase (N notes)".
