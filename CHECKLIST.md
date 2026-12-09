@@ -585,3 +585,10 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] ⛶ Analysis figure cards are titled in words, e.g. "Alberti in 8ths", "Rising broken chord in 16ths", "Repeated block chord in 8ths", with the family code small and grey beside it.
 - [ ] The tree's delivery level uses the same words.
 - [ ] Very long repeats (10+ notes) read "Repeated phrase (N notes)".
+
+## 76. Texture labels (Couturier layers)
+- [ ] Play a tune in the right hand over an Alberti bass and open ⛶ Analysis: a Texture lane under the hands reads "M1/HS1" per bar, "melody over repeating chord pattern" under it.
+- [ ] Tap a texture box: the whole texture plus the right hand alone and the left hand alone.
+- [ ] Block chords in both hands (e.g. RH 4-note chords, LH root octaves) read like "H4ht/S2ot"; a held LH chord under an octave melody reads "M2o/HS3ht".
+- [ ] A scale run alone reads "M1s", a trill "M1b"; a bar that changes halfway shows both halves with " , ".
+- [ ] Each figure card has a "texture:" line (whole texture over the figure, and that hand's own).
