@@ -50,6 +50,10 @@ const chordRead=(()=>{
     skipPassing:false,  /* stepping-in-and-out notes shorter than a beat don't count either */
     passWeight:1,       /* OFF (1) for now: at .5 or .25 it did not change the Mozart score (tools/score-mozart.js, 61% same root). Mozart study (2026-12-09): a note stepping in and out, off the strong beat, under half a beat, or a leap-in step-out
                            note under a beat (appoggiatura shape), is a non-chord note only about half the time: it counts this much (1 = full) */
+    extraColour:0,      /* A: each note outside the chord beyond the first costs this (Mozart rules, 2026-12-09; 0 = off) */
+    freshVote:0,        /* B: a chord tone struck in the last half beat gets this extra, per note (0 = off) */
+    tritone:0,          /* C: a dominant 7th or diminished chord holding a sounding tritone gets this (0 = off) */
+    forgetAt:3,         /* D: this many notes struck together make earlier released notes stop counting (was 3; 2 = sooner) */
     reach:16            /* semitones one hand can span: a lowest note further than this below the top note is a separate bass (slash name) */
   };
   let PCN=["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];const FLAT=PCN,SHARP=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"],ASC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
@@ -193,6 +197,9 @@ const chordRead=(()=>{
     const weak=(n,mem)=>{if(!passShape(n)&&!mem)return false;const tt=jobOf(n.midi%12);return!!tt&&(tt.job==="need"||(tt.job==="third"&&tt.deg!=="3"))};
     for(const{n,p,mem}of items){if(tones.includes(n.midi%12)&&!weak(n,mem))add("notes in the chord",POINTS.inChord*p);else if(tones.includes(n.midi%12)){if(!mem)add("passing notes",POINTS.passNote*p)}else if(!mem)add(n.step&&!n.long&&!n.pool?"passing notes":"notes outside the chord",(n.step&&!n.long&&!n.pool?POINTS.passNote:POINTS.otherNote)*p)}
     const pf=new Array(12).fill(0);for(const{n,w,mem}of items)if(!weak(n,mem))pf[n.midi%12]+=w;const here=pw.map((x,pc)=>{const tt=jobOf(pc);return tt&&(tt.job==="need"||(tt.job==="third"&&tt.deg!=="3"))?pf[pc]>=TALLY.present:x>=TALLY.present});if(here.filter(Boolean).length>=2)ty.tones.forEach((tt,j)=>{if(here[tones[j]])return;if(tt.job==="root")add("missing root",POINTS.missingRoot);else if(tt.job==="third")add("missing 3rd",POINTS.missing3);else if(tt.job==="fifth")add("missing 5th",POINTS.missing5)});
+    if(TALLY.extraColour){const out=new Set(items.filter(x=>!x.mem&&x.w>=TALLY.present&&!tones.includes(x.n.midi%12)&&!x.n.run).map(x=>x.n.midi%12));if(out.size>1)add("too many added notes",TALLY.extraColour*(out.size-1))}
+    if(TALLY.freshVote&&ctx.now!=null){for(const{n,p,mem}of items)if(!mem&&tones.includes(n.midi%12)&&ctx.now-n.t<=ctx.beatAt(n.t)/2&&!(n.step&&!n.long&&!n.pool))add("new notes in the chord",TALLY.freshVote*p)}
+    if(TALLY.tritone&&(ty.sym==="7"||ty.sym==="dim"||ty.sym==="dim7"||ty.sym==="m7b5")){const firmPc=new Set(items.filter(x=>!x.mem&&x.w>=TALLY.present).map(x=>x.n.midi%12));if(tones.some(a=>firmPc.has(a)&&firmPc.has((a+6)%12)&&tones.includes((a+6)%12)))add("tritone",TALLY.tritone)}
     if(here.filter(Boolean).length>=3&&ty.tones.some((tt,j)=>/root|third|fifth/.test(tt.job)&&!here[tones[j]])&&fullTriad(here))add("another chord is complete here",TALLY.fullTriad);
     /* the bass: the lowest sounding note (no hand rule) */
     /* (a released note still in mind can be the bass: C, rest, E+G keeps C under it) */
@@ -209,7 +216,7 @@ const chordRead=(()=>{
     /* only a new bass note under a chord still held: the chord stays, the bass makes it a slash chord (Cmaj7/D) */
     const bassUnder=(sl,t)=>{const nw=sl.ns.filter(n=>!n.ped&&Math.abs(n.t-sl.t)<=SETTINGS.sameTime*3),on=sl.ns.filter(n=>!n.ped&&n.t<sl.t-SETTINGS.sameTime*3&&n.end>t);
       return nw.length===1&&on.length>=3&&on.every(o=>o.midi>nw[0].midi)};
-    const scoresAt=(t,ks)=>{const it=tallyAt(notes,t,ctx),m=new Map();for(const k of ks||tallyCands(it,cur))m.set(k,tallyScore(k,it,ctx));return m};
+    const scoresAt=(t,ks)=>{const it=tallyAt(notes,t,ctx),m=new Map();ctx.now=t;for(const k of ks||tallyCands(it,cur))m.set(k,tallyScore(k,it,ctx));ctx.now=null;return m};
     S.forEach((sl,i)=>{if(pressAt(sl)){const t=sl.t+SETTINGS.sameTime*3,sc=scoresAt(t);let b=null,bs=-1e9;for(const[k,v]of sc)if(v>bs){bs=v;b=k}
         if(cur==null&&b!=null)cur=b;
         else if(b!=null&&b!==cur&&bs-sc.get(cur)>=TALLY.margin&&!bassUnder(sl,t)){
@@ -267,8 +274,8 @@ const chordRead=(()=>{
     /* how long each note rings: to its release, or while the sustain pedal holds it */
     {const P=(ped||[]).slice().sort((a,b)=>a[0]-b[0]),upAfter=t=>{let down=false,k=0;for(;k<P.length&&P[k][0]<=t;k++)down=!!P[k][1];if(!down)return t;for(;k<P.length;k++)if(!P[k][1])return P[k][0];return t+4000};
       for(const n of notes)n.ringTo=upAfter(n.pool?Math.max(n.end,n.pool.b):n.end);
-      {const big=[];let g=[];const flush=()=>{if(g.length>=3)big.push(g[0].t);for(const n of g)n.strike=g.length;g=[]};for(const n of notes){if(g.length&&n.t-g[g.length-1].t>SETTINGS.sameTime)flush();g.push(n)}flush();
-        for(const n of notes){if(n.strike<3){n.nextBig=null;continue}const nb=big.find(t=>t>n.t+SETTINGS.sameTime*3);n.nextBig=nb??null}}
+      {const big=[];let g=[];const flush=()=>{if(g.length>=TALLY.forgetAt)big.push(g[0].t);for(const n of g)n.strike=g.length;g=[]};for(const n of notes){if(g.length&&n.t-g[g.length-1].t>SETTINGS.sameTime)flush();g.push(n)}flush();
+        for(const n of notes){if(n.strike<TALLY.forgetAt){n.nextBig=null;continue}const nb=big.find(t=>t>n.t+SETTINGS.sameTime*3);n.nextBig=nb??null}}
       const starts=notes.map(n=>n.t);for(const n of notes){let lo=0,hi=starts.length;while(lo<hi){const m=(lo+hi)>>1;if(starts[m]<=n.ringTo)lo=m+1;else hi=m}n.nextPress=lo<starts.length?starts[lo]:null}}
     const TL=SETTINGS.boundary==="tally";ctx.tally=TL;const choose=()=>TL?tallyPath(S,notes,ctx):path(S,ctx);
     let S=slicesOf(notes);
