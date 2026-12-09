@@ -608,7 +608,7 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] The key shown on Home/Analysis fits the chords (ii V I in C reads C major even if the notes alone looked like G).
 
 ## 79. BACHI chord model (trial lane on the Analysis page)
-- [ ] Play a piece on Home, pause 8 s, open ⛶ Analysis: under the app's own "Chords" lane, a "BACHI" lane says it is loading the chord model (first time only, about 26 MB), then shows BACHI's chords (orange boxes).
+- [ ] Play a piece on Home, pause 8 s, open ⛶ Analysis: under the app's own "Chords" lane, a "BACHI" lane says it is loading the chord model (first time only, about 21 MB; it is read in the background when a piece ends), then shows BACHI's chords (orange boxes).
 - [ ] Tap a BACHI box: the chord in words (e.g. "G dominant 7th, B in the bass").
 - [ ] Open an older piece: its BACHI lane fills in too; reopening is instant (kept with the piece).
 - [ ] Compare the two lanes on your pieces and tell Claude which reads better where.
