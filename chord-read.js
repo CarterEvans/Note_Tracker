@@ -48,6 +48,8 @@ const chordRead=(()=>{
     skipRun:true,       /* inner notes of a scale run don't count toward chord points */
     extNeedsCore:true,  /* a 7th/6th/9th chord needs its root or 3rd sounding, not only remembered */
     skipPassing:false,  /* stepping-in-and-out notes shorter than a beat don't count either */
+    passWeight:1,       /* OFF (1) for now: at .5 or .25 it did not change the Mozart score (tools/score-mozart.js, 61% same root). Mozart study (2026-12-09): a note stepping in and out, off the strong beat, under half a beat, or a leap-in step-out
+                           note under a beat (appoggiatura shape), is a non-chord note only about half the time: it counts this much (1 = full) */
     reach:16            /* semitones one hand can span: a lowest note further than this below the top note is a separate bass (slash name) */
   };
   let PCN=["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];const FLAT=PCN,SHARP=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"],ASC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
@@ -86,7 +88,7 @@ const chordRead=(()=>{
     /* a note outside the chord: stepping in and out (1-2 semitones from the notes before and after in its hand) or not */
     for(const h of[0,1]){const G=groups[h];G.forEach((g,k)=>{for(const n of g.ns){const near=x=>x?Math.min(...x.ns.map(o=>Math.abs(o.midi-n.midi))):null;const a=near(G[k-1]),b=near(G[k+1]),st=d=>d!=null&&d>=1&&d<=2;
       /* the first or last note of a hand's line is judged on its one side */
-      n.step=(a!=null||b!=null)&&(a==null||st(a))&&(b==null||st(b));n.long=n.dur>=beatAt(n.t)*.95}})}
+      n.step=(a!=null||b!=null)&&(a==null||st(a))&&(b==null||st(b));n.long=n.dur>=beatAt(n.t)*.95;n.appo=a!=null&&a>2&&st(b)&&n.dur<beatAt(n.t)}})}
     /* a scale run: 3+ single notes in a row in one hand, each a step (1-2 semitones) the same way, each under a beat;
        its inner notes (not the first or last) are left out of the chord tally (Carter, 2026-12-09) */
     for(const h of[0,1]){const G=groups[h];let k=0;while(k<G.length){let j=k,dir=0;
@@ -174,6 +176,7 @@ const chordRead=(()=>{
       {const fd=Math.pow(.5,Math.max(0,t-n.t)/1000/TALLY.halfLife);if(t-n.ringTo<TALLY.bassAfter*beat&&fd>=TALLY.floor)out.bass.push({n,p:fd*Math.min(1,Math.max(TALLY.lenMin,(n.ringTo-n.t)/beat/TALLY.lenFull))})}
       if(t<n.ringTo)w=1;else{const mem=TALLY.afterRelease*beat,from=Math.max(n.ringTo,n.nextPress??Infinity);if(mem<=0||t>=from+mem)continue;w=t<=from?1:1-(t-from)/mem}
       w*=Math.pow(.5,Math.max(0,t-n.t)/1000/TALLY.halfLife);
+      if(TALLY.passWeight!==1&&(n.step&&n.dur<beat/2&&!(ctx.strong&&ctx.strong(n.t))||n.appo))w*=TALLY.passWeight;
       /* w = how much it is still sounding (decides missing tones, the bass, the candidates); p = w × its length, for its points */
       if(w>=TALLY.floor)out.push({n,w,mem:t>=n.ringTo,p:w*Math.min(1,Math.max(TALLY.lenMin,(n.ringTo-n.t)/beat/TALLY.lenFull))})}
     return out}
