@@ -50,13 +50,14 @@ const figures=(()=>{
     const scale=h.scale||(key!=null?(mode==="minor"?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).map(d=>(key+d)%12):null);
     return{beatAt,posAt,strong,bar,chordAt,chords,key,mode,scale,keyName:h.keyName||null,meter}}
   /* keys one hand strikes together: within SAME ms of the last one, at most SAME_SPAN after the first */
-  function eventsOf(notes,hand,ctx){const ns=notes.filter(n=>(n.left?1:0)===hand).sort((a,b)=>a.t-b.t||a.midi-b.midi),G=[];
-    for(const n of ns){const g=G[G.length-1];if(g&&n.t-g.last<=SET.SAME&&n.t-g.t<=SET.SAME_SPAN){g.ns.push(n);g.last=n.t}else G.push({t:n.t,last:n.t,ns:[n]})}
+  function eventsOf(notes,hand,ctx){if(window.rolled)rolled.mark(notes);const ns=notes.filter(n=>(n.left?1:0)===hand).sort((a,b)=>a.t-b.t||a.midi-b.midi),G=[];
+    /* a rolled chord (roll.js) is one event too */
+    for(const n of ns){const g=G[G.length-1];if(g&&(n.t-g.last<=SET.SAME&&n.t-g.t<=SET.SAME_SPAN||window.rolled&&rolled.same(g,n))){g.ns.push(n);g.last=n.t}else G.push({t:n.t,last:n.t,ns:[n]})}
     const sc=ctx.scale,key=ctx.key,rel=sc?sc.map(p=>mod(p-key,12)):null;
     /* scale steps on the piece's own ladder (7 per octave), null when the key isn't in the scale */
     const dIdx=m=>{if(!rel)return null;const r=m-key,o=Math.floor(r/12),k=rel.indexOf(mod(r,12));return k<0?null:o*7+k};
     const degOf=m=>{if(!sc)return null;const pc=mod(m,12),k=sc.indexOf(pc);if(k>=0)return String(k+1);const up=sc.indexOf(mod(pc+1,12)),dn=sc.indexOf(mod(pc-1,12));return up>=0&&!(dn===3)?"♭"+(up+1):dn>=0?"♯"+(dn+1):"?"};
-    const E=G.map(g=>{const ms=[...new Set(g.ns.map(n=>n.midi))].sort((a,b)=>a-b);return{t:Math.round(g.t),ms,main:hand?ms[0]:ms[ms.length-1],size:ms.length,dur:Math.round(Math.max(...g.ns.map(n=>n.dur||0))),v:Math.max(...g.ns.map(n=>n.v||0)),ns:g.ns,hand:hand?"L":"R"}});
+    const E=G.map(g=>{const ms=[...new Set(g.ns.map(n=>n.midi))].sort((a,b)=>a-b);return{t:Math.round(g.t),ms,main:hand?ms[0]:ms[ms.length-1],size:ms.length,dur:Math.round(Math.max(...g.ns.map(n=>n.dur||0))),v:Math.max(...g.ns.map(n=>n.v||0)),ns:g.ns,hand:hand?"L":"R",rolled:g.ns.length>1&&!!g.ns[0].roll&&g.ns.every(n=>n.roll===g.ns[0].roll)||undefined}});
     E.forEach((e,i)=>{const nx=E[i+1],pv=E[i-1];e.ioi=nx?nx.t-e.t:e.dur||ctx.beatAt(e.t);e.beat=ctx.beatAt(e.t);e.pos=ctx.posAt(e.t);e.strong=ctx.strong(e.t);e.bar=ctx.bar(e.t);e.chord=ctx.chordAt(e.t);
       e.fast=e.ioi<SET.FAST;e.val=e.fast?"fast":valOf(e.ioi/e.beat);e.place=e.fast?"fast":placeOf(mod(e.pos,1));e.rhy=e.fast?"fast":e.val+"@"+e.place;
       e.chordChange=!pv||(pv.chord&&pv.chord.i)!==(e.chord&&e.chord.i);
@@ -353,8 +354,8 @@ const figures=(()=>{
   const layerText=l=>[l.prog?"over "+l.prog:"",l.len,l.voicing?"voicing "+l.voicing:"",l.form,l.rhythm?"rhythm "+l.rhythm:"",l.key,l.hand==="R"?"right hand":l.hand==="L"?"left hand":""].filter(Boolean).join(" · ");
   const text=f=>{if(!f)return"";const F=f.figures||[];return["R","L"].map(h=>{const s=F.filter(x=>x.hand===h);return s.length?(h==="R"?"RH":"LH")+": "+s.slice(0,3).map(x=>x.form+" ×"+x.repeats).join(" → ")+(s.length>3?" …":""):""}).filter(Boolean).join(" · ")};
   /* what is kept with the piece */
-  /* FV: how figures are worded; a piece kept with older words is read again when opened (1 = inversion versions, 2026-12-09) */
-  const FV=1;
+  /* FV: how figures are worded; a piece kept with older words is read again when opened (1 = inversion versions, 2 = rolled chords + chords under the sustain pedal, 2026-12-09) */
+  const FV=2;
   const store=f=>f?{v:2,fv:FV,figs:f.figures,links:f.links,bg:f.background,R:(f.hands.R.stretches||[]),L:(f.hands.L.stretches||[])}:null;
   return{FV,analyse,familyOf,nameWords,shapeWords,NAMES,tree,treePaths,deliveryOf,rhythmWords,voicingWords,arpWords,versionsOf,typeWords,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
 })();

@@ -5,7 +5,7 @@
 const fs=require("fs"),path=require("path"),vm=require("vm");
 const ROOT=path.join(__dirname,".."),args=process.argv.slice(2),DIR=args[0]||"/tmp/corp/mozart_piano_sonatas";
 const win={console};win.window=win;vm.createContext(win);
-for(const f of["tonal-chord.js","chord-read.js"])vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),win,{filename:f});
+for(const f of["roll.js","tonal-chord.js","chord-read.js"])vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),win,{filename:f});
 const{chordRead}=win;
 args.forEach((a,i)=>{if(a==="--set"){const[k,v]=args[i+1].split("=");chordRead.TALLY[k]=v==="true"?true:v==="false"?false:+v}});
 const MAX=args.includes("--max")?+args[args.indexOf("--max")+1]:1e9;

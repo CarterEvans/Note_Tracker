@@ -612,3 +612,11 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Tap a BACHI box: the chord in words (e.g. "G dominant 7th, B in the bass").
 - [ ] Open an older piece: its BACHI lane fills in too; reopening is instant (kept with the piece).
 - [ ] Compare the two lanes on your pieces and tell Claude which reads better where.
+
+## 80. Rolled chords and chords under the sustain pedal
+- [ ] Hold a low G, then play the G an octave below within 800 ms while still holding the first: ⛶ Analysis shows one left-hand event (both Gs) and the piece list calls it "Octave … (rolled down)".
+- [ ] Let go of the first G before playing the second (pedal down is fine): two separate notes, no roll.
+- [ ] Roll a chord up slowly (C, E, G, C, each held, each under 800 ms after the last): one rolled block chord.
+- [ ] Play a melody over a held chord in the same hand: the melody notes stay melody (not a roll).
+- [ ] With the sustain pedal down, play a B minor broken chord, then a G bass: the Chords lane changes to G on the G bass (before this, notes pressed with the pedal down were left out and it stayed on Bm).
+- [ ] Older pieces read again when opened (the sheet's rhythm is unchanged: rolls only change the analysis, not the beat or the written notes).
