@@ -19,8 +19,8 @@ const texture=(()=>{
   const W_BEH={h:"struck together",p:"in parallel 3rds/6ths",o:"in octaves",t:"held",r:"repeated",b:"back and forth",s:"scale runs"};
   const mod=(a,b)=>((a%b)+b)%b;
   /* units: keys one hand strikes together (within SAME ms of the last, at most SAME_SPAN after the first) */
-  function unitsOf(notes){const out=[];for(const hand of[0,1]){const ns=notes.filter(n=>(n.left?1:0)===hand).sort((a,b)=>a.t-b.t||a.midi-b.midi);let g=null;
-      for(const n of ns){if(g&&n.t-g.last<=SET.SAME&&n.t-g.t<=SET.SAME_SPAN){g.ns.push(n);g.last=n.t}else{g={t:n.t,last:n.t,ns:[n],hand:hand?"L":"R"};out.push(g)}}}
+  function unitsOf(notes){if(window.rolled)rolled.mark(notes);const out=[];for(const hand of[0,1]){const ns=notes.filter(n=>(n.left?1:0)===hand).sort((a,b)=>a.t-b.t||a.midi-b.midi);let g=null;
+      for(const n of ns){if(g&&(n.t-g.last<=SET.SAME&&n.t-g.t<=SET.SAME_SPAN||window.rolled&&rolled.same(g,n))){g.ns.push(n);g.last=n.t}else{g={t:n.t,last:n.t,ns:[n],hand:hand?"L":"R"};out.push(g)}}}
     for(const u of out){u.ms=[...new Set(u.ns.map(n=>n.midi))].sort((a,b)=>a-b);u.hi=u.ms[u.ms.length-1];u.lo=u.ms[0];u.mid=(u.hi+u.lo)/2;u.end=u.t+Math.max(1,...u.ns.map(n=>n.dur||0))}
     return out.sort((a,b)=>a.t-b.t||b.hi-a.hi)}
   /* ---- layers by register ---- */

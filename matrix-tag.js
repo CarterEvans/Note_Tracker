@@ -86,7 +86,7 @@ const matrixTag=(()=>{
   /* groups of keys struck together (within 60 ms), from notes {t, midi, left, dur} */
   /* keys struck together: each within 60 ms of the one before (40 until 2026-12-09) and the whole chord within 150 ms (a chord is often
      played slightly rolled: Carter's P-225 chords spread over 50-110 ms) */
-  function groupsOf(notes){const g=[];for(const n of[...notes].sort((a,b)=>a.t-b.t)){const x=g[g.length-1];if(x&&n.t-x.last<60&&n.t-x.t<150){x.ns.push(n);x.last=n.t}else g.push({t:n.t,last:n.t,ns:[n]})}
+  function groupsOf(notes){if(window.rolled)rolled.mark(notes);/* a rolled chord (roll.js) is one group too */const g=[];for(const n of[...notes].sort((a,b)=>a.t-b.t)){const x=g[g.length-1];if(x&&(n.t-x.last<60&&n.t-x.t<150||window.rolled&&rolled.same(x,n))){x.ns.push(n);x.last=n.t}else g.push({t:n.t,last:n.t,ns:[n]})}
     g.forEach(x=>x.ns.sort((a,b)=>a.midi-b.midi));return g}
   /* cuts the music where the harmony changes: a group joins the stretch while one chord still explains it all; a full
      chord with another root, or a long pause, starts a new one */

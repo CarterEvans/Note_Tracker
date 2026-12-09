@@ -30,7 +30,9 @@ const pieces=(()=>{
     hand:ev[0].hand,chord:c?c.name:null,notes:ev.map(e=>e.ms.length>1?e.ms:e.main),rhythm:ev.map(e=>e.val).join(" "),pos:ev[0].pos,set,words}}
 
   /* keys struck together */
-  function blockPiece(e){const c=chordOf([e]),ms=e.ms;
+  /* a rolled chord (roll.js) is one block too, its name says rolled and which way */
+  function blockPiece(e){const c=chordOf([e]),ms=e.ms,ro=e.rolled?" (rolled "+(e.ns&&e.ns[0].roll?e.ns[0].roll.dir:"up")+")":"",p=blockPiece0(e,c,ms);if(ro){p.words+=ro;p.set.rolled=e.ns&&e.ns[0].roll?e.ns[0].roll.dir:"up"}return p}
+  function blockPiece0(e,c,ms){
     if(ms.length===2&&ms[1]-ms[0]===12){const d=degOf(ms[0],c);return make("octave",[e],{deg:d},"Octave on the "+dw(d))}
     if(ms.every(m=>(m-ms[0])%12===0)){const d=degOf(ms[0],c);return make("octave",[e],{deg:d,octaves:ms.length},ms.length+" octaves on the "+dw(d))}
     const degs=ms.map(m=>degOf(m,c)),bot=degs[0],inv={"1":"root position","3":"1st inversion","5":"2nd inversion","7":"3rd inversion"}[bot];
