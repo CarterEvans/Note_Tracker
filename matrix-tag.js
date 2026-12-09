@@ -794,7 +794,7 @@ const matrixTag=(()=>{
     function render(){const a=el();if(a.hidden)return;const list=ready();let p=list.find(x=>x.id===sel)||list[list.length-1];
       const head=`<div class="anHead"><h2>Piece analysis</h2>${list.length?`<select class="anPick">${list.slice(-20).reverse().map(x=>`<option value="${x.id}"${p&&x.id===p.id?" selected":""}>${new Date(x.d).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} · ${x.notes.length} notes${x.s==="mypat"?" · Known figures":x.s==="xml"?" · 📄 "+esc(x.name||"written music")+(x.cut?" (first 3000 of "+x.cut+")":""):""}</option>`).join("")}</select>`:""}<button type="button" class="anClose" title="Back to Home">✕ Close</button></div>`;
       if(!p){a.innerHTML=head+`<p class="fpNone">Play something on Home, then pause for 8 seconds: the piece shows up here with its chords and patterns of play under the sheet.</p>`;wire(a);return}
-      sel=p.id;if(!p.time||!p.harmony||!p.figures||(window.texture&&!p.texture)||p.v!==VERSION||(window.figures&&p.figures.v!==2)||(window.chordRead&&p.harmony.v!==2)){reread(p.id);p=passes().find(x=>x.id===sel)||p}
+      sel=p.id;if(!p.time||!p.harmony||!p.figures||(window.texture&&!p.texture)||p.v!==VERSION||(window.figures&&(p.figures.v!==2||figures.FV&&p.figures.fv!==figures.FV))||(window.chordRead&&p.harmony.v!==2)){reread(p.id);p=passes().find(x=>x.id===sel)||p}
       const t=p.time,sh=t&&window.timeRead&&window.sheetRender?timeRead.sheet(passNotes(p),p.ped||[],t):null,h=p.harmony,f=p.figures;
       const sum=[t&&window.timeRead?"<b>Time:</b> "+esc(timeRead.text(t)):"",h&&h.chords&&h.chords.length?"<b>Lead sheet:</b> "+esc(h.lead)+(h.prog?"<br><b>Progression:</b> "+esc(h.prog):""):"",
         f&&(f.R.length||f.L.length)?"<b>Patterns of play:</b> "+(f.figs?esc(f.figs.length+" figure"+(f.figs.length>1?"s":"")+" (below the sheet)"):["R","L"].map(k=>f[k].length?(k==="R"?"RH ":"LH ")+esc(f[k].map(x=>x.name||x.cell.chrom).join(" → ")):"").filter(Boolean).join(" · ")):""].filter(Boolean).join("<br>");
@@ -803,13 +803,13 @@ const matrixTag=(()=>{
         (h&&h.chords&&h.chords.length?`<details><summary>Every chord in a list</summary>${h.chords.map(c=>`<div style="margin:2px 0">${chordInfo(c)}</div>`).join("")}</details>`:"")+
         (f&&(f.R.length||f.L.length)?`<details><summary>Every pattern in a list</summary>${["R","L"].flatMap(k=>f[k].map(x=>`<div style="margin:2px 0">${figInfo(k,x)}</div>`)).join("")}</details>`:"");
       wire(a);if(!sh)return;const svg=a.querySelector(".anSheet svg");sh.svg=svg;sh.view=a.querySelector(".anSheet");
-      if(f&&f.figs)f.figs.forEach(x=>{const c=a.querySelector("#anFig"+x.id+" .anMini");if(c)try{mini(c,p,x)}catch(e){console.warn("figure notation",e);c.textContent=""}});
+      lastP=p;lastFigs=f;if(f&&f.figs)f.figs.forEach(x=>{const c=a.querySelector("#anFig"+x.id+" .anMini");if(c)try{mini(c,p,x)}catch(e){console.warn("figure notation",e);c.textContent=""}});
       try{sheetRender(sh);const info=lanes(sh,p,svg),box=a.querySelector(".anInfo");
         svg.querySelectorAll(".anBox").forEach(g=>g.onclick=()=>{svg.querySelectorAll(".anBox.on").forEach(x=>x.classList.remove("on"));g.classList.add("on");box.innerHTML=info[+g.dataset.k]})}
       catch(e){console.warn("piece analysis",e);a.querySelector(".anSheet").textContent="The sheet couldn't be drawn."}}
     /* the figure tree (Carter, 2026-12-09): chord progression › chords › chord type › voicing › delivery › rhythm, scale runs,
        lines; or delivery first. A figure over several chords shows under its progression and under each chord. */
-    let treeView="chord";
+    let treeView="chord",lastP=null,lastFigs=null;
     function figTree(f){if(!window.figures||!figures.tree||!f.figs.some(x=>x.over||x.chordsUnder))return"";const root=figures.tree(f.figs,treeView);
       const leaf=ids=>ids.map(i=>`<a href="#anFig${i}" style="color:#8ab">Figure ${i+1}</a>`).join(", ");
       const node=(n,d)=>`<details class="anTreeN"${d<2?" open":""} style="margin-left:${d?14:0}px"><summary>${esc(n.name)} <span style="color:#888">(${n.n})</span>${n.figs.length?" · "+leaf(n.figs):""}</summary>${n.kids.map(k=>node(k,d+1)).join("")}</details>`;
@@ -817,10 +817,26 @@ const matrixTag=(()=>{
     /* a figure's card: one cycle written out (with its rhythm), ×N, its layers, parts and the figures it shares layers with */
     function figCard(x,f){const links=(f.links||[]).filter(l=>l.a===x.id||l.b===x.id).map(l=>{const o=l.a===x.id?l.b:l.a;return`<a href="#anFig${o}" style="color:#8ab">Figure ${o+1}</a> (same ${esc(l.shared.map(k=>({prog:"progression",len:"chord length",voicing:"voicing",form:"form",rhythm:"rhythm"})[k]||k).join(", "))})`});
       return`<div class="anFig" id="anFig${x.id}"><div class="anFigT"><b>Figure ${x.id+1}</b> · <b>${esc(window.figures&&figures.nameWords?figures.nameWords(x):"")}</b> <span style="color:#889;font-size:.85em">${esc(x.family||(window.figures&&figures.familyOf?figures.familyOf(x).label:x.form||""))}</span> · ${x.hand==="R"?"right hand":"left hand"} · <b>×${x.repeats}</b>${x.known?` · known figure: <i>${esc(x.known.name)}</i>`:""}${x.odd&&x.odd.length?` · <span style="color:#ff8a8a">${x.odd.length} odd note${x.odd.length>1?"s":""} (?)</span>`:""}</div>
-        <div class="anMini"></div><div class="anFigL">${esc(window.figures?figures.layerText(x.layers||{}):"")}</div>${(()=>{const v=window.figures&&figures.versionsOf?figures.versionsOf(x):[];return v.length?`<div class="anFigC">version${v.length>1?"s":""}: ${v.map(q=>esc(q.label)+" <b>×"+q.n+"</b>").join(" · ")}</div>`:""})()}${x.tex&&window.texture?`<div class="anFigC">texture: <b>${esc(texture.label(x.tex.whole))}</b> = ${esc(texture.words(x.tex.whole))} · this hand: ${esc(texture.label(x.tex[x.hand]))}</div>`:""}<div class="anFigC">cell ${esc(x.cell.chrom)}${x.cell.slots?" · chord slots "+esc(x.cell.slots):""} · rhythm ${esc(x.cell.rhythm)} · found by ${esc((x.read||"").split("|").map(k=>window.figures&&(figures.P_NAME[k]||figures.R_NAME[k])||k).join(" + "))}${x.chance&&x.chance.p!=null?" · chance p = "+(x.chance.p<.001?"<0.001":x.chance.p.toFixed(3)):x.known?" · known, no chance test":""}</div>
+        <div class="anMini"></div>${(()=>{const f0=swapOf(x);if(!f0)return"";const W={"1":"root","3":"3rd","5":"5th","7":"7th"},n=/7th|9th/.test((x.over[0].type||""))?4:3;
+          return`<div class="anFigC anSwap" data-fig="${x.id}">Swap the arpeggio to start on the: ${ORDER.slice(0,n).map(d=>`<button type="button" data-to="${d}" aria-pressed="${d===f0}">${W[d]}${d===f0?" (as played)":""}</button>`).join(" ")}</div>`})()}<div class="anFigL">${esc(window.figures?figures.layerText(x.layers||{}):"")}</div>${(()=>{const v=window.figures&&figures.versionsOf?figures.versionsOf(x):[];return v.length?`<div class="anFigC">version${v.length>1?"s":""}: ${v.map(q=>esc(q.label)+" <b>×"+q.n+"</b>").join(" · ")}</div>`:""})()}${x.tex&&window.texture?`<div class="anFigC">texture: <b>${esc(texture.label(x.tex.whole))}</b> = ${esc(texture.words(x.tex.whole))} · this hand: ${esc(texture.label(x.tex[x.hand]))}</div>`:""}<div class="anFigC">cell ${esc(x.cell.chrom)}${x.cell.slots?" · chord slots "+esc(x.cell.slots):""} · rhythm ${esc(x.cell.rhythm)} · found by ${esc((x.read||"").split("|").map(k=>window.figures&&(figures.P_NAME[k]||figures.R_NAME[k])||k).join(" + "))}${x.chance&&x.chance.p!=null?" · chance p = "+(x.chance.p<.001?"<0.001":x.chance.p.toFixed(3)):x.known?" · known, no chance test":""}</div>
         ${x.parts&&x.parts.length?`<div class="anFigC">parts: ${x.parts.map(q=>esc(q.label)).join(", ")}</div>`:""}${links.length?`<div class="anFigC">linked: ${links.join(", ")}</div>`:""}</div>`}
     /* one cycle on a small staff: the hand's notes in the cycle, written from the start of its bar; parts as brackets */
-    function mini(el,p,x){const a=p.time;if(!a||!a.beats||!window.timeRead||!window.sheetRender)return;const ns=passNotes(p).filter(n=>(n.left?"L":"R")===x.hand&&n.t>=x.cyc.from-30&&n.t<x.cyc.to-30);if(!ns.length)return;
+    /* the cycle's arpeggio moved to start on another chord tone (Carter, 2026-12-09: swap a 2nd-inversion arpeggio for a 1st):
+       the bass stays, every note keeps its time and length, the notes above the bass take the chord tones in order from the
+       chosen one, just above the bass, going the way the arpeggio went. from = the chord tone it starts on now ("5"), to = wanted */
+    const DEGN={root:"1","3rd":"3","5th":"5","7th":"7"},ORDER=["1","3","5","7"];
+    function swapOf(x){const o=x.over&&x.over[0];const m=o&&/in the bass, arpeggio from the (root|3rd|5th|7th)/.exec(o.vo||"");return m?DEGN[m[1]]:null}
+    function revoice(ns,from,to){const G=[];for(const n of[...ns].sort((a,b)=>a.t-b.t)){const g=G[G.length-1];if(g&&n.t-g.t<=60)g.ns.push(n);else G.push({t:n.t,ns:[n]})}
+      const lo=Math.min(...ns.map(n=>n.midi)),bass=G.find(g=>g.ns.some(n=>n.midi===lo)),up=G.filter(g=>g!==bass);if(up.length<2||up.some(g=>g.ns.length>1))return null;
+      const rising=up[1].ns[0].midi>up[0].ns[0].midi,asc=[...up].map(g=>g.ns[0].midi).sort((a,b)=>a-b);
+      /* the chord tones above the bass in chord order, starting from the one the arpeggio starts on now */
+      const pcs=[...new Set(asc.map(m=>m%12))],degs=ORDER.slice(0,pcs.length),k0=degs.indexOf(from);if(k0<0)return null;
+      const degOfPc={};pcs.forEach((pc,i)=>degOfPc[pc]=degs[(k0+i)%degs.length]);const pcOf=d=>+Object.keys(degOfPc).find(pc=>degOfPc[pc]===d);
+      const k1=degs.indexOf(to);if(k1<0||isNaN(pcOf(to)))return null;const top=Math.max(...bass.ns.map(n=>n.midi));
+      let m=top+1;while(m%12!==pcOf(to))m++;const notes=[m];for(let i=1;i<asc.length;i++){let q=notes[i-1]+1;const want=pcOf(degs[(k1+i)%degs.length]);while(q%12!==want)q++;notes.push(q)}
+      const seq=rising?notes:notes.reverse();const out=bass.ns.map(n=>({...n}));up.forEach((g,i)=>out.push({...g.ns[0],midi:seq[i]}));return out.sort((a,b)=>a.t-b.t)}
+    function mini(el,p,x,swapTo){const a=p.time;if(!a||!a.beats||!window.timeRead||!window.sheetRender)return;let ns=passNotes(p).filter(n=>(n.left?"L":"R")===x.hand&&n.t>=x.cyc.from-30&&n.t<x.cyc.to-30);if(!ns.length)return;
+      if(swapTo){const r=revoice(ns,swapOf(x),swapTo);if(r)ns=r}
       const B=a.beats;let k=0;while(k+1<B.length&&B[k+1]<=x.cyc.from+30)k++;const m=a.meter||4,k0=Math.max(0,k-(((k-(a.pickup||0))%m)+m)%m);
       const a2={...a,beats:B.slice(k0),pickup:0},sh=timeRead.sheet(ns.map(n=>({...n,dur:Math.min(n.dur||0,x.cyc.to-n.t)})),[],a2);if(!sh)return;
       el.innerHTML="<svg></svg>";sh.svg=el.querySelector("svg");sh.view=el;sheetRender(sh);
@@ -828,7 +844,9 @@ const matrixTag=(()=>{
       for(const q of x.parts||[]){const x1=sh.at(sh.T(q.from)),x2=sh.at(sh.T(q.to)),yy=vb[1]+14;o+=`<path d="M${x1} ${yy+8} V${yy} H${x2} V${yy+8}" fill="none" stroke="#7c3aed" stroke-width="2"/><text x="${(x1+x2)/2}" y="${yy-3}" font-size="12" text-anchor="middle" fill="#7c3aed">${esc(q.label)}</text>`}
       if(o){const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.innerHTML=o;sh.svg.appendChild(g)}
       const W=+sh.svg.getAttribute("width");sh.svg.style.maxWidth="100%";if(W>700)sh.svg.setAttribute("width",700)}
-    function wire(a){const c=a.querySelector(".anClose");if(c)c.onclick=close;a.querySelectorAll(".anTreeV").forEach(b=>b.onclick=()=>{treeView=b.dataset.v;render()});const s=a.querySelector(".anPick");if(s)s.onchange=()=>{sel=s.value;picked=s.selectedIndex>0;render()}}
+    function wire(a){const c=a.querySelector(".anClose");if(c)c.onclick=close;
+      a.querySelectorAll(".anSwap button").forEach(b=>b.onclick=()=>{const box=b.parentNode,id=+box.dataset.fig,f=lastFigs&&lastFigs.figs.find(y=>y.id===id),mc=a.querySelector("#anFig"+id+" .anMini");if(!f||!mc||!lastP)return;
+        box.querySelectorAll("button").forEach(y=>y.setAttribute("aria-pressed",String(y===b)));try{mini(mc,lastP,f,b.dataset.to===swapOf(f)?null:b.dataset.to)}catch(e){console.warn("swap",e)}});a.querySelectorAll(".anTreeV").forEach(b=>b.onclick=()=>{treeView=b.dataset.v;render()});const s=a.querySelector(".anPick");if(s)s.onchange=()=>{sel=s.value;picked=s.selectedIndex>0;render()}}
     function onKey(e){if(e.key==="Escape")close()}
     function open(id){sel=id||null;picked=!!id;const a=el();a.hidden=false;document.body.style.overflow="hidden";addEventListener("keydown",onKey);render()}
     function close(){const a=el();a.hidden=true;document.body.style.overflow="";removeEventListener("keydown",onKey)}
