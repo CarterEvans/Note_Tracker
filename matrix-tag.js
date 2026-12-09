@@ -786,6 +786,10 @@ const matrixTag=(()=>{
             `<text x="${x1+4}" y="${y+18}" font-size="13" font-weight="700" fill="#222">${esc(cut(txt(it.x)))}</text><text x="${x1+4}" y="${y+32}" font-size="11" fill="#444">${esc(cut(sub(it.x)))}</text></g>`});y+=LH+4};
       const h=p.harmony,f=p.figures;
       lane("Chords",(h&&h.chords||[]).map(c=>({a:c.t,b:c.e,x:c})),c=>c.kind==="passing"?"#fdf3d8":c.kind==="movement"?"#e9f5e9":"#e4ecff",c=>c.name,c=>[c.rn,c.kind&&c.kind!=="main"?c.kind:""].filter(Boolean).join(" · "),chordInfo);
+      /* BACHI (trained model, trial, 2026-12-09): its own chord lane under ours */
+      if(window.bachi){const bk=bachiKey(p),b=p.bachi&&p.bachi.k===bk?p.bachi:null;
+        if(b)lane("BACHI",b.chords.map(c=>({a:c.t,b:c.e,x:c})),"#ffe9d6",c=>c.name,c=>c.words.replace(/^\S+ /,""),c=>`<b>${esc(c.name)}</b> · ${esc(c.words)} <small>(BACHI, a trained chord model: trial)</small>`);
+        else{o+=`<text x="8" y="${y+16}" font-size="12" fill="#555" font-weight="700">BACHI</text><text x="104" y="${y+22}" font-size="12" fill="#999" font-style="italic">${esc(bachiNote())}</text>`;y+=40+4}}
       const figNo=x=>x.fig!=null?"Figure "+(x.fig+1):"";
       for(const hd of["R","L"])lane(hd==="R"?"Right hand":"Left hand",(f&&f[hd]||[]).map(x=>({a:x.from,b:x.to,x})),hd==="R"?"#f3e8ff":"#e2f6f3",x=>x.fig!=null?figNo(x)+" · "+(x.family||(window.figures&&figures.familyOf?figures.familyOf(x).label:x.form||"")):x.name||x.cell.chrom,x=>"×"+x.repeats+(x.odd&&x.odd.length?" · "+x.odd.length+" odd (?)":"")+(x.known?" · known":""),x=>figInfo(hd,x)+(x.fig!=null?` <a href="#anFig${x.fig}" style="color:#8ab">see ${figNo(x)}</a>`:""));
       /* an odd note inside a figure: "?" over its spot in the lane */
@@ -798,11 +802,11 @@ const matrixTag=(()=>{
       const head=`<div class="anHead"><h2>Piece analysis</h2>${list.length?`<select class="anPick">${list.slice(-20).reverse().map(x=>`<option value="${x.id}"${p&&x.id===p.id?" selected":""}>${new Date(x.d).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} · ${x.notes.length} notes${x.s==="mypat"?" · Known figures":x.s==="xml"?" · 📄 "+esc(x.name||"written music")+(x.cut?" (first 3000 of "+x.cut+")":""):""}</option>`).join("")}</select>`:""}<button type="button" class="anClose" title="Back to Home">✕ Close</button></div>`;
       if(!p){a.innerHTML=head+`<p class="fpNone">Play something on Home, then pause for 8 seconds: the piece shows up here with its chords and patterns of play under the sheet.</p>`;wire(a);return}
       sel=p.id;if(!p.time||!p.harmony||!p.figures||(window.texture&&!p.texture)||p.v!==VERSION||(window.figures&&(p.figures.v!==2||figures.FV&&p.figures.fv!==figures.FV))||(window.pieces&&(!p.pieces||p.pieces.v!==pieces.V))||(window.chordRead&&p.harmony.v!==2)){reread(p.id);p=passes().find(x=>x.id===sel)||p}
-      const t=p.time,sh=t&&window.timeRead&&window.sheetRender?timeRead.sheet(passNotes(p),p.ped||[],t):null,h=p.harmony,f=p.figures;
+      bachiRun(p);const t=p.time,sh=t&&window.timeRead&&window.sheetRender?timeRead.sheet(passNotes(p),p.ped||[],t):null,h=p.harmony,f=p.figures;
       const sum=[t&&window.timeRead?"<b>Time:</b> "+esc(timeRead.text(t)):"",h&&h.chords&&h.chords.length?"<b>Lead sheet:</b> "+esc(h.lead)+(h.prog?"<br><b>Progression:</b> "+esc(h.prog):""):"",
         f&&(f.R.length||f.L.length)?"<b>Patterns of play:</b> "+(f.figs?esc(f.figs.length+" figure"+(f.figs.length>1?"s":"")+" (below the sheet)"):["R","L"].map(k=>f[k].length?(k==="R"?"RH ":"LH ")+esc(f[k].map(x=>x.name||x.cell.chrom).join(" → ")):"").filter(Boolean).join(" · ")):""].filter(Boolean).join("<br>");
       a.innerHTML=head+`<div class="anSum">${sum||"Nothing read yet."}</div>`+(sh?`<div class="anSheet"><svg></svg></div>`:`<p class="fpNone">The sheet needs a few beats of steady playing to be drawn.</p>`)+
-        `<div class="anInfo">Tap a box under the sheet for everything the app read there.</div>`+(f&&f.figs&&f.figs.length?`<h3 class="anFigH">Figures</h3>${figTree(f)}<div class="anFigs">${f.figs.map(x=>figCard(x,f)).join("")}</div>`:"")+`${piecesList(p)}<div class="anKey">Chords: blue = main chord, yellow = passing chord, green = movement within the chord. Purple = right-hand pattern, teal = left-hand pattern. A pattern box spans every note of it.</div>`+
+        `<div class="anInfo">Tap a box under the sheet for everything the app read there.</div>`+(f&&f.figs&&f.figs.length?`<h3 class="anFigH">Figures</h3>${figTree(f)}<div class="anFigs">${f.figs.map(x=>figCard(x,f)).join("")}</div>`:"")+`${piecesList(p)}<div class="anKey">Chords: blue = main chord, yellow = passing chord, green = movement within the chord. Orange (BACHI) = what a trained chord model reads, for comparing (trial). Purple = right-hand pattern, teal = left-hand pattern. A pattern box spans every note of it.</div>`+
         (h&&h.chords&&h.chords.length?`<details><summary>Every chord in a list</summary>${h.chords.map(c=>`<div style="margin:2px 0">${chordInfo(c)}</div>`).join("")}</details>`:"")+
         (f&&(f.R.length||f.L.length)?`<details><summary>Every pattern in a list</summary>${["R","L"].flatMap(k=>f[k].map(x=>`<div style="margin:2px 0">${figInfo(k,x)}</div>`)).join("")}</details>`:"");
       wire(a);if(!sh)return;const svg=a.querySelector(".anSheet svg");sh.svg=svg;sh.view=a.querySelector(".anSheet");
@@ -818,6 +822,13 @@ const matrixTag=(()=>{
     /* the figure tree (Carter, 2026-12-09): chord progression › chords › chord type › voicing › delivery › rhythm, scale runs,
        lines; or delivery first. A figure over several chords shows under its progression and under each chord. */
     let treeView="chord",lastP=null,lastFigs=null;
+    /* BACHI runs once per piece (and again when its beat reading changes); the model loads the first time (about 26 MB) */
+    const bachiBusy={},bachiErr={},bachiDone={};
+    function bachiKey(p){const t=p.time||{};return(window.bachi?bachi.V:0)+":"+(t.sig||t.meter||"")+":"+(t.bpm||"")+":"+(t.beats?t.beats.length:0)+":"+p.notes.length}
+    function bachiNote(){if(bachiErr.msg)return"couldn't run: "+bachiErr.msg;return window.bachi&&bachi.state==="ready"?"reading the chords…":"loading the chord model (about 26 MB, first time only)…"}
+    function bachiRun(p){if(!window.bachi||!p.time||bachiBusy[p.id]||bachiErr.msg)return;const k=bachiKey(p);if(p.bachi&&p.bachi.k===k||bachiDone[p.id]===k)return;bachiBusy[p.id]=1;bachiDone[p.id]=k;
+      bachi.analyse(passNotes(p),p.time).then(r=>{const q=passes().find(x=>x.id===p.id);if(q){q.bachi={k,v:r.v,ms:r.ms,chords:r.chords.map(c=>({t:c.t,e:c.e,name:c.name,words:c.words,rootPc:c.rootPc,bassPc:c.bassPc,quality:c.quality}))};savePass(q)}},
+        e=>{bachiErr.msg=String(e&&e.message||e).slice(0,120);console.info("BACHI chord model not available:",String(e&&e.message||e))}).finally(()=>{delete bachiBusy[p.id];if(sel===p.id)render()})}
     function figTree(f){if(!window.figures||!figures.tree||!f.figs.some(x=>x.over||x.chordsUnder))return"";const root=figures.tree(f.figs,treeView);
       const leaf=ids=>ids.map(i=>`<a href="#anFig${i}" style="color:#8ab">Figure ${i+1}</a>`).join(", ");
       const node=(n,d)=>`<details class="anTreeN"${d<2?" open":""} style="margin-left:${d?14:0}px"><summary>${esc(n.name)} <span style="color:#888">(${n.n})</span>${n.figs.length?" · "+leaf(n.figs):""}</summary>${n.kids.map(k=>node(k,d+1)).join("")}</details>`;
