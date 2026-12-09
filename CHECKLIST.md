@@ -592,3 +592,9 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Block chords in both hands (e.g. RH 4-note chords, LH root octaves) read like "H4ht/S2ot"; a held LH chord under an octave melody reads "M2o/HS3ht".
 - [ ] A scale run alone reads "M1s", a trill "M1b"; a bar that changes halfway shows both halves with " , ".
 - [ ] Each figure card has a "texture:" line (whole texture over the figure, and that hand's own).
+
+## 77. Pieces: each hand cut into small figures (figures as slots, part 1)
+- [ ] Play LH octave + arpeggio (any inversion) under RH chords, pause 8 s, open ⛶ Analysis: under the figures, "Pieces" lists each hand row by row (bar.beat, chord, piece, rhythm).
+- [ ] Each octave reads "Octave on the root"; each arpeggio "Arpeggio up from the 5th/3rd/root, 3 notes" with its rhythm ("quarter ×3").
+- [ ] An Alberti bass reads one "Alberti (root, 3rd, 5th)" per chord; a scale run "Scale run up/down"; a melody shows as "Line" pieces.
+- [ ] Older pieces opened on the Analysis page get their Pieces list too (read again on open).

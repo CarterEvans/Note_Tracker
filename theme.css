@@ -77,3 +77,4 @@ button.house svg{display:block}
 #homeStatus .full{display:none;position:absolute;right:0;top:calc(100% + 10px);width:min(360px,80vw);white-space:normal;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;color:var(--text);font-size:13px;line-height:1.45;box-shadow:0 14px 40px #0009;z-index:6;text-align:left}
 #homeStatus.more:hover .full,#homeStatus.open .full{display:block}
 #homeStatus.more{cursor:help}
+.anPcs td{padding:1px 12px 1px 0;vertical-align:top}
