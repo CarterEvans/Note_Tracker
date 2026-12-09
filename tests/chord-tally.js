@@ -38,4 +38,9 @@ want("D under a held Cmaj7",names(A([...blk(0,[60,64,67,71],2000),N(0,48,1000),N
 /* a scale run's middle notes don't count toward chords (Carter, 2026-12-09) */
 want("C Alberti + a 16th run up and down = C",names(A([[48,0],[55,250],[52,500],[55,750],[48,1000],[55,1250],[52,1500],[55,1750]].map(([m,t])=>N(t,m,250,1)).concat([72,74,76,77,79,81,83,84,83,81,79,77,76,74,72,71].map((m,i)=>N(i*125,m,125))).sort((a,b)=>a.t-b.t),4)),["C"]);
 want("held C bass + a scale down = C",names(A([N(0,48,2000,1),...[72,71,69,67,65,64,62,60].map((m,i)=>N(i*250,m,250))],4)),["C"]);
+/* a turn (C D C) inside a bar and an Alberti bass changing chord on beat 3: bar 2 = G over D then C on beat 3, bar 3 = F over C
+   then C; no sus or add-9 names from passing or remembered notes (2026-12-09) */
+{const ns=[[0,72,1000],[1000,76,500],[1500,79,500],[2000,71,750],[2750,72,125],[2875,74,125],[3000,72,500],[4000,81,1000],[5000,79,500],[5500,84,500]].map(([t,m,d])=>N(t,m,d));
+ [60,67,64,67,60,67,64,67,62,67,65,67,60,67,64,67,60,69,65,69,60,67,64,67].forEach((m,j)=>ns.push(N(j*250,m,250,1)));ns.sort((a,b)=>a.t-b.t);
+ const h=A(ns,12);want("turn + Alberti, 3 bars",names(h),["C","G/D","C","F/C","C"]);want("…changing on beat 3",starts(h).slice(2).map(t=>Math.round(t)),[3000,4000,5000])}
 console.log(JSON.stringify({fails},null,1));process.exit(fails.length?1:0);

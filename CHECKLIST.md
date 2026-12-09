@@ -567,3 +567,7 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Hold a C chord (or C bass) and play a fast scale up and down over it: one C, no sus/add chords.
 - [ ] Play C for a bar, then B with a D bass: the second bar reads G/D, not part of a Cmaj9.
 - [ ] Real 7th chords struck together (Cmaj7, G7) still read as 7th chords.
+
+## 72. Chord changes inside a bar (turns, Alberti changing on beat 3)
+- [ ] C for a bar, then B with a quick C-D-C turn over a G Alberti (D G F G), then C on beat 3: reads C | G/D, C. No "Gsus4" or "Em".
+- [ ] F over C for 2 beats then C: reads F/C, C, without "add 9" or "6".
