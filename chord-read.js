@@ -180,9 +180,9 @@ const chordRead=(()=>{
   const TRIADS=[[0,4,7],[0,3,7],[0,3,6],[0,4,8]],fullTriad=here=>{for(let r=0;r<12;r++)if(here[r])for(const T of TRIADS)if(T.every(d=>here[(r+d)%12]))return true;return false};
   function tallyScore(k,items,ctx,parts){const{root,ty}=keyOf(k),tones=tonesOf(root,ty);let s=0;const add=(name,v)=>{if(!v)return;s+=v;if(parts)parts[name]=(parts[name]||0)+v};
     const pw=new Array(12).fill(0);for(const{n,w}of items)pw[n.midi%12]+=w;
-    /* a 7th/6th/9th chord needs its root or 3rd actually sounding, not only remembered (else C + the next bar's B D = Cmaj9) */
+    /* a 7th/6th/9th chord needs its root or 3rd actually sounding, not only remembered, when its 7th/6th/9th is what's sounding (else C + the next bar's B D = Cmaj9) */
     if(TALLY.extNeedsCore&&ty.tones.some(tt=>tt.job==="need")){const firm=new Set(items.filter(x=>!x.mem&&x.w>=TALLY.present).map(x=>x.n.midi%12));const ri=ty.tones.findIndex(tt=>tt.job==="root"),ti=ty.tones.findIndex(tt=>tt.job==="third");
-      if(!(ri>=0&&firm.has(tones[ri]))&&!(ti>=0&&firm.has(tones[ti])))add("7th/9th chord with no root or 3rd sounding",-20)}
+      const extNow=ty.tones.some((tt,j)=>tt.job==="need"&&firm.has(tones[j]));if(extNow&&!(ri>=0&&firm.has(tones[ri]))&&!(ti>=0&&firm.has(tones[ti])))add("7th/9th chord with no root or 3rd sounding",-20)}
     /* a released note still in mind only helps the chords it belongs to: it never counts against one */
     for(const{n,p,mem}of items){if(tones.includes(n.midi%12))add("notes in the chord",POINTS.inChord*p);else if(!mem)add(n.step&&!n.long&&!n.pool?"passing notes":"notes outside the chord",(n.step&&!n.long&&!n.pool?POINTS.passNote:POINTS.otherNote)*p)}
     const here=pw.map(x=>x>=TALLY.present);if(here.filter(Boolean).length>=2)ty.tones.forEach((tt,j)=>{if(here[tones[j]])return;if(tt.job==="root")add("missing root",POINTS.missingRoot);else if(tt.job==="third")add("missing 3rd",POINTS.missing3);else if(tt.job==="fifth")add("missing 5th",POINTS.missing5)});
