@@ -554,3 +554,11 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Known figures → Discovered lists figures from all your pieces ("in written music: …"), without opening each one.
 - [ ] Import a new piece: it's read straight away. Delete one: its figures leave Discovered.
 - [ ] 🔍 Figures on a piece still opens the full Analysis page for it.
+
+## 70. Chord boundaries by tally (no hand rule)
+- [ ] Play C, rest, then E+G together: one C chord in Analysis → Chords.
+- [ ] Play a C arpeggio bar then an F arpeggio bar: two chords, F starting on its first note.
+- [ ] Hold the pedal through quarter-note arpeggios C then F: still C then F (pedalled notes count while they ring).
+- [ ] Right hand only Dm7 G7 Cmaj7 (F A C D voicing): reads Dm7 G7 C, not F6.
+- [ ] Alberti bass with a right-hand tune, C then G over B: C then G/B. Alberti alone (no tune): G, 1st inversion.
+- [ ] A quick passing chord or passing note doesn't start a new chord unless it leads by 3 points for half a beat.

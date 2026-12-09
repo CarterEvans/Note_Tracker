@@ -29,7 +29,24 @@ const chordRead=(()=>{
     changeAgain:-5,     /* changing again within half a beat */
     passingMax:.5       /* a passing chord lasts this much of a measure or less */
   };
-  const SETTINGS={sameTime:50,beam:40,cands:30,keyClose:.05};
+  const SETTINGS={sameTime:50,beam:40,cands:30,keyClose:.05,boundary:"tally"};
+  /* chord boundaries by tally (Carter, 2026-12-08): at every key press, every chord the sounding notes could be is scored
+     with POINTS; the highest is the chord. A note counts while its key or the sustain pedal holds it, fading as it rings out;
+     the chord changes only when a new chord leads the current one by `margin` points and keeps that lead for `hold` beats.
+     The bass is the lowest sounding note (no hand rule). Each note's points are weighted by its length in beats. */
+  const TALLY={
+    margin:3,           /* points a new chord must lead by to take over */
+    hold:.5,            /* beats the lead must last */
+    halfLife:1.5,       /* seconds for a ringing note's weight to halve (it fades as it rings out) */
+    afterRelease:1,     /* beats a released note (no pedal) still counts, fading to nothing; 0 = gone at release */
+    lenFull:1,          /* a note this many beats long or longer counts fully (its sounding length: key or pedal); shorter notes count in proportion */
+    bassAfter:2,        /* beats a released low note can still be the bass (an Alberti bass note between its returns) */
+    lenMin:.25,         /* …but never less than this */
+    present:.15,         /* weight a note needs to count as sounding (for missing tones, the bass, the chord candidates) */
+    floor:.05,          /* weights below this are dropped */
+    fullTriad:-4,       /* a chord missing its root, 3rd or 5th when the sounding notes make another chord complete (Carter's full-triad guard) */
+    reach:16            /* semitones one hand can span: a lowest note further than this below the top note is a separate bass (slash name) */
+  };
   let PCN=["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];const FLAT=PCN,SHARP=["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"],ASC=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
   const MAJ=[0,2,4,5,7,9,11],MIN=[0,2,3,5,7,8,10];
   const pretty=s=>String(s).replace(/([A-G])b/g,"$1♭").replace(/#/g,"♯").replace(/b(\d)/g,"♭$1").replace(/dim7/,"°7").replace(/dim$/,"°");
@@ -139,6 +156,72 @@ const chordRead=(()=>{
     const out=new Array(S.length).fill(null);let st=best,i=hist.findIndex(h=>h.includes(best));
     while(st&&i>=0){out[i]=st;st=st.b;i--}
     return out}
+  /* ---------------- 3b. chord boundaries by tally ---------------- */
+  function tallyAt(notes,t,ctx){const out=[];out.bass=[];const look=TALLY.halfLife*1000*Math.log2(1/TALLY.floor)+ctx.beatAt(t)*TALLY.afterRelease;
+    for(const n of notes){if(n.t>t)break;if(n.ped||n.t<t-look-60000&&n.ringTo<t)continue;const beat=ctx.beatAt(n.t);let w;
+      /* after release the memory runs from the next key press (a rest keeps the chord in mind) */
+      /* a chord (3+ keys struck together) is forgotten once another chord is struck; single notes and pairs stay in mind */
+      if(t>=n.ringTo&&n.nextBig!=null&&n.nextBig<=t)continue;
+      {const fd=Math.pow(.5,Math.max(0,t-n.t)/1000/TALLY.halfLife);if(t-n.ringTo<TALLY.bassAfter*beat&&fd>=TALLY.floor)out.bass.push({n,p:fd*Math.min(1,Math.max(TALLY.lenMin,(n.ringTo-n.t)/beat/TALLY.lenFull))})}
+      if(t<n.ringTo)w=1;else{const mem=TALLY.afterRelease*beat,from=Math.max(n.ringTo,n.nextPress??Infinity);if(mem<=0||t>=from+mem)continue;w=t<=from?1:1-(t-from)/mem}
+      w*=Math.pow(.5,Math.max(0,t-n.t)/1000/TALLY.halfLife);
+      /* w = how much it is still sounding (decides missing tones, the bass, the candidates); p = w × its length, for its points */
+      if(w>=TALLY.floor)out.push({n,w,mem:t>=n.ringTo,p:w*Math.min(1,Math.max(TALLY.lenMin,(n.ringTo-n.t)/beat/TALLY.lenFull))})}
+    return out}
+  const TRIADS=[[0,4,7],[0,3,7],[0,3,6],[0,4,8]],fullTriad=here=>{for(let r=0;r<12;r++)if(here[r])for(const T of TRIADS)if(T.every(d=>here[(r+d)%12]))return true;return false};
+  function tallyScore(k,items,ctx,parts){const{root,ty}=keyOf(k),tones=tonesOf(root,ty);let s=0;const add=(name,v)=>{if(!v)return;s+=v;if(parts)parts[name]=(parts[name]||0)+v};
+    const pw=new Array(12).fill(0);for(const{n,w}of items)pw[n.midi%12]+=w;
+    /* a released note still in mind only helps the chords it belongs to: it never counts against one */
+    for(const{n,p,mem}of items){if(tones.includes(n.midi%12))add("notes in the chord",POINTS.inChord*p);else if(!mem)add(n.step&&!n.long&&!n.pool?"passing notes":"notes outside the chord",(n.step&&!n.long&&!n.pool?POINTS.passNote:POINTS.otherNote)*p)}
+    const here=pw.map(x=>x>=TALLY.present);if(here.filter(Boolean).length>=2)ty.tones.forEach((tt,j)=>{if(here[tones[j]])return;if(tt.job==="root")add("missing root",POINTS.missingRoot);else if(tt.job==="third")add("missing 3rd",POINTS.missing3);else if(tt.job==="fifth")add("missing 5th",POINTS.missing5)});
+    if(here.filter(Boolean).length>=3&&ty.tones.some((tt,j)=>/root|third|fifth/.test(tt.job)&&!here[tones[j]])&&fullTriad(here))add("another chord is complete here",TALLY.fullTriad);
+    /* the bass: the lowest sounding note (no hand rule) */
+    /* (a released note still in mind can be the bass: C, rest, E+G keeps C under it) */
+    /* (weighted like every note: by how much the bass still sounds and how long it is) */
+    const firm=items.filter(x=>x.w>=TALLY.present);if(firm.length>=2){const lo=firm.concat(items.bass||[]).reduce((a,x)=>x.n.midi<a.n.midi?x:a),b=lo.n.midi%12,j=tones.indexOf(b),bw=lo.p;
+      if(j>=0&&ty.tones[j].job==="root")add("bass is the root",POINTS.bassRoot*bw);else if(j>=0&&(ty.tones[j].job==="third"||ty.tones[j].job==="fifth"))add("bass is the 3rd or 5th",POINTS.bass35*bw);else add("bass is another note",POINTS.bassOther*bw)}
+    if(ctx.key!=null&&ctx.inKey.includes(((root-ctx.key)%12+12)%12))add("root in the key",POINTS.rootInKey);
+    return s-ty.tones.length*.0001}
+  /* the chords the tally could be: candidates() over the notes sounding firmly */
+  /* released notes still in mind can fill a chord in, but can't be the tone that makes its type (7th, 6th, 9th…) */
+  function tallyCands(items,cur){const use=items.filter(x=>x.w>=TALLY.present).map(x=>x.mem?{...x.n,step:true,long:false,pool:null}:x.n);const c=new Set(candidates({ns:use}));if(cur!=null)c.add(cur);return[...c]}
+  function tallyPath(S,notes,ctx){const out=new Array(S.length).fill(null);let cur=null,prev=null,last=null,since=0;
+    const pressAt=sl=>sl.ns.some(n=>!n.ped&&Math.abs(n.t-sl.t)<=SETTINGS.sameTime*3);
+    /* only a new bass note under a chord still held: the chord stays, the bass makes it a slash chord (Cmaj7/D) */
+    const bassUnder=(sl,t)=>{const nw=sl.ns.filter(n=>!n.ped&&Math.abs(n.t-sl.t)<=SETTINGS.sameTime*3),on=sl.ns.filter(n=>!n.ped&&n.t<sl.t-SETTINGS.sameTime*3&&n.end>t);
+      return nw.length===1&&on.length>=3&&on.every(o=>o.midi>nw[0].midi)};
+    const scoresAt=(t,ks)=>{const it=tallyAt(notes,t,ctx),m=new Map();for(const k of ks||tallyCands(it,cur))m.set(k,tallyScore(k,it,ctx));return m};
+    S.forEach((sl,i)=>{if(pressAt(sl)){const t=sl.t+SETTINGS.sameTime*3,sc=scoresAt(t);let b=null,bs=-1e9;for(const[k,v]of sc)if(v>bs){bs=v;b=k}
+        if(cur==null&&b!=null)cur=b;
+        else if(b!=null&&b!==cur&&bs-sc.get(cur)>=TALLY.margin&&!bassUnder(sl,t)){
+          /* the lead must last `hold` beats: checked at every press inside that time and at its end */
+          const until=sl.t+ctx.beatAt(sl.t)*TALLY.hold,checks=S.filter((x,j)=>j>i&&x.t<until&&pressAt(x)).map(x=>x.t+SETTINGS.sameTime*3).concat([until]);
+          if(checks.every(tc=>{const m=scoresAt(tc,[b,cur]);return m.get(b)-m.get(cur)>=TALLY.margin})){
+            /* the boundary lands on the first note of the new chord: earlier presses whose new keys all belong to the new
+               chord (and not all to the old one) move over to it */
+            const core=k=>{const{root,ty}=keyOf(k);return tonesOf(root,ty).filter((p,j)=>/root|third|fifth/.test(ty.tones[j].job))},tb=tonesOf(keyOf(b).root,keyOf(b).ty),tc0=core(cur);let first=i;
+            for(let j=i-1;j>=0&&j>=since&&out[j]&&out[j].k===cur;j--){const nw=S[j].ns.filter(n=>!n.ped&&Math.abs(n.t-S[j].t)<=SETTINGS.sameTime*3);
+              if(!nw.length)continue;if(!nw.every(n=>tb.includes(n.midi%12))||nw.every(n=>tc0.includes(n.midi%12)))break;first=j}
+            for(let q=first;q<i;q++)out[q]={k:b,p:cur,b:q?out[q-1]:null};if(first<i)last=out[i-1];since=first;
+            if(first===i)since=i;prev=cur;cur=b}}}
+      if(cur==null)return;const st={k:cur,p:prev,b:last};out[i]=st;last=st});
+    return out}
+  /* each chord's final name: the chord with the most points over its whole stretch (every press, weighted by time) */
+  function tallyName(x,notes,ctx,before,after,after2,before2){const ts=[];for(let t=x.t+SETTINGS.sameTime*3;t<x.e;t+=ctx.beatAt(t)/4)ts.push(t);if(!ts.length)return x.k;
+    /* notes only remembered from before the stretch belong to the chord before: not counted when naming this one */
+    const its=ts.map(t=>tallyAt(notes,t,ctx).filter(y=>!y.mem||y.n.t>=x.t-SETTINGS.sameTime*3)),ks=new Set([x.k]);for(const it of its)for(const k of tallyCands(it,null))ks.add(k);
+    /* a separate bass (the lowest note a 4th or more below the rest) decides first; context only counts without one
+       (Carter, 2026-12-08: F A C D alone in ii V I = Dm7; with F in the bass below = F6) */
+    const sep=its.some(it=>{const f=it.filter(y=>y.w>=TALLY.present).map(y=>y.n.midi).sort((a,b)=>a-b);return f.length>=2&&f[1]-f[0]>=5});
+    let best=x.k,bs=-1e9;for(const k of ks){let s=0;its.forEach(it=>{s+=tallyScore(k,it,ctx)});s/=its.length;if(!sep){
+      /* context, once per chord (Carter: key, then known theory with the chord before and after): root down a 5th into the
+         next chord or from the last one */
+      const r=keyOf(k).root;if(after!=null&&((r-keyOf(after).root)%12+12)%12===7)s+=POINTS.down5th;if(before!=null&&((keyOf(before).root-r)%12+12)%12===7)s+=POINTS.down5th;
+      /* …and a known progression (ii V I…) it starts, sits in the middle of, or ends */
+      if(ctx.key!=null){const q=y=>((keyOf(y).root-ctx.key)%12+12)%12,rk=((r-ctx.key)%12+12)%12,has=(a,b,c)=>KNOWN_SET.has(a*144+b*12+c);
+        if((after!=null&&after2!=null&&has(rk,q(after),q(after2)))||(before!=null&&after!=null&&has(q(before),rk,q(after)))||(before2!=null&&before!=null&&has(q(before2),q(before),rk)))s+=POINTS.knownProg}}
+      if(s>bs+1e-6){bs=s;best=k}}
+    return best}
   /* ---------------- the whole piece ---------------- */
   /* input: [{t ms, midi, dur ms, v, left 1/0}], ped: [[ms, down 1/0]] (not used for harmony yet: read from the fingers),
      opt: {time: the time analysis (beats, meter, pickup), keyPc: tonic of the major key} */
@@ -156,23 +239,39 @@ const chordRead=(()=>{
     const ctx={key:K?K.tonic:null,mode:K?K.mode:"major",beatAt,strong};
     ctx.scale=ctx.key!=null?scaleOf(notes,ctx.key,ctx.mode):null;ctx.inKey=ctx.mode==="minor"?[0,2,3,5,7,8,10,11]:MAJ;
     PCN=ctx.key==null?FLAT:(ctx.mode==="minor"?[4,11,6,1,8,3]:[7,2,9,4,11,6]).includes(ctx.key)?SHARP:FLAT;
+    /* how long each note rings: to its release, or while the sustain pedal holds it */
+    {const P=(ped||[]).slice().sort((a,b)=>a[0]-b[0]),upAfter=t=>{let down=false,k=0;for(;k<P.length&&P[k][0]<=t;k++)down=!!P[k][1];if(!down)return t;for(;k<P.length;k++)if(!P[k][1])return P[k][0];return t+4000};
+      for(const n of notes)n.ringTo=upAfter(n.pool?Math.max(n.end,n.pool.b):n.end);
+      {const big=[];let g=[];const flush=()=>{if(g.length>=3)big.push(g[0].t);for(const n of g)n.strike=g.length;g=[]};for(const n of notes){if(g.length&&n.t-g[g.length-1].t>SETTINGS.sameTime)flush();g.push(n)}flush();
+        for(const n of notes){if(n.strike<3){n.nextBig=null;continue}const nb=big.find(t=>t>n.t+SETTINGS.sameTime*3);n.nextBig=nb??null}}
+      const starts=notes.map(n=>n.t);for(const n of notes){let lo=0,hi=starts.length;while(lo<hi){const m=(lo+hi)>>1;if(starts[m]<=n.ringTo)lo=m+1;else hi=m}n.nextPress=lo<starts.length?starts[lo]:null}}
+    const TL=SETTINGS.boundary==="tally";ctx.tally=TL;const choose=()=>TL?tallyPath(S,notes,ctx):path(S,ctx);
     let S=slicesOf(notes);
     /* a pedal: a bass (one note or several) held under 2 or more chord changes. Bass points off, chords named from the
        notes above. The changes are read from the notes above the held bass, then the held notes that saw 2 or more stay a pedal */
     const markPed=list=>{for(const n of notes)n.ped=list.includes(n);for(const sl of S)sl.pedal=sl.ns.some(n=>n.ped)};
     /* candidates: left-hand keys held 2 beats or more at the bottom; only changes to chords struck above them count (a
        melody over a held left-hand chord is not a pedal) */
-    {const held=notes.filter(n=>n.left&&!n.pool&&n.dur>=beatAt(n.t)*2-SETTINGS.sameTime),cand=held.filter(n=>S.every(sl=>!sl.ns.includes(n)||sl.ns.every(o=>held.includes(o)||o.midi>=n.midi)));
-      if(cand.length){markPed(cand);const P0=path(S,ctx),ch=[],struck=sl=>sl.ns.some(n=>!n.ped&&(n.pool||new Set(n.g.ns.filter(o=>!o.ped).map(o=>o.midi%12)).size>=2));
+    {const onsets=[...new Set(notes.map(n=>n.t))],held=notes.filter(n=>(TL?onsets.filter(t=>t>n.t+SETTINGS.sameTime*3&&t<n.end-SETTINGS.sameTime).length>=2:n.left)&&!n.pool&&n.dur>=beatAt(n.t)*2-SETTINGS.sameTime),cand=held.filter(n=>S.every(sl=>!sl.ns.includes(n)||sl.ns.every(o=>held.includes(o)||o.midi>=n.midi)));
+      if(cand.length){markPed(cand);const P0=choose(),ch=[],struck=sl=>sl.ns.some(n=>!n.ped&&(n.pool||new Set(n.g.ns.filter(o=>!o.ped).map(o=>o.midi%12)).size>=2));
         for(let i=1;i<S.length;i++)if(P0[i]&&P0[i-1]&&P0[i].k!==P0[i-1].k&&struck(S[i]))ch.push(S[i].t);
         markPed(cand.filter(n=>ch.filter(t=>t>n.t+SETTINGS.sameTime&&t<n.end-SETTINGS.sameTime).length>=POINTS.pedalChanges))}}
-    const P=path(S,ctx);
+    const P=choose();
     /* chords: runs of slices with the same chord (silences carry the chord on; trimmed to the last sounding note) */
     /* a left-hand bass outside the chord, held a beat or more, is its own slash chord (D under a held Cmaj7 = Cmaj7/D) */
-    const slashOf=(sl,k)=>{const ns=sl.ns.filter(n=>!n.ped&&!n.pool);if(!ns.length)return"";const lo=ns.reduce((a,n)=>n.midi<a.midi?n:a);const{root,ty}=keyOf(k);return lo.left&&lo.long&&!tonesOf(root,ty).includes(lo.midi%12)?"/"+lo.midi%12:""};
+    const slashOf=(sl,k)=>{const ns=sl.ns.filter(n=>!n.ped&&!n.pool);if(!ns.length)return"";const lo=ns.reduce((a,n)=>n.midi<a.midi?n:a);const{root,ty}=keyOf(k);return(TL||lo.left)&&lo.long&&!tonesOf(root,ty).includes(lo.midi%12)?"/"+lo.midi%12:""};
     let spans=[];S.forEach((sl,i)=>{const st=P[i];if(!st)return;const x=spans[spans.length-1],sk=st.k+(sl.ns.length?slashOf(sl,st.k):x?x.slash:"");
       if(x&&x.sk===sk){x.sl.push(sl);x.e=sl.e}else spans.push({k:st.k,sk,slash:sk.slice(String(st.k).length),sl:[sl],t:sl.t,e:sl.e,enter:st.b&&st.b.k!==st.k?{from:st.b.k,prev:st.b.p}:null})});
     spans=spans.filter(x=>x.sl.some(sl=>sl.ns.some(n=>!n.ped)));
+    if(TL){
+      /* a stretch whose own keys all belong to the chord next to it is part of that chord (F then F+A: the F was F all along) */
+      const own=x=>[...new Set(x.sl.flatMap(sl=>sl.ns).filter(n=>!n.ped&&n.t>=x.t-SETTINGS.sameTime&&n.t<x.e).map(n=>n.midi%12))],inside=(x,k)=>{const{root,ty}=keyOf(k),tn=tonesOf(root,ty).filter((p,j)=>/root|third|fifth/.test(ty.tones[j].job)),o=own(x);return o.length>0&&o.every(p=>tn.includes(p))};
+      const sameSet=(x,y)=>{const A=keyOf(x),B=keyOf(y);if(A.root!==B.root)return false;const ta=tonesOf(A.root,A.ty),tb=tonesOf(B.root,B.ty);return ta.every(p=>tb.includes(p))||tb.every(p=>ta.includes(p))};
+      /* (only the neighbour's root, 3rd and 5th count, so G B D doesn't vanish into a Cmaj9) */
+      const mergeAll=()=>{for(let i=0;i+1<spans.length;){const a=spans[i],b=spans[i+1];let into=null;if(a.slash!==b.slash){i++;continue}if(inside(a,b.k))into=b.k;else if(inside(b,a.k))into=a.k;else if(sameSet(a.k,b.k))into=b.k;
+        if(into==null){i++;continue}a.sl=a.sl.concat(b.sl);a.e=b.e;a.k=into;a.sk=into+a.slash;spans.splice(i+1,1)}};
+      const nameAll=()=>{spans.forEach((x,i)=>{x.ns=[...new Set(x.sl.flatMap(sl=>sl.ns))];if(x.slash)return;/* a slash chord keeps the chord above its bass */const g=j=>spans[j]?spans[j].k:null,k=tallyName(x,notes,ctx,g(i-1),g(i+1),g(i+2),g(i-2));if(k!==x.k){x.k=k;x.sk=k+x.slash}})};
+      mergeAll();nameAll();mergeAll();nameAll()}
     for(const x of spans){const ns=[...new Set(x.sl.flatMap(sl=>sl.ns))];x.ns=ns;x.e=Math.min(x.e,Math.max(...ns.map(n=>n.pool?n.pool.b:n.end)))}
     /* repeated passages within the piece get the same reading (Lerdahl & Jackendoff's parallelism) */
     {const sig=x=>x?[...new Set(x.ns.filter(n=>!n.ped).map(n=>n.midi%12))].sort((a,b)=>a-b).join(",")+"/"+Math.min(...x.ns.map(n=>n.midi))%12:"-";const seen=new Map();
@@ -203,7 +302,7 @@ const chordRead=(()=>{
     const key=ctx.key;
     const lead=chords.map(c=>c.name).join(" – ");
     const prog=progression(chords);
-    return{v:2,key,mode:ctx.mode,keyName:key!=null?PCN[key]+" "+ctx.mode:null,scale:ctx.scale,chords,leadSheet:lead,progression:prog,points:{...POINTS}}}
+    return{v:2,key,mode:ctx.mode,keyName:key!=null?PCN[key]+" "+ctx.mode:null,scale:ctx.scale,chords,leadSheet:lead,progression:prog,points:{...POINTS},tally:TL?{...TALLY}:null}}
   /* ---------------- the key ---------------- */
   const KK={major:[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88],minor:[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17]};
   const corr=(x,y)=>{const n=x.length,mx=x.reduce((a,b)=>a+b)/n,my=y.reduce((a,b)=>a+b)/n;let s=0,sx=0,sy=0;for(let i=0;i<n;i++){s+=(x[i]-mx)*(y[i]-my);sx+=(x[i]-mx)**2;sy+=(y[i]-my)**2}return sx&&sy?s/Math.sqrt(sx*sy):0};
@@ -229,12 +328,14 @@ const chordRead=(()=>{
     for(const k in parts)parts[k]=Math.round(parts[k]*10)/10;
     const missing=ty.tones.filter((t,k)=>!pcs.has(tones[k])).map(t=>t.job==="root"?"root":t.job==="third"?(t.deg==="3"?"3rd":t.deg==="4"?"4th":"2nd"):t.deg==="5"?"5th":t.deg+"th");
     /* notes outside the chord: struck or held ones are colour (added or altered tones), stepping ones are passing notes */
-    const outside=ns.filter(n=>!tones.includes(n.midi%12)&&!(x.slash&&n.left&&n.midi%12===+x.slash.slice(1))),colourPcs=[...new Set(outside.filter(n=>!(n.step&&!n.long)||n.pool).map(n=>n.midi%12))],passing=outside.filter(n=>n.step&&!n.long&&!n.pool).length;
+    const outside=ns.filter(n=>!tones.includes(n.midi%12)&&!(x.slash&&(ctx.tally||n.left)&&n.midi%12===+x.slash.slice(1))),colourPcs=[...new Set(outside.filter(n=>!(n.step&&!n.long)||n.pool).map(n=>n.midi%12))],passing=outside.filter(n=>n.step&&!n.long&&!n.pool).length;
     const COL={1:"♭9",2:"9",3:"♯9",5:"11",6:"♯11",8:"♭13",9:"6",10:"7",11:"maj7"},hasM3=tones.includes((root+4)%12);
     const colour=colourPcs.map(p=>{const s=((p-root)%12+12)%12,nm=s===3&&!hasM3?"♭3":COL[s]||DEG[s];return{note:PCN[p],tone:nm,altered:["♭9","♯9","♯11","♭13"].includes(nm)}});
     /* the bass: the lowest note at the chord's start (a broken chord's lowest note); a pedal, or the left hand's note, is a slash */
     const first=x.sl.find(sl=>sl.ns.some(n=>!n.ped))||x.sl[0],fn=first.ns.filter(n=>!n.ped),bassM=Math.min(...fn.map(n=>n.pool?n.pool.lo:n.midi)),bassPc=bassM%12;
-    const lh=ns.some(n=>n.left),bassIsLH=fn.some(n=>n.left&&(n.pool?n.pool.lo:n.midi)===bassM);
+    /* a separate bass: the left hand's (with hands), or with no hand rule the lowest note a 4th or more below the rest, or notes wider than one hand can reach (two hands playing) */
+    const sepBass=()=>{const ms=[...new Set(fn.flatMap(n=>n.pool?[n.pool.lo,n.midi]:[n.midi]))].sort((a,b)=>a-b);return ms.length>=2&&ms[0]===bassM&&(ms[1]-ms[0]>=5||ms[ms.length-1]-ms[0]>TALLY.reach)};
+    const lh=ns.some(n=>n.left),bassIsLH=ctx.tally?sepBass():fn.some(n=>n.left&&(n.pool?n.pool.lo:n.midi)===bassM);
     const inv=tones.indexOf(bassPc);
     let name=symOf(root,ty)+(missing.includes("5th")&&ty.tones.length>3?" (no 5th)":"")+(colour.filter(c=>!c.altered).length?"(add "+colour.filter(c=>!c.altered).map(c=>c.tone).join(", ")+")":"")+(colour.filter(c=>c.altered).length?"("+colour.filter(c=>c.altered).map(c=>c.tone).join(",")+")":"");
     const pedalPcs=[...new Set(pedal.map(n=>n.midi%12))];
@@ -326,6 +427,6 @@ const chordRead=(()=>{
   const chordLine=c=>[c.name+(c.alt?" (or "+c.alt+")":""),c.role,c.invText,"code "+c.code,c.fpText?"fingerprint "+c.fpText:"",c.voicings.R.length?"RH "+c.voicings.R.map(v=>v.code).slice(0,4).join(", "):"",c.voicings.L.length?"LH "+c.voicings.L.map(v=>v.code).slice(0,4).join(", "):"",
     c.pedal?"over a "+c.pedal.notes.join("–")+" pedal ("+c.pedal.degrees.join(", ")+")":"",c.poolOnly.length?c.poolOnly.join(", ")+" only in the left-hand arpeggio":"",c.colour.length?"colour: "+c.colour.map(x=>x.note+" ("+x.tone+")").join(", "):"",c.passingNotes?c.passingNotes+" passing note"+(c.passingNotes>1?"s":""):"",c.why?"why: "+c.why:""].filter(Boolean).join(" · ");
   const text=h=>h&&h.chords.length?"Lead sheet: "+h.leadSheet+(h.progression?" · Progression: "+h.progression:""):"";
-  return{analyse,keyFind,scaleOf,store,text,chordLine,POINTS,SETTINGS,ladder,voicingOf,tableOf,TYPES};
+  return{analyse,keyFind,scaleOf,store,text,chordLine,POINTS,SETTINGS,TALLY,ladder,voicingOf,tableOf,TYPES};
 })();
 window.chordRead=chordRead;
