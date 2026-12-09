@@ -10,7 +10,7 @@
    2026-12-09); a unit above everything else still sounding is the top layer, below everything the bottom layer, between = middle.
    A unit sounding alone joins the layer whose last notes were nearest. Layers that strike together and sit close are joined.
    Behaviour letters are an OPEN list (Carter 2026-12-09: many genres, all their textures counting): new letters can be added to
-   BEH without breaking stored labels. Not here yet: sublayers (stride "HS3(S1/H3)"), texture distance, the Mozart tests. */
+   BEH without breaking stored labels. Not here yet: sublayers (stride "HS3(S1/H3)"). Distance (2023): dLabel (12 marks), dNotes (vertical/horizontal features per bar, bars[].f). */
 const texture=(()=>{
   /* starting values (tweakable values doc, "Texture labels") */
   const SET={SAME:50,SAME_SPAN:150,S_COVER:.75,S_MAX_CYCLE:8,PERIODIC:.6,H_TONES:.8,BEH:.8,HELD_BEATS:1.5,REPEAT:.5,SCALE:.6,SPARSE:.5,JOIN_GAP:5,JOIN_TOGETHER:.8,MIN_UNITS:2};
@@ -82,6 +82,24 @@ const texture=(()=>{
     return x.total&&x.total<sum?x.total+"["+s+"]":s}
   function words(x){if(!x)return"";if(x.halves)return x.halves.map(words).join(", then ");if(!x.layers||!x.layers.length)return"silence";
     return x.layers.map(l=>{let w=(W_ROLE[l.role]||l.role)+(l.voices>1&&!l.beh.includes("o")?" ("+l.voices+" notes)":"");const b=l.beh.filter(k=>!(k==="r"&&/repeat/.test(w))).map(k=>W_BEH[k]||k);if(l.sparse)b.push("now and then");return w+(b.length?", "+b.join(", "):"")}).join(" over ")}
+  /* ---- how different two textures are (Couturier, Bigo & Levé 2023) ----
+     from the labels: 12 yes/no marks (has melody, harmony, static layer; struck together, parallel, octaves, held, repeated,
+     scale runs, back and forth; sparse; changes mid-bar), distance = how many differ (0-12, all weighted the same) */
+  const MARKS=["M","H","S","h","p","o","t","r","s","b","_",","];
+  function marks(x){const L=x&&x.halves?x.halves.flatMap(h=>h.layers||[]):(x&&x.layers)||[],has=new Set();
+    for(const l of L){for(const c of l.role)has.add(c);for(const b of l.beh)has.add(b);if(l.sparse)has.add("_")}if(x&&x.halves)has.add(",");if(!L.length)has.add("_");return MARKS.map(m=>has.has(m)?1:0)}
+  const dLabel=(a,b)=>{const A=marks(a),B=marks(b);return A.reduce((s,v,i)=>s+(v!==B[i]?1:0),0)};
+  /* from the notes, no labels needed: vertical = how many keys sound at once (average and spread, weighted by time);
+     horizontal = presses per beat and how regular their spacing is (spread of the gaps / their average) */
+  function features(notes,a,b,beat){const ns=notes.filter(n=>n.t>=a-SET.SAME/2&&n.t<b-SET.SAME/2);if(!ns.length)return{vAvg:0,vSd:0,ons:0,reg:0};
+    const pts=[...new Set(ns.flatMap(n=>[n.t,Math.min(b,n.t+(n.dur||0))]).concat([a,b]).filter(t=>t>=a&&t<=b))].sort((x,y)=>x-y);let W=0,S=0,S2=0;
+    for(let i=0;i+1<pts.length;i++){const m=(pts[i]+pts[i+1])/2,w=pts[i+1]-pts[i],k=ns.filter(n=>n.t<=m&&n.t+(n.dur||0)>m).length;W+=w;S+=k*w;S2+=k*k*w}
+    const vAvg=W?S/W:0,vSd=W?Math.sqrt(Math.max(0,S2/W-vAvg*vAvg)):0;
+    const on=[...new Set(ns.map(n=>Math.round(n.t/SET.SAME)))].map(x=>x*SET.SAME).sort((x,y)=>x-y),g=on.slice(1).map((t,i)=>t-on[i]);
+    const gm=g.length?g.reduce((s,x)=>s+x,0)/g.length:0,gs=g.length?Math.sqrt(g.reduce((s,x)=>s+(x-gm)**2,0)/g.length):0;
+    const r=v=>Math.round(v*100)/100;return{vAvg:r(vAvg),vSd:r(vSd),ons:r(on.length/Math.max(.25,(b-a)/beat)),reg:r(gm?gs/gm:0)}}
+  /* note-feature distance (straight line); `use` picks the features: "v" vertical, "h" horizontal, "vh" both */
+  const dNotes=(a,b,use="vh")=>{const k=(use.includes("v")?["vAvg","vSd"]:[]).concat(use.includes("h")?["ons","reg"]:[]);return Math.sqrt(k.reduce((s,x)=>s+((a[x]||0)-(b[x]||0))**2,0))};
   /* ---- the whole piece ---- */
   /* notes [{t,midi,dur,left}], opt {time, harmony (chordRead), fig (figures.analyse result, its figures get .tex)} */
   function analyse(input,opt={}){const notes=(input||[]).filter(n=>n&&n.midi!=null);if(!notes.length)return null;
@@ -103,10 +121,10 @@ const texture=(()=>{
       for(let i=0;i<lines.length&&lines[i]<end;i++){const a=lines[i],b=lines[i+1]!=null?lines[i+1]:Math.min(end,a+(B[1]-B[0])*meter);if(b-a<SET.SAME)continue;
         const x=three(a,b),m=(a+b)/2,h1=of(notes,a,m,ctx),h2=of(notes,m,b,ctx);
         if(h1.layers.length&&h2.layers.length&&label(h1)!==label(h2)&&label(x.whole)!==label(h1)&&label(x.whole)!==label(h2)){x.whole.change=true;x.whole.halves=[h1,h2]}
-        bars.push({t:Math.round(a),e:Math.round(b),...x})}}
+        bars.push({t:Math.round(a),e:Math.round(b),...x,f:features(notes,a,b,beatAt(a))})}}
     return{v:1,bars,set:{...SET}}}
   /* what is kept with the piece: the fields per bar */
   const store=r=>r?{v:1,bars:r.bars}:null;
-  return{analyse,of,label,words,store,unitsOf,layersOf,SET,BEH,W_ROLE,W_BEH};
+  return{analyse,of,label,words,store,marks,dLabel,features,dNotes,MARKS,unitsOf,layersOf,SET,BEH,W_ROLE,W_BEH};
 })();
 if(typeof window!=="undefined")window.texture=texture;
