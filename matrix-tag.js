@@ -794,7 +794,7 @@ const matrixTag=(()=>{
       const sum=[t&&window.timeRead?"<b>Time:</b> "+esc(timeRead.text(t)):"",h&&h.chords&&h.chords.length?"<b>Lead sheet:</b> "+esc(h.lead)+(h.prog?"<br><b>Progression:</b> "+esc(h.prog):""):"",
         f&&(f.R.length||f.L.length)?"<b>Patterns of play:</b> "+(f.figs?esc(f.figs.length+" figure"+(f.figs.length>1?"s":"")+" (below the sheet)"):["R","L"].map(k=>f[k].length?(k==="R"?"RH ":"LH ")+esc(f[k].map(x=>x.name||x.cell.chrom).join(" → ")):"").filter(Boolean).join(" · ")):""].filter(Boolean).join("<br>");
       a.innerHTML=head+`<div class="anSum">${sum||"Nothing read yet."}</div>`+(sh?`<div class="anSheet"><svg></svg></div>`:`<p class="fpNone">The sheet needs a few beats of steady playing to be drawn.</p>`)+
-        `<div class="anInfo">Tap a box under the sheet for everything the app read there.</div>`+(f&&f.figs&&f.figs.length?`<h3 class="anFigH">Figures</h3><div class="anFigs">${f.figs.map(x=>figCard(x,f)).join("")}</div>`:"")+`<div class="anKey">Chords: blue = main chord, yellow = passing chord, green = movement within the chord. Purple = right-hand pattern, teal = left-hand pattern. A pattern box spans every note of it.</div>`+
+        `<div class="anInfo">Tap a box under the sheet for everything the app read there.</div>`+(f&&f.figs&&f.figs.length?`<h3 class="anFigH">Figures</h3>${figTree(f)}<div class="anFigs">${f.figs.map(x=>figCard(x,f)).join("")}</div>`:"")+`<div class="anKey">Chords: blue = main chord, yellow = passing chord, green = movement within the chord. Purple = right-hand pattern, teal = left-hand pattern. A pattern box spans every note of it.</div>`+
         (h&&h.chords&&h.chords.length?`<details><summary>Every chord in a list</summary>${h.chords.map(c=>`<div style="margin:2px 0">${chordInfo(c)}</div>`).join("")}</details>`:"")+
         (f&&(f.R.length||f.L.length)?`<details><summary>Every pattern in a list</summary>${["R","L"].flatMap(k=>f[k].map(x=>`<div style="margin:2px 0">${figInfo(k,x)}</div>`)).join("")}</details>`:"");
       wire(a);if(!sh)return;const svg=a.querySelector(".anSheet svg");sh.svg=svg;sh.view=a.querySelector(".anSheet");
@@ -802,6 +802,13 @@ const matrixTag=(()=>{
       try{sheetRender(sh);const info=lanes(sh,p,svg),box=a.querySelector(".anInfo");
         svg.querySelectorAll(".anBox").forEach(g=>g.onclick=()=>{svg.querySelectorAll(".anBox.on").forEach(x=>x.classList.remove("on"));g.classList.add("on");box.innerHTML=info[+g.dataset.k]})}
       catch(e){console.warn("piece analysis",e);a.querySelector(".anSheet").textContent="The sheet couldn't be drawn."}}
+    /* the figure tree (Carter, 2026-12-09): chord progression › chords › chord type › voicing › delivery › rhythm, scale runs,
+       lines; or delivery first. A figure over several chords shows under its progression and under each chord. */
+    let treeView="chord";
+    function figTree(f){if(!window.figures||!figures.tree||!f.figs.some(x=>x.over||x.chordsUnder))return"";const root=figures.tree(f.figs,treeView);
+      const leaf=ids=>ids.map(i=>`<a href="#anFig${i}" style="color:#8ab">Figure ${i+1}</a>`).join(", ");
+      const node=(n,d)=>`<details class="anTreeN"${d<2?" open":""} style="margin-left:${d?14:0}px"><summary>${esc(n.name)} <span style="color:#888">(${n.n})</span>${n.figs.length?" · "+leaf(n.figs):""}</summary>${n.kids.map(k=>node(k,d+1)).join("")}</details>`;
+      return`<div class="anTree" style="margin:6px 0 12px;font-size:14px;line-height:1.5"><div style="margin-bottom:4px">Sort by: <button class="anTreeV" data-v="chord" aria-pressed="${treeView==="chord"}">Chord › voicing › delivery › rhythm</button> <button class="anTreeV" data-v="delivery" aria-pressed="${treeView==="delivery"}">Delivery first</button></div>${root.kids.map(k=>node(k,0)).join("")}</div>`}
     /* a figure's card: one cycle written out (with its rhythm), ×N, its layers, parts and the figures it shares layers with */
     function figCard(x,f){const links=(f.links||[]).filter(l=>l.a===x.id||l.b===x.id).map(l=>{const o=l.a===x.id?l.b:l.a;return`<a href="#anFig${o}" style="color:#8ab">Figure ${o+1}</a> (same ${esc(l.shared.map(k=>({prog:"progression",len:"chord length",voicing:"voicing",form:"form",rhythm:"rhythm"})[k]||k).join(", "))})`});
       return`<div class="anFig" id="anFig${x.id}"><div class="anFigT"><b>Figure ${x.id+1}</b> · <b>${esc(x.family||(window.figures&&figures.familyOf?figures.familyOf(x).label:x.form||""))}</b> · ${x.hand==="R"?"right hand":"left hand"} · <b>×${x.repeats}</b>${x.known?` · known figure: <i>${esc(x.known.name)}</i>`:""}${x.odd&&x.odd.length?` · <span style="color:#ff8a8a">${x.odd.length} odd note${x.odd.length>1?"s":""} (?)</span>`:""}</div>
@@ -816,7 +823,7 @@ const matrixTag=(()=>{
       for(const q of x.parts||[]){const x1=sh.at(sh.T(q.from)),x2=sh.at(sh.T(q.to)),yy=vb[1]+14;o+=`<path d="M${x1} ${yy+8} V${yy} H${x2} V${yy+8}" fill="none" stroke="#7c3aed" stroke-width="2"/><text x="${(x1+x2)/2}" y="${yy-3}" font-size="12" text-anchor="middle" fill="#7c3aed">${esc(q.label)}</text>`}
       if(o){const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.innerHTML=o;sh.svg.appendChild(g)}
       const W=+sh.svg.getAttribute("width");sh.svg.style.maxWidth="100%";if(W>700)sh.svg.setAttribute("width",700)}
-    function wire(a){const c=a.querySelector(".anClose");if(c)c.onclick=close;const s=a.querySelector(".anPick");if(s)s.onchange=()=>{sel=s.value;picked=s.selectedIndex>0;render()}}
+    function wire(a){const c=a.querySelector(".anClose");if(c)c.onclick=close;a.querySelectorAll(".anTreeV").forEach(b=>b.onclick=()=>{treeView=b.dataset.v;render()});const s=a.querySelector(".anPick");if(s)s.onchange=()=>{sel=s.value;picked=s.selectedIndex>0;render()}}
     function onKey(e){if(e.key==="Escape")close()}
     function open(id){sel=id||null;picked=!!id;const a=el();a.hidden=false;document.body.style.overflow="hidden";addEventListener("keydown",onKey);render()}
     function close(){const a=el();a.hidden=true;document.body.style.overflow="";removeEventListener("keydown",onKey)}

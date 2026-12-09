@@ -44,7 +44,7 @@ const figures=(()=>{
     const bar=t=>{const p=posAt(t),k=Math.round(p);return Math.abs(p-k)<=.15&&mod(k-pick,meter)===0};
     const strong=t=>{const p=posAt(t),k=Math.round(p);if(Math.abs(p-k)>.15)return false;const x=mod(k-pick,meter);return x===0||(meter===4&&x===2)||(meter===6&&x===3)};
     const H=opt.harmony&&opt.harmony.chords||[],T=window.chordRead&&chordRead.TYPES||[];
-    const chords=H.map((c,i)=>{const ty=T.find(y=>y.sym===c.type);return ty?{i,name:c.name,root:c.rootPc,tones:ty.tones.map(q=>(c.rootPc+q.iv)%12),degs:ty.tones.map(q=>q.deg),rn:c.roman,t:c.t,e:c.e,kind:c.kind,voicings:c.voicings}:null});
+    const chords=H.map((c,i)=>{const ty=T.find(y=>y.sym===c.type);return ty?{i,name:c.name,root:c.rootPc,tones:ty.tones.map(q=>(c.rootPc+q.iv)%12),degs:ty.tones.map(q=>q.deg),rn:c.roman,t:c.t,e:c.e,kind:c.kind,voicings:c.voicings,sym:c.type}:null});
     const chordAt=t=>{let c=null;for(let i=0;i<H.length;i++){if(H[i].t<=t+SET.SAME)c=chords[i];else break}return c};
     const h=opt.harmony||{},key=h.key??opt.keyPc??null,mode=h.mode||"major";
     const scale=h.scale||(key!=null?(mode==="minor"?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).map(d=>(key+d)%12):null);
@@ -194,9 +194,47 @@ const figures=(()=>{
     /* the last chord is cut off where the figure stops: left out of the lengths when shorter */
     if(lens.length>1&&lens[lens.length-1]<lens[lens.length-2])lens.pop();
     const prog=unit(dedupe(chs.map(c=>c.rn||c.name))),lu=unit(lens);
+    /* the chords under it (Carter's figure tree, 2026-12-09): `over` = the chords one cycle plays over, in order (2+ = a
+       figure over a progression); `chords` = every chord type + this hand's voicing it is played over, cycle by cycle, with counts */
+    const TY=sym=>(window.chordRead&&chordRead.TYPES||[]).find(y=>y.sym===sym);
+    /* the voicing is this figure's own notes over that chord, pooled (one cycle's notes inside the chord) */
+    const vOf=(c,i0,i1)=>{const ms=E.slice(i0,i1+1).filter(e=>e.t>=c.t-SET.SAME&&e.t<c.e).flatMap(e=>e.ms),ty=TY(c.sym);if(!ms.length||!ty||!chordRead.voicingOf)return voicingWords(null);try{return voicingWords(chordRead.voicingOf(ms,c.root,ty,c.sym,c.t,false))}catch(e){return voicingWords(null)}};
+    const ch1=(c,i0,i1)=>({rn:c.rn||c.name,type:typeWords(c.sym),vo:vOf(c,i0,i1)}),under=(a,b)=>ctx.chords.filter(c=>c&&c.e>a+SET.SAME&&c.t<b-SET.SAME);
+    {const o=[];for(const c of under(f.cyc.from,f.cyc.to)){const x=ch1(c,f.start,f.start+p-1),l=o[o.length-1];if(!l||l.rn!==x.rn)o.push(x)}f.over=o;
+      const all=new Map();for(const r of f.runs)for(let i=r.s;i+p-1<=r.e;i+=p){const a=E[i].t,b=E[i+p-1].t+Math.max(E[i+p-1].dur,1);for(const c of under(a,b)){const x=ch1(c,i,i+p-1),k=x.type+"|"+x.vo,y=all.get(k)||{type:x.type,vo:x.vo,n:0};y.n++;all.set(k,y)}}
+      f.chordsUnder=[...all.values()].sort((a,b)=>b.n-a.n)}
     f.layers={prog:chs.length?prog.join(" "):null,len:lens.length?(lu.every(x=>x===lu[0])?lu[0]+" beats each":lu.join(" ")):null,
       voicing:vo.length?[...new Set(vo)].slice(0,4).join(", "):null,form:f.form,rhythm:f.cellCode.rhythm,key:ctx.keyName,hand:f.h};
     return f}
+  /* ---- the figure tree (Carter, 2026-12-09): chord progression › chords › chord type › voicing › delivery › rhythm;
+     scale runs › delivery › rhythm; lines › contour › rhythm. A figure over several chords is filed under its progression and
+     again under each chord it plays over. A second view puts delivery first. ---- */
+  const TYPEW={"":"major triad",m:"minor triad",dim:"diminished triad",aug:"augmented triad",sus4:"sus4",sus2:"sus2","7":"dom 7th",maj7:"major 7th",m7:"minor 7th",
+    m7b5:"half-diminished 7th",dim7:"diminished 7th","6":"major 6th",m6:"minor 6th",add9:"major add9",madd9:"minor add9","7sus4":"dom 7th sus4",mMaj7:"minor-major 7th",maj9:"major 9th","9":"dom 9th",m9:"minor 9th"};
+  function typeWords(sym){return sym==null?"chord":TYPEW[sym]||sym}
+  function voicingWords(v){if(!v||!v.emphasis)return"no chord tones";const b=v.emphasis.bottom,inv={"1":"root position","3":"1st inversion","5":"2nd inversion","7":"3rd inversion"}[b]||b+" in the bass";
+    const g=v.core&&v.core.gaps||[],sp=g.length&&g.every(x=>x===1)?"close":g.length?"open ("+g.join(" ")+")":"";const ex=(v.extras||[]).length;return[inv,sp,ex?"+"+ex+" extra":""].filter(Boolean).join(", ")}
+  const RW={s:"16th",e:"8th",q:"quarter","q.":"dotted quarter",h:"half","h.":"dotted half",w:"whole",fast:"fast",t:"32nd"};
+  function rhythmWords(r){const v=(r||"").split(" ").filter(Boolean).map(x=>{const b=x.split("@")[0];return RW[b]||b}),out=[];
+    for(const x of v){const l=out[out.length-1];if(l&&l.x===x)l.n++;else out.push({x,n:1})}return out.map(o=>o.n>1?o.x+" ×"+o.n:o.x).join(", ")||"no rhythm"}
+  function deliveryOf(x){const fm=familyOf(x),c=x.cell||{};
+    if(fm.family==="Scale run"){const ch=(c.chrom||"").split(" ").map(Number),st=ch.slice(1).map((v,i)=>Math.abs(v-ch[i]));return(fm.specific||(ch[ch.length-1]>=ch[0]?"up":"down"))+" by steps"+(st.length?" ("+st.join(" ")+")":"")}
+    return fm.label+(c.slots&&!/Alberti/.test(fm.label)?" · slots "+c.slots:"")}
+  /* every place a figure sits in the tree: lists of [level names], leaf = the figure */
+  function treePaths(x,view){const fm=familyOf(x),c=x.cell||{},rh=rhythmWords(c.rhythm),del=deliveryOf(x),ov=x.over||[],out=[];
+    if(fm.family==="Scale run")out.push(view==="delivery"?["Scale runs",del,rh]:["Scale runs",del,rh]);
+    else if(fm.family==="Line")out.push(["Lines",(x.form||"").split(" ")[0]||"line",rh]);
+    else if(["Trill","Tremolo","Repeated note","Octaves"].includes(fm.family))out.push(["Other",fm.label,rh]);
+    else if(view==="delivery"){const under=ov.length>1?"over "+ov.map(o=>o.rn).join(" "):ov.length?ov[0].type+", "+ov[0].vo:"no chord read";out.push(["By delivery",del,rh,under])}
+    else{const cu=x.chordsUnder&&x.chordsUnder.length?x.chordsUnder:ov;if(ov.length>1)out.push(["Chord progressions",ov.map(o=>o.rn).join(" "),del,rh]);
+      for(const o of cu)out.push(["Chords",o.type,o.vo,del,rh]);if(!cu.length)out.push(["Chords","no chord read",del,rh])}
+    return out}
+  /* the tree: {name, n (figures under it), kids:[...], figs:[ids]} */
+  function tree(figs,view){const root={name:"",kids:[],figs:[],n:0},get=(node,name)=>{let k=node.kids.find(y=>y.name===name);if(!k){k={name,kids:[],figs:[],n:0};node.kids.push(k)}return k};
+    for(const x of figs)for(const p of treePaths(x,view)){let node=root;const seen=new Set([root]);root.n+=0;for(const name of p){node=get(node,name);if(!seen.has(node)){node.n++;seen.add(node)}}node.figs.push(x.id)}
+    const sort=n=>{n.kids.sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name));n.kids.forEach(sort)};sort(root);
+    /* the top level in Carter's order: progressions, then chords, then scale runs, lines, the rest */
+    const TOP=["Chord progressions","Chords","By delivery","Scale runs","Lines","Other"];root.kids.sort((a,b)=>TOP.indexOf(a.name)-TOP.indexOf(b.name));return root}
   /* how the notes are struck: block (all together), broken (the order of its notes from low to high), mixed */
   function formOf(ev){if(ev.every(e=>e.size>1))return"block "+[...new Set(ev.map(e=>e.size))].join("/");
     const ms=[...new Set(ev.map(e=>e.main))].sort((a,b)=>a-b),shape=ev.map(e=>(e.size>1?"[":"")+ms.indexOf(e.main)+(e.size>1?"]":"")).join(" ");
@@ -246,7 +284,7 @@ const figures=(()=>{
   function stretchOf(f,r,E){return{from:E[r.s].t,to:E[r.e].t+Math.max(E[r.e].dur,1),fig:f.id,name:f.name||undefined,family:familyOf({name:f.name,form:f.form,cell:f.cellCode,known:f.known}).label,cell:{chrom:f.cellCode.chrom,start:f.cellCode.start,slots:f.cellCode.slots,rhythm:f.cellCode.rhythm,rootOff:f.cellCode.rootOff},
     repeats:Math.round((r.e-r.s+1)/f.cell.length*10)/10,span:f.span,view:f.pr,rhythmView:f.rr,form:f.form,odd:r.odd.map(i=>E[i].t),known:f.known?f.known.id:undefined,tex:{layer:"",motion:[]}}}
   const slimFig=f=>({id:f.id,hand:f.h,read:f.pr+"|"+f.rr,cell:f.cellCode,form:f.form,name:f.name||undefined,family:familyOf({name:f.name,form:f.form,cell:f.cellCode,known:f.known}).label,repeats:f.repeats,cycles:f.cycles,span:f.span,from:f.from,to:f.to,cyc:f.cyc,
-    runs:f.runs.map(r=>[r.s,r.e]),odd:f.odd,parts:f.parts,layers:f.layers,known:f.known?{id:f.known.id,name:f.known.name}:null,chance:f.chance});
+    runs:f.runs.map(r=>[r.s,r.e]),odd:f.odd,parts:f.parts,layers:f.layers,over:f.over,chordsUnder:f.chordsUnder,known:f.known?{id:f.known.id,name:f.known.name}:null,chance:f.chance});
   /* ---------------- words ---------------- */
   const figText=x=>familyOf(x).label+" · "+x.form+" · "+(x.cell.rhythm||"").replace(/\/\d+/g,"")+" · ×"+x.repeats;
   const stretchText=x=>(x.name?x.name+": ":"")+(x.form?x.form+" · ":"")+"cell "+x.cell.chrom+(x.cell.slots?" (slots "+x.cell.slots+(x.cell.start?", from the "+x.cell.start:"")+")":"")+" · "+x.cell.rhythm.replace(/\/\d+/g,"")+" · ×"+x.repeats+(x.span!=null?" · span "+x.span+" st":"")+(x.view?" · by "+(P_NAME[x.view]||x.view)+(x.rhythmView?" + "+R_NAME[x.rhythmView]:""):"")+(x.odd&&x.odd.length?" · "+x.odd.length+" odd note"+(x.odd.length>1?"s":"")+" (?)":"");
@@ -254,6 +292,6 @@ const figures=(()=>{
   const text=f=>{if(!f)return"";const F=f.figures||[];return["R","L"].map(h=>{const s=F.filter(x=>x.hand===h);return s.length?(h==="R"?"RH":"LH")+": "+s.slice(0,3).map(x=>x.form+" ×"+x.repeats).join(" → ")+(s.length>3?" …":""):""}).filter(Boolean).join(" · ")};
   /* what is kept with the piece */
   const store=f=>f?{v:2,figs:f.figures,links:f.links,bg:f.background,R:(f.hands.R.stretches||[]),L:(f.hands.L.stretches||[])}:null;
-  return{analyse,familyOf,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
+  return{analyse,familyOf,tree,treePaths,deliveryOf,rhythmWords,voicingWords,typeWords,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
 })();
 if(typeof window!=="undefined")window.figures=figures;
