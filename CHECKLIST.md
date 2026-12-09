@@ -562,3 +562,8 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Right hand only Dm7 G7 Cmaj7 (F A C D voicing): reads Dm7 G7 C, not F6.
 - [ ] Alberti bass with a right-hand tune, C then G over B: C then G/B. Alberti alone (no tune): G, 1st inversion.
 - [ ] A quick passing chord or passing note doesn't start a new chord unless it leads by 3 points for half a beat.
+
+## 71. Scale runs and 7th/9th chords in the chord tally
+- [ ] Hold a C chord (or C bass) and play a fast scale up and down over it: one C, no sus/add chords.
+- [ ] Play C for a bar, then B with a D bass: the second bar reads G/D, not part of a Cmaj9.
+- [ ] Real 7th chords struck together (Cmaj7, G7) still read as 7th chords.

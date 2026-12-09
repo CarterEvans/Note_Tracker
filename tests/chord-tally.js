@@ -30,4 +30,12 @@ want("D under a held Cmaj7",names(A([...blk(0,[60,64,67,71],2000),N(0,48,1000),N
 /* Alberti stays one chord per bar */
 {const ns=[];[[48,55,52,55],[47,55,50,55],[48,55,52,55]].forEach((p,b)=>{for(let r=0;r<2;r++)p.forEach((m,j)=>ns.push(N(b*2000+r*1000+j*250,m,240)))});want("Alberti C G C",names(A(ns,12)),["C","G","C"])}
 /* no hands: B is only a 3rd under D, so it is the lowest note (1st inversion), not a separate bass; the name shows G and the inversion line says 1st inversion */
+/* Mozart-style opening (C chord over an Alberti bass, then B, a turn and a G bass under it): bar 2 is G over D, not part of
+   a Cmaj9 made from bar 1's remembered C E G plus the new B and D (2026-12-09) */
+{const ns=[[0,72,1000],[1000,76,500],[1500,79,500],[2000,71,750],[2750,72,125],[2875,74,125],[3000,72,500]].map(([t,m,d])=>N(t,m,d));
+ [60,67,64,67,60,67,64,67,62,67,65,67,60,67,64,67].forEach((m,j)=>ns.push(N(j*250,m,250,1)));ns.sort((a,b)=>a.t-b.t);
+ want("C then G over D (no Cmaj9)",names(A(ns,8)).slice(0,2),["C","G/D"])}
+/* a scale run's middle notes don't count toward chords (Carter, 2026-12-09) */
+want("C Alberti + a 16th run up and down = C",names(A([[48,0],[55,250],[52,500],[55,750],[48,1000],[55,1250],[52,1500],[55,1750]].map(([m,t])=>N(t,m,250,1)).concat([72,74,76,77,79,81,83,84,83,81,79,77,76,74,72,71].map((m,i)=>N(i*125,m,125))).sort((a,b)=>a.t-b.t),4)),["C"]);
+want("held C bass + a scale down = C",names(A([N(0,48,2000,1),...[72,71,69,67,65,64,62,60].map((m,i)=>N(i*250,m,250))],4)),["C"]);
 console.log(JSON.stringify({fails},null,1));process.exit(fails.length?1:0);
