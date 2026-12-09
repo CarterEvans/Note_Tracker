@@ -5,13 +5,15 @@ const fs=require("fs"),vm=require("vm"),path=require("path"),ROOT=path.join(__di
 const win={console};win.window=win;vm.createContext(win);for(const f of["tonal-chord.js","figure-background.js","chord-read.js","figures.js"])vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),win,{filename:f});
 const{chordRead,figures}=win,fails=[],ok=(n,c,i)=>{if(!c)fails.push(n+(i!==undefined?" ("+JSON.stringify(i)+")":""))};
 const N=(t,m,d,l)=>({t,midi:m,dur:d,v:64,left:l}),time={beats:Array.from({length:40},(_,i)=>i*500),meter:4,pickup:0,sig:"4/4",bpm:120};
-/* Alberti C G E G in 8ths for 4 bars; the right hand changes C → F → C on beat 2 of bars 2 and 3 (mid-cycle) */
+/* Alberti C G E G in 8ths for 4 bars; the right hand changes C → F → C on beat 2 of bars 2 and 3 (mid-cycle). The
+   left hand's cycle only holds C-chord notes, so by Carter's rule (each note goes to the chords it belongs to) it is not
+   a real change: it stays under C */
 const ns=[];for(let k=0;k<32;k++){const bar=k>>3,c=[48,55,52,55];ns.push(N(k*250,c[k%4],240,1))}
 [[0,[64,67,72],2000],[2000,[64,67,72],500],[2500,[65,69,72],2000],[4500,[64,67,72],3500]].forEach(([t,ms,d])=>ms.forEach(m=>ns.push(N(t,m,d,0))));ns.sort((a,b)=>a.t-b.t);
 const h=chordRead.analyse(ns,[],{time,keyPc:0}),res=figures.analyse(ns,{time,harmony:h,bpm:120,keyPc:0});
 const alb=(res.figures||[]).find(f=>/Alberti/.test(f.family||f.name||""));ok("Alberti found",!!alb,(res.figures||[]).map(f=>f.family));
-if(alb){ok("crossing cycles filed as a change",(alb.changesUnder||[]).some(c=>/→/.test(c.label)),alb.changesUnder);
+if(alb){ok("a cycle holding only C notes is not a change",!(alb.changesUnder||[]).length,alb.changesUnder);
   ok("no odd bass voicings from half cycles",!(alb.chordsUnder||[]).some(c=>/in the bass/.test(c.vo)),alb.chordsUnder);
-  const paths=figures.treePaths(alb,"chord");ok("tree has the change under Chord progressions",paths.some(p=>p[0]==="Chord progressions"&&/→/.test(p[1])),paths);
+  const paths=figures.treePaths(alb,"chord");
   ok("…and the chord voicing under Chords",paths.some(p=>p[0]==="Chords"&&p[1]==="major triad"),paths)}
 console.log(JSON.stringify({fails},null,1));process.exit(fails.length?1:0);

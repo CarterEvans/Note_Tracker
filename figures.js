@@ -206,7 +206,15 @@ const figures=(()=>{
          "I → IV (C major → F major)", not as a voicing of either chord */
       const rootOf=c=>(String(c.name||"").match(/^[A-G][♯♭#b]?/)||[""])[0],nm=c=>(rootOf(c)+" "+typeWords(c.sym).replace(/ triad$/,"")).trim();
       const all=new Map(),chg=new Map();for(const r of f.runs)for(let i=r.s;i+p-1<=r.e;i+=p){const a=E[i].t,b=E[i+p-1].t+Math.max(E[i+p-1].dur,1),cs=under(a,b);
-        if(cs.length>1&&o.length<=1){const lab=cs.map(c=>c.rn||c.name).join(" → ")+" ("+cs.map(nm).join(" → ")+")",y=chg.get(lab)||{label:lab,n:0};y.n++;chg.set(lab,y);continue}
+        /* (Carter: the cycle holds a condensed voicing of both chords) each note goes to every chord it belongs to, a shared
+           note to both; each chord's voicing is read from its notes. Only one chord gets notes: not a real change, filed
+           under that chord */
+        if(cs.length>1&&o.length<=1){const cms=E.slice(i,i+p).flatMap(e=>e.ms),per=cs.map(c=>({c,ms:cms.filter(m=>c.tones&&c.tones.includes(m%12))}));
+          const own=per.filter(q=>q.ms.some(m=>!per.some(z=>z!==q&&z.ms.includes(m))));
+          if(own.length>=2){const vw=q=>{const ty=TY(q.c.sym);try{return voicingWords(ty&&chordRead.voicingOf?chordRead.voicingOf(q.ms,q.c.root,ty,q.c.sym,q.c.t,false):null)}catch(e){return voicingWords(null)}};
+            const lab=own.map(q=>q.c.rn||q.c.name).join(" → ")+" ("+own.map(q=>nm(q.c)+", "+vw(q)).join(" → ")+")",y=chg.get(lab)||{label:lab,n:0};y.n++;chg.set(lab,y);continue}
+          const one=own[0]||per.sort((a,b)=>b.ms.length-a.ms.length)[0];if(one&&one.ms.length){const ty=TY(one.c.sym);let vo;try{vo=voicingWords(ty&&chordRead.voicingOf?chordRead.voicingOf(one.ms,one.c.root,ty,one.c.sym,one.c.t,false):null)}catch(e){vo=voicingWords(null)}
+            const k=typeWords(one.c.sym)+"|"+vo,y=all.get(k)||{type:typeWords(one.c.sym),vo,n:0};y.n++;all.set(k,y)}continue}
         for(const c of cs){const x=ch1(c,i,i+p-1),k=x.type+"|"+x.vo,y=all.get(k)||{type:x.type,vo:x.vo,n:0};y.n++;all.set(k,y)}}
       /* a cycle missing a note over its chord (no spacing to name) joins the full version of the same position */
       for(const[k,y]of[...all]){if(/,/.test(y.vo)||/no chord|in the bass/.test(y.vo))continue;const full=[...all.values()].filter(z=>z!==y&&z.type===y.type&&z.vo.startsWith(y.vo+",")).sort((a,b)=>b.n-a.n)[0];if(full){full.n+=y.n;all.delete(k)}}

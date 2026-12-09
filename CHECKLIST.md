@@ -576,3 +576,7 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Play a piece with an Alberti bass over I V I and open ⛶ Analysis: under Figures, "Chord progressions › I V" and "Chords › major triad › (voicing) › Broken chord › Alberti › 8th ×4".
 - [ ] "Delivery first" button regroups by delivery › rhythm › chord.
 - [ ] Each leaf links to its figure card.
+
+## 74. Figures across a chord change
+- [ ] Alberti over C, then the right hand moves to F halfway through a left-hand cycle that still only plays C notes: the figure stays under C major (no "in the bass" voicing).
+- [ ] A cycle whose notes really belong to two chords shows under Chord progressions as "I → IV (C major, voicing → F major, voicing)".
