@@ -571,3 +571,8 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 ## 72. Chord changes inside a bar (turns, Alberti changing on beat 3)
 - [ ] C for a bar, then B with a quick C-D-C turn over a G Alberti (D G F G), then C on beat 3: reads C | G/D, C. No "Gsus4" or "Em".
 - [ ] F over C for 2 beats then C: reads F/C, C, without "add 9" or "6".
+
+## 73. Figure tree on the Analysis page
+- [ ] Play a piece with an Alberti bass over I V I and open ⛶ Analysis: under Figures, "Chord progressions › I V" and "Chords › major triad › (voicing) › Broken chord › Alberti › 8th ×4".
+- [ ] "Delivery first" button regroups by delivery › rhythm › chord.
+- [ ] Each leaf links to its figure card.

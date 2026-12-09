@@ -28,6 +28,10 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,info)=>{if(!c)fails.pu
   const vb=svg.getAttribute("viewBox").split(" ").map(Number);ok("viewBox holds the lanes",Math.max(...rects.map(x=>x.y))<vb[1]+vb[3],vb);
   boxes[0].dispatchEvent(new MouseEvent("click",{bubbles:true}));ok("tap shows the full reading",/code/.test(a.querySelector(".anInfo").textContent),a.querySelector(".anInfo").textContent);
   ok("summary",/Lead sheet/.test(a.querySelector(".anSum").textContent)&&/Patterns of play/.test(a.querySelector(".anSum").textContent),a.querySelector(".anSum").textContent);
+  /* the figure tree (Carter, 2026-12-09): chord › voicing › delivery › rhythm, or delivery first */
+  {const tr=a.querySelector(".anTree");ok("figure tree shown",!!tr);const txt=tr?tr.textContent:"";ok("tree: chords › major triad › Alberti",/Chords/.test(txt)&&/major triad/.test(txt)&&/Alberti/.test(txt),txt.slice(0,300));
+   ok("tree: progression branch for a figure over 2 chords",/Chord progressions/.test(txt),txt.slice(0,300));
+   const b=tr&&tr.querySelector('[data-v=delivery]');if(b){b.click();const t2=(a.querySelector(".anTree")||{}).textContent||"";ok("delivery-first view",/By delivery/.test(t2),t2.slice(0,200));a.querySelector('.anTree [data-v=chord]').click()}}
   /* kept piece after a reload: the stored data alone is enough */
   const id=T.passages()[0].id;T.analysis.close();T.analysis.open(id);ok("opens a kept piece",a.querySelectorAll(".anBox").length===boxes.length);
   document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));ok("Escape closes",a.hidden);
