@@ -655,6 +655,9 @@ const matrixTag=(()=>{
     let tex=null;try{if(window.texture)tex=texture.analyse(passNotes(p),{time,harmony,fig,bpm:r.bpm})}catch(e){console.warn("texture",e)}
     r.texture=tex;p.texture=window.texture?texture.store(tex):null;
     r.figures=fig;p.figures=window.figures?figures.store(fig):null;
+    /* each hand cut into the small figures the app knows, with their settings (pieces.js, figures-as-slots part 1, Carter 2026-12-09) */
+    let pcs=null;try{if(window.pieces)pcs=pieces.analyse(passNotes(p),{time,harmony,bpm:r.bpm,keyPc:harmony?harmony.key:null})}catch(e){console.warn("pieces",e)}
+    r.pieces=pcs;p.pieces=window.pieces?pieces.store(pcs):null;
     p.chords=passSummary(r);p.v=VERSION;p.re=Date.now();savePass(p);if(passage&&passage.id===id){passage.chords=p.chords;passage.time=time;passage.harmony=p.harmony;passage.texture=p.texture}
     try{dispatchEvent(new CustomEvent("matrix-reread",{detail:{id,...r}}))}catch(e){}return r}
   /* what the time analysis is told: the metronome's tempo, time signature and click grid when it was on; your own pick of time signature */
@@ -794,12 +797,12 @@ const matrixTag=(()=>{
     function render(){const a=el();if(a.hidden)return;const list=ready();let p=list.find(x=>x.id===sel)||list[list.length-1];
       const head=`<div class="anHead"><h2>Piece analysis</h2>${list.length?`<select class="anPick">${list.slice(-20).reverse().map(x=>`<option value="${x.id}"${p&&x.id===p.id?" selected":""}>${new Date(x.d).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} · ${x.notes.length} notes${x.s==="mypat"?" · Known figures":x.s==="xml"?" · 📄 "+esc(x.name||"written music")+(x.cut?" (first 3000 of "+x.cut+")":""):""}</option>`).join("")}</select>`:""}<button type="button" class="anClose" title="Back to Home">✕ Close</button></div>`;
       if(!p){a.innerHTML=head+`<p class="fpNone">Play something on Home, then pause for 8 seconds: the piece shows up here with its chords and patterns of play under the sheet.</p>`;wire(a);return}
-      sel=p.id;if(!p.time||!p.harmony||!p.figures||(window.texture&&!p.texture)||p.v!==VERSION||(window.figures&&(p.figures.v!==2||figures.FV&&p.figures.fv!==figures.FV))||(window.chordRead&&p.harmony.v!==2)){reread(p.id);p=passes().find(x=>x.id===sel)||p}
+      sel=p.id;if(!p.time||!p.harmony||!p.figures||(window.texture&&!p.texture)||p.v!==VERSION||(window.figures&&(p.figures.v!==2||figures.FV&&p.figures.fv!==figures.FV))||(window.pieces&&(!p.pieces||p.pieces.v!==pieces.V))||(window.chordRead&&p.harmony.v!==2)){reread(p.id);p=passes().find(x=>x.id===sel)||p}
       const t=p.time,sh=t&&window.timeRead&&window.sheetRender?timeRead.sheet(passNotes(p),p.ped||[],t):null,h=p.harmony,f=p.figures;
       const sum=[t&&window.timeRead?"<b>Time:</b> "+esc(timeRead.text(t)):"",h&&h.chords&&h.chords.length?"<b>Lead sheet:</b> "+esc(h.lead)+(h.prog?"<br><b>Progression:</b> "+esc(h.prog):""):"",
         f&&(f.R.length||f.L.length)?"<b>Patterns of play:</b> "+(f.figs?esc(f.figs.length+" figure"+(f.figs.length>1?"s":"")+" (below the sheet)"):["R","L"].map(k=>f[k].length?(k==="R"?"RH ":"LH ")+esc(f[k].map(x=>x.name||x.cell.chrom).join(" → ")):"").filter(Boolean).join(" · ")):""].filter(Boolean).join("<br>");
       a.innerHTML=head+`<div class="anSum">${sum||"Nothing read yet."}</div>`+(sh?`<div class="anSheet"><svg></svg></div>`:`<p class="fpNone">The sheet needs a few beats of steady playing to be drawn.</p>`)+
-        `<div class="anInfo">Tap a box under the sheet for everything the app read there.</div>`+(f&&f.figs&&f.figs.length?`<h3 class="anFigH">Figures</h3>${figTree(f)}<div class="anFigs">${f.figs.map(x=>figCard(x,f)).join("")}</div>`:"")+`<div class="anKey">Chords: blue = main chord, yellow = passing chord, green = movement within the chord. Purple = right-hand pattern, teal = left-hand pattern. A pattern box spans every note of it.</div>`+
+        `<div class="anInfo">Tap a box under the sheet for everything the app read there.</div>`+(f&&f.figs&&f.figs.length?`<h3 class="anFigH">Figures</h3>${figTree(f)}<div class="anFigs">${f.figs.map(x=>figCard(x,f)).join("")}</div>`:"")+`${piecesList(p)}<div class="anKey">Chords: blue = main chord, yellow = passing chord, green = movement within the chord. Purple = right-hand pattern, teal = left-hand pattern. A pattern box spans every note of it.</div>`+
         (h&&h.chords&&h.chords.length?`<details><summary>Every chord in a list</summary>${h.chords.map(c=>`<div style="margin:2px 0">${chordInfo(c)}</div>`).join("")}</details>`:"")+
         (f&&(f.R.length||f.L.length)?`<details><summary>Every pattern in a list</summary>${["R","L"].flatMap(k=>f[k].map(x=>`<div style="margin:2px 0">${figInfo(k,x)}</div>`)).join("")}</details>`:"");
       wire(a);if(!sh)return;const svg=a.querySelector(".anSheet svg");sh.svg=svg;sh.view=a.querySelector(".anSheet");
@@ -807,6 +810,11 @@ const matrixTag=(()=>{
       try{sheetRender(sh);const info=lanes(sh,p,svg),box=a.querySelector(".anInfo");
         svg.querySelectorAll(".anBox").forEach(g=>g.onclick=()=>{svg.querySelectorAll(".anBox.on").forEach(x=>x.classList.remove("on"));g.classList.add("on");box.innerHTML=info[+g.dataset.k]})}
       catch(e){console.warn("piece analysis",e);a.querySelector(".anSheet").textContent="The sheet couldn't be drawn."}}
+    /* the pieces each hand was cut into (figures as slots, part 1): a list to check the cuts against the sheet */
+    function piecesList(p){const k=p&&p.pieces;if(!k||!window.pieces||!(k.R.length||k.L.length))return"";
+      const row=x=>`<tr><td>${esc(pieces.where(x.pos,p.time))}</td><td>${esc(x.chord||"")}</td><td><b>${esc(x.words)}</b></td><td>${esc(pieces.rhythmWords(x.rhythm))}</td></tr>`;
+      const hand=(h,name)=>k[h].length?`<h4 style="margin:8px 0 2px">${name} (${k[h].length})</h4><table class="anPcs" style="border-collapse:collapse;font-size:13px"><tr style="color:#999"><td>bar.beat</td><td>chord</td><td>piece</td><td>rhythm</td></tr>${k[h].map(row).join("")}</table>`:"";
+      return`<details class="anPieces" open><summary><b>Pieces</b> (each hand cut into the small figures the app knows)</summary>${hand("R","Right hand")}${hand("L","Left hand")}</details>`}
     /* the figure tree (Carter, 2026-12-09): chord progression › chords › chord type › voicing › delivery › rhythm, scale runs,
        lines; or delivery first. A figure over several chords shows under its progression and under each chord. */
     let treeView="chord",lastP=null,lastFigs=null;
