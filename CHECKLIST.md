@@ -620,3 +620,7 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Play a melody over a held chord in the same hand: the melody notes stay melody (not a roll).
 - [ ] With the sustain pedal down, play a B minor broken chord, then a G bass: the Chords lane changes to G on the G bass (before this, notes pressed with the pedal down were left out and it stayed on Bm).
 - [ ] Older pieces read again when opened (the sheet's rhythm is unchanged: rolls only change the analysis, not the beat or the written notes).
+
+## 81. Full browser storage (2026-12-12)
+- [ ] After this update, play something on Home and pause 8 s: ▲ Time & sheet shows the piece and ⛶ Analysis lists it with today's date (before, nothing new was saved since Dec 9 because storage was full).
+- [ ] No red "storage is full" banner shows during normal use. If it does, export a backup from Statistics and tell Claude.

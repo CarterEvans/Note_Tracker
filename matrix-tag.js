@@ -641,7 +641,7 @@ const matrixTag=(()=>{
     let r;try{r=read(passNotes(p),{src:p.s,bpm:p.auto?null:p.bpm,beats:p.beats,fifths:p.fifths??undefined})}catch(e){console.warn("matrix re-read",e);return null}
     const tag=x=>({...x,ps:id,re:Date.now()}),f=r.form,anyForm=anyFormOf(f);
     const put=(k,list,cap)=>{if(p.s==="xml")return;const all=load(k).filter(x=>x.ps!==id).concat(list.map(tag));if(all.length>cap)all.splice(0,all.length-cap);try{localStorage.setItem(k,JSON.stringify(all))}catch(e){}};
-    put(PLAYED,[...r.chords,...r.lines,...(anyForm?[{k:"form",v:VERSION,d:p.d,s:p.s,key:r.key,...f}]:[])],3000);put(LINKS,r.links,2000);
+    put(PLAYED,[...r.chords,...r.lines,...(anyForm?[{k:"form",v:VERSION,d:p.d,s:p.s,key:r.key,...f}]:[])],1500);put(LINKS,r.links,1000);
     /* the time analysis, from every key press and release and every pedal move */
     let time=null;try{if(window.timeRead)time=timeRead.analyse(passNotes(p),p.ped||[],timeOpts(p,r))}catch(e){console.warn("time analysis",e)}
     p.time=time;r.time=time;
