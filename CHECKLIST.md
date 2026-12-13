@@ -633,3 +633,4 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Nothing the app decides is shown (no bars, note values, hands, chord names or roll marks).
 - [ ] Tap a note: its key, press time (s), how long held (ms) and velocity appear below.
 - [ ] The picker lists saved pieces; choosing one draws it the same way. Zoom − / + changes how wide 100 ms is.
+- [ ] (2026-12-13) The page shows eight staves stacked: Whole (4 s), Half (2 s), Quarter (1 s), 8th, 16th, 32nd, 64th, Raw, all on one time axis that scrolls together. On each level row, every note sits on the red mark before its press (notes in one bucket stack as a chord, a key pressed twice in a bucket shows once, no held bars). Tapping a note on a level row also says which mark it was moved back to.
