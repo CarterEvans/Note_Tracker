@@ -624,3 +624,11 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 ## 81. Full browser storage (2026-12-12)
 - [ ] After this update, play something on Home and pause 8 s: ▲ Time & sheet shows the piece and ⛶ Analysis lists it with today's date (before, nothing new was saved since Dec 9 because storage was full).
 - [ ] No red "storage is full" banner shows during normal use. If it does, export a backup from Statistics and tell Claude.
+
+## 82. Raw timeline (2026-12-13)
+- [ ] Home → ⛶ Raw timeline opens a full page; with nothing played it says "Play something".
+- [ ] Play a few keys: each appears live on the grand staff at its pitch (black keys with ♯, middle C and up on the treble), placed across by real time only, with a mark every 100 ms and a number every second.
+- [ ] A held key's note stretches right in red while held; when let go it stays as a blue bar exactly as long as it was held. Pedal down shows a purple strip at the bottom.
+- [ ] Nothing the app decides is shown (no bars, note values, hands, chord names or roll marks).
+- [ ] Tap a note: its key, press time (s), how long held (ms) and velocity appear below.
+- [ ] The picker lists saved pieces; choosing one draws it the same way. Zoom − / + changes how wide 100 ms is.
