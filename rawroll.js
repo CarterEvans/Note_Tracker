@@ -1,11 +1,11 @@
 /* Raw timeline (Carter, 2026-12-13): every key exactly as the machine logged it, to check what the app receives.
    Up the side: a grand staff, each note on its own line or space (black keys written with ♯, middle C and above on the
-   treble staff, by pitch alone). Across: real time only, 1 to 1, with a mark every 100 ms and a number every second.
+   treble staff, by pitch alone). Across: real time only, 1 to 1, with a mark every 100 ms and a number every second, and a red line where each quarter note would land at 60 BPM in 4/4 (thicker each measure).
    No bars, beats, note values, hands, chords, rolls or names: nothing the app decides about the notes is shown.
    Each note stretches right (a bar the height of the notehead) for as long as the key was held; the strip at the bottom = sustain pedal down.
    Shows what is being played now (Live) or any saved piece (matrixTag.passages(), your own playing only). */
 (function(){
-  const SET={PX:0.4,ZOOMS:[0.1,0.2,0.4,0.8,1.6],IDLE:8000,MAX:3000};/* PX = pixels per ms (100 ms = 40 px) */
+  const SET={BPM:60,BEATS:4,PX:0.4,ZOOMS:[0.1,0.2,0.4,0.8,1.6],IDLE:8000,MAX:3000};/* PX = pixels per ms (100 ms = 40 px) */
   let px=SET.PX,live={t0:null,last:0,notes:[],ped:[]},sel="live",el=null,timer=null,pend=false;
   /* ---- the live log: presses, releases and pedal moves at the MIDI event time ---- */
   function fresh(t){if(live.t0==null||t-live.last>SET.IDLE&&!live.notes.some(n=>n.dur==null)){live={t0:t,last:t,notes:[],ped:live.pedDown?[[0,1]]:[],pedDown:live.pedDown}}}
@@ -29,8 +29,11 @@
     const ys=notes.map(n=>Y(step(n.midi),n.midi>=60)),lo=Math.min(40,...ys.map(y=>y-20)),hi=Math.max(220,...ys.map(y=>y+20));
     const line=(x1,y1,x2,y2,c="#000",w=1)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}"/>`;
     let o="";
-    /* time marks: every 100 ms light, every second darker and numbered */
-    for(let t=0;t<=tMax+100;t+=100){const x=X(t),sec=t%1000===0;o+=line(x,lo,x,hi+30,sec?"#9aa3b5":"#e3e6ec",sec?1:.6);if(sec)o+=`<text x="${x+3}" y="${lo+10}" font-size="11" fill="#667">${t/1000} s</text>`}
+    /* time marks: every 100 ms light, every second numbered */
+    for(let t=0;t<=tMax+100;t+=100){const x=X(t),sec=t%1000===0;o+=line(x,lo,x,hi+30,sec?"#c3c8d2":"#e3e6ec",sec?1:.6);if(sec)o+=`<text x="${x+3}" y="${lo+10}" font-size="11" fill="#667">${t/1000} s</text>`}
+    /* where each quarter note would land at SET.BPM in SET.BEATS/4 from the first press (Carter, 2026-12-13): a red line per
+       beat, thicker at the start of each measure */
+    const q=60000/SET.BPM;for(let k=0;k*q<=tMax+q;k++){const x=X(k*q),bar=k%SET.BEATS===0;o+=`<line class="rwBeat" x1="${x}" y1="${lo+14}" x2="${x}" y2="${hi+30}" stroke="#e5484d" stroke-width="${bar?2.2:1}" opacity="${bar?.85:.6}"/>`}
     for(const tr of[true,false]){const b=tr?30:18;for(let i=0;i<5;i++)o+=line(0,Y(b+i*2,tr),W,Y(b+i*2,tr));
       o+=`<text x="26" y="${tr?Y(b,tr)+6:Y(b+4,tr)+12}" font-size="${tr?52:40}" text-anchor="middle">${tr?"𝄞":"𝄢"}</text>`}
     o+=line(0,Y(38,true),0,Y(18,false),"#000",2);
@@ -49,7 +52,7 @@
   /* ---- the page ---- */
   function build(){el=document.getElementById("fpRaw");if(!el){el=document.createElement("div");el.id="fpRaw";el.hidden=true;el.setAttribute("role","dialog");el.setAttribute("aria-label","Raw timeline");document.body.appendChild(el)}
     el.innerHTML=`<div class="rwHead"><h2>Raw timeline</h2><select class="rwSel" aria-label="Which playing"></select><span class="rwZoom">Zoom <button type="button" data-z="-1">−</button> <button type="button" data-z="1">+</button></span><button type="button" class="rwClose">✕ Close</button></div>
-      <div class="rwNote">Every key exactly as the machine logged it: notes sit on the staff by pitch, and across by real time only (a mark every 100 ms). Each note stretches right for as long as the key was held (red = still held); the purple strip is the sustain pedal. Tap a note for its numbers.</div>
+      <div class="rwNote">Every key exactly as the machine logged it: notes sit on the staff by pitch, and across by real time only (a mark every 100 ms). Red lines: where each quarter note would land at 60 BPM in 4/4, counted from the first key (thicker = start of a measure). Each note stretches right for as long as the key was held (red = still held); the purple strip is the sustain pedal. Tap a note for its numbers.</div>
       <div class="rwScroll"></div><div class="rwInfo">&nbsp;</div>`;
     el.querySelector(".rwClose").onclick=close;
     el.querySelector(".rwSel").onchange=e=>{sel=e.target.value;el.querySelector(".rwInfo").innerHTML="&nbsp;";draw(sel==="live")};

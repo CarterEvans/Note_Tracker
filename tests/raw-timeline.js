@@ -19,6 +19,7 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,info)=>{if(!c)fails.pu
   const marks=[...svg.querySelectorAll("line")].filter(l=>l.getAttribute("x1")===l.getAttribute("x2")&&+l.getAttribute("y2")-+l.getAttribute("y1")>100);ok("100 ms marks",marks.length>=15,marks.length);
   const txt=[...svg.querySelectorAll("text")].map(t=>t.textContent);ok("seconds numbered",txt.includes("1 s"),txt);
   ok("no app labels (chords, hands, rolled)",!txt.some(t=>/rolled|C major|Right|Left|♭/.test(t)),txt);
+  const beats=[...svg.querySelectorAll(".rwBeat")].map(l=>({x:+l.getAttribute("x1"),w:+l.getAttribute("stroke-width")}));ok("red quarter lines every 1000 ms at 60 BPM, thicker every 4th",beats.length>=3&&Math.abs(beats[1].x-beats[0].x-1000*px)<.01&&Math.abs(beats[0].x-heads[0].x)<.01&&beats[0].w>beats[1].w,beats);
   ok("pedal strip",svg.querySelectorAll("rect[fill='#7c3aed']").length===1);
   const held=[...svg.querySelectorAll(".rwBar")].map(l=>+l.getAttribute("width"));ok("held lines are the held time",Math.abs(held[0]-900*px)<.01&&Math.abs(held[3]-500*px)<.01,held);
   svg.querySelector(".rwN").dispatchEvent(new MouseEvent("click",{bubbles:true}));ok("tap shows the raw numbers",/C4 \(key 60\) · pressed at 0\.000 s · held 900 ms · velocity 70/.test(a.querySelector(".rwInfo").textContent),a.querySelector(".rwInfo").textContent);

@@ -628,6 +628,7 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 ## 82. Raw timeline (2026-12-13)
 - [ ] Home → ⛶ Raw timeline opens a full page; with nothing played it says "Play something".
 - [ ] Play a few keys: each appears live on the grand staff at its pitch (black keys with ♯, middle C and up on the treble), placed across by real time only, with a mark every 100 ms and a number every second.
+- [ ] Red lines mark where each quarter note would land at 60 BPM in 4/4 (one per second from the first key, thicker every 4th = each measure).
 - [ ] A held key's note stretches right in red while held; when let go it stays as a blue bar exactly as long as it was held. Pedal down shows a purple strip at the bottom.
 - [ ] Nothing the app decides is shown (no bars, note values, hands, chord names or roll marks).
 - [ ] Tap a note: its key, press time (s), how long held (ms) and velocity appear below.
