@@ -20,10 +20,10 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,info)=>{if(!c)fails.pu
   const txt=[...svg.querySelectorAll("text")].map(t=>t.textContent);ok("seconds numbered",txt.includes("1 s"),txt);
   ok("no app labels (chords, hands, rolled)",!txt.some(t=>/rolled|C major|Right|Left|♭/.test(t)),txt);
   ok("pedal strip",svg.querySelectorAll("rect[fill='#7c3aed']").length===1);
-  const held=[...svg.querySelectorAll(".rwN line")].map(l=>+l.getAttribute("x2")-+l.getAttribute("x1"));ok("held lines are the held time",Math.abs(held[0]-900*px)<.01&&Math.abs(held[3]-500*px)<.01,held);
+  const held=[...svg.querySelectorAll(".rwBar")].map(l=>+l.getAttribute("width"));ok("held lines are the held time",Math.abs(held[0]-900*px)<.01&&Math.abs(held[3]-500*px)<.01,held);
   svg.querySelector(".rwN").dispatchEvent(new MouseEvent("click",{bubbles:true}));ok("tap shows the raw numbers",/C4 \(key 60\) · pressed at 0\.000 s · held 900 ms · velocity 70/.test(a.querySelector(".rwInfo").textContent),a.querySelector(".rwInfo").textContent);
   /* sharps written as ♯ */
-  R.on(61,50,t0+1700);await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));ok("black key with ♯, still held dashed",[...a.querySelectorAll(".rwScroll text")].some(t=>t.textContent==="♯")&&!!a.querySelector(".rwScroll line[stroke-dasharray]"));R.off(61,t0+1800);
+  R.on(61,50,t0+1700);await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));ok("black key with ♯, still held red",[...a.querySelectorAll(".rwScroll text")].some(t=>t.textContent==="♯")&&!!a.querySelector(".rwScroll .rwBar[fill='#e5484d']"));R.off(61,t0+1800);
   /* a saved piece */
   localStorage.setItem("mxPassages",JSON.stringify([{id:"psT",d:Date.now(),s:"free",notes:[[0,72,400,80,0,0],[250,48,600,60,1,0]],ped:[]}]));
   a.querySelector(".rwClose").click();ok("closes",a.hidden);document.getElementById("rawTab").click();

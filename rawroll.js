@@ -2,7 +2,7 @@
    Up the side: a grand staff, each note on its own line or space (black keys written with ♯, middle C and above on the
    treble staff, by pitch alone). Across: real time only, 1 to 1, with a mark every 100 ms and a number every second.
    No bars, beats, note values, hands, chords, rolls or names: nothing the app decides about the notes is shown.
-   A thin line after each notehead = how long the key was held; the strip at the bottom = sustain pedal down.
+   Each note stretches right (a bar the height of the notehead) for as long as the key was held; the strip at the bottom = sustain pedal down.
    Shows what is being played now (Live) or any saved piece (matrixTag.passages(), your own playing only). */
 (function(){
   const SET={PX:0.4,ZOOMS:[0.1,0.2,0.4,0.8,1.6],IDLE:8000,MAX:3000};/* PX = pixels per ms (100 ms = 40 px) */
@@ -42,14 +42,14 @@
     notes.forEach((n,i)=>{const tr=n.midi>=60,b=tr?30:18,st=step(n.midi),y=Y(st,tr),x=X(n.t);
       for(let l=b-2;l>=st;l-=2)o+=line(x-9,Y(l,tr),x+9,Y(l,tr));for(let l=b+10;l<=st;l+=2)o+=line(x-9,Y(l,tr),x+9,Y(l,tr));
       const e=end(n),held=n.dur==null;
-      o+=`<g class="rwN" data-i="${i}"><line x1="${x}" y1="${y}" x2="${Math.max(x,X(e))}" y2="${y}" stroke="${held?"#e5484d":"#3b6fd4"}" stroke-width="3" opacity=".7"${held?' stroke-dasharray="4 3"':""}/>`+
+      o+=`<g class="rwN" data-i="${i}"><rect class="rwBar" x="${x}" y="${y-4}" width="${Math.max(0,X(e)-x)}" height="8" rx="4" fill="${held?"#e5484d":"#3b6fd4"}" opacity=".75"/>`+
         (SHARP[n.midi%12]?`<text x="${x-14}" y="${y+5}" font-size="14" text-anchor="middle">♯</text>`:"")+
         `<ellipse cx="${x}" cy="${y}" rx="5.5" ry="4.2" fill="#000"/><rect x="${x-8}" y="${y-7}" width="16" height="14" fill="transparent"/></g>`});
     return{svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${py+24-lo+10}" viewBox="0 ${lo-6} ${W} ${py+24-lo+10}" style="display:block">${o}</svg>`,W}}
   /* ---- the page ---- */
   function build(){el=document.getElementById("fpRaw");if(!el){el=document.createElement("div");el.id="fpRaw";el.hidden=true;el.setAttribute("role","dialog");el.setAttribute("aria-label","Raw timeline");document.body.appendChild(el)}
     el.innerHTML=`<div class="rwHead"><h2>Raw timeline</h2><select class="rwSel" aria-label="Which playing"></select><span class="rwZoom">Zoom <button type="button" data-z="-1">−</button> <button type="button" data-z="1">+</button></span><button type="button" class="rwClose">✕ Close</button></div>
-      <div class="rwNote">Every key exactly as the machine logged it: notes sit on the staff by pitch, and across by real time only (a mark every 100 ms). The line after a note is how long the key was held (red dashes = still held); the purple strip is the sustain pedal. Tap a note for its numbers.</div>
+      <div class="rwNote">Every key exactly as the machine logged it: notes sit on the staff by pitch, and across by real time only (a mark every 100 ms). Each note stretches right for as long as the key was held (red = still held); the purple strip is the sustain pedal. Tap a note for its numbers.</div>
       <div class="rwScroll"></div><div class="rwInfo">&nbsp;</div>`;
     el.querySelector(".rwClose").onclick=close;
     el.querySelector(".rwSel").onchange=e=>{sel=e.target.value;el.querySelector(".rwInfo").innerHTML="&nbsp;";draw(sel==="live")};

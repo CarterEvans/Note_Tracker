@@ -628,7 +628,7 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 ## 82. Raw timeline (2026-12-13)
 - [ ] Home → ⛶ Raw timeline opens a full page; with nothing played it says "Play something".
 - [ ] Play a few keys: each appears live on the grand staff at its pitch (black keys with ♯, middle C and up on the treble), placed across by real time only, with a mark every 100 ms and a number every second.
-- [ ] A held key shows a red dashed line that grows; when let go it turns into a blue line as long as it was held. Pedal down shows a purple strip at the bottom.
+- [ ] A held key's note stretches right in red while held; when let go it stays as a blue bar exactly as long as it was held. Pedal down shows a purple strip at the bottom.
 - [ ] Nothing the app decides is shown (no bars, note values, hands, chord names or roll marks).
 - [ ] Tap a note: its key, press time (s), how long held (ms) and velocity appear below.
 - [ ] The picker lists saved pieces; choosing one draws it the same way. Zoom − / + changes how wide 100 ms is.
