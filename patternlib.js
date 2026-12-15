@@ -352,13 +352,15 @@ const patternLib=(()=>{
   }
   /* live playing in Free play and Jazz improv: notes are grouped, split into hands (hands() above), and checked after a pause */
   const live={notes:[],timer:null,ctx:null,ped:false};
+  /* the piano's own MIDI timestamp for the key being handled (noteTime in note-tracker.html), or the clock now when there is none */
+  const stamp=()=>typeof noteTime==="function"?noteTime():performance.now();
   function hear(midi,src,ctx,vel){
-    const t=performance.now();live.ctx={src,...ctx};live.notes.push({t,midi,v:vel||null,ped:live.ped,dur:null});clearTimeout(live.timer);
+    const t=stamp();live.ctx={src,...ctx};live.notes.push({t,midi,v:vel||null,ped:live.ped,dur:null});clearTimeout(live.timer);
     live.timer=setTimeout(()=>flush(true),1500);if(live.notes.length>60)flush(false);
   }
   /* key releases and the sustain pedal, for how long each note was held (articulation in the pattern matrix) */
-  function release(midi){const t=performance.now();if(window.matrixTag&&matrixTag.release)matrixTag.release(midi,t);for(let i=live.notes.length-1;i>=0;i--){const n=live.notes[i];if(n.midi===midi){if(n.dur===null)n.dur=t-n.t;return}}}
-  function pedal(v){live.ped=!!v;if(window.matrixTag&&matrixTag.pedal)matrixTag.pedal(!!v,performance.now())}
+  function release(midi){const t=stamp();if(window.matrixTag&&matrixTag.release)matrixTag.release(midi,t);for(let i=live.notes.length-1;i>=0;i--){const n=live.notes[i];if(n.midi===midi){if(n.dur===null)n.dur=t-n.t;return}}}
+  function pedal(v){live.ped=!!v;if(window.matrixTag&&matrixTag.pedal)matrixTag.pedal(!!v,stamp())}
   /* key names for statistics split by key */
   const PCN=["C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","B"],keyName=f=>["Gb","Db","Ab","Eb","Bb","F","C","G","D","A","E","B","F#"][Math.max(-6,Math.min(6,f))+6]+" major";
   /* the major key the notes fit best; among keys that fit equally, the one whose tonic is the lowest or first note
