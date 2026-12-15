@@ -200,14 +200,14 @@ $("saveNo").onclick=()=>{pendingTake=null;$("saveBox").hidden=true;$("beat").tex
 const TPB=12;
 function engrave(tk){
   const q=60000/tk.bpm,open_={},raw=[],pm=[];
-  for(const[t,type,a,b]of tk.ev){if(type===1){if(open_[a])open_[a].t1=t;open_[a]={n:a,v:b,t0:t,t1:null};raw.push(open_[a])}else if(type===0){if(open_[a]){open_[a].t1=t;delete open_[a]}}else pm.push({t,s:a?"Ped.":"✱"})}
+  for(const[t,type,a,b,c]of tk.ev){if(type===1){if(open_[a])open_[a].t1=t;open_[a]={n:a,v:b,rl:c?1:0,t0:t,t1:null};raw.push(open_[a])}else if(type===0){if(open_[a]){open_[a].t1=t;delete open_[a]}}else pm.push({t,s:a?"Ped.":"✱"})}
   for(const x of raw)if(x.t1==null)x.t1=tk.len;
   const beatOf=t=>Math.floor(Math.round(t/(q/4))/4),trip=new Set(),by=new Map();
   for(const x of raw){const b=beatOf(x.t0);(by.get(b)||by.set(b,[]).get(b)).push(x.t0-b*q)}
   for(const[b,ts]of by){const err=g=>ts.reduce((s,t)=>s+Math.abs(t-Math.round(t/g)*g),0);
     if(ts.some(t=>{const k=Math.round(t/(q/3));return k===1||k===2})&&err(q/3)+ts.length*q*.02<err(q/4))trip.add(b)}
   const snap=t=>{const b=beatOf(t),g=trip.has(b)?4:3;return b*TPB+Math.max(0,Math.round((t-b*q)/(q*g/TPB))*g)};
-  const notes=raw.map(x=>({n:x.n,v:x.v,s:snap(x.t0),e:snap(x.t1)})).sort((a,b)=>a.s-b.s);
+  const notes=raw.map(x=>({n:x.n,v:x.v,rl:x.rl,s:snap(x.t0),e:snap(x.t1)})).sort((a,b)=>a.s-b.s);
   /* treble or bass: keys starting together are a chord, split into hands by how far apart they are (patternLib.hands) */
   {const at=[...new Set(notes.map(x=>x.s))].map(k=>notes.filter(x=>x.s===k)),H=handGuess(at.map(g=>g.map(x=>x.n)));at.forEach((g,i)=>g.forEach((x,k)=>x.tr=H[i][k]==="r"))}
   /* a short, detached note is written as an eighth (or up to the next note in that hand), so staccato doesn't fill the page with rests */
@@ -248,6 +248,8 @@ function sheetRender(sh){
       if(!r.ns){if(r.full){const cx=(x+X(r.pos+r.d-1))/2;o+=`<rect x="${cx-7}" y="${mid-10}" width="14" height="5"/>`}
         else if(r.d===48||r.d===24)o+=`<rect x="${x-7}" y="${r.d===48?mid-10:mid-5}" width="14" height="5"/>`;else o+=text(x,mid+8,r.d===12?"𝄽":r.d===3?"𝄿":"𝄾",30);continue}
       const sts=r.ns.map(step),up=(sts[0]+sts[sts.length-1])/2<b+4;let prev=-99,sh_=false;
+      /* a rolled chord: the wavy arpeggio line to the left of the chord, from its lowest note to its highest */
+      if(!r.cont&&r.ns.length>1&&notes.some(x=>x.tr===tr&&x.s===r.pos&&x.rl)){const ya=Y(sts[sts.length-1],tr)-6,yb=Y(sts[0],tr)+6,ax=x-(r.ns.some(n=>ACC[n%12])?30:16);let d=`M${ax} ${ya}`;for(let y=ya;y<yb;y+=8)d+=` q4 2 0 4 q-4 2 0 4`;o+=`<path class="arp" d="${d}" fill="none" stroke="#000" stroke-width="1.5"/>`}
       r.ns.forEach((n,i)=>{const st=sts[i],y=Y(st,tr);sh_=st-prev===1&&!sh_;prev=st;const nx=x+(sh_?12:0);
         for(let l=b-2;l>=st;l-=2)o+=line(nx-10,Y(l,tr),nx+10,Y(l,tr));for(let l=b+10;l<=st;l+=2)o+=line(nx-10,Y(l,tr),nx+10,Y(l,tr));
         o+=`<ellipse cx="${nx}" cy="${y}" rx="6" ry="4.5" fill="${r.d>=24?"#fff":"#000"}" stroke="#000" stroke-width="1.5"/>`;

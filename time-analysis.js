@@ -22,7 +22,7 @@ const timeRead=(()=>{
 
   /* keys pressed together: one press for rhythm (by hand, or across both hands for the beat) */
   function groupsOf(ns){const out=[];for(const n of ns){const g=out[out.length-1];
-      if(g&&n.t-g.last<GAP&&n.t-g.t<SPAN){g.ns.push(n);g.last=n.t}else out.push({t:n.t,last:n.t,ns:[n]})}
+      if(g&&(n.t-g.last<GAP&&n.t-g.t<SPAN||n.roll&&g.ns.some(o=>o.roll===n.roll))){g.ns.push(n);g.last=n.t}else out.push({t:n.t,last:n.t,ns:[n]})}
     for(const g of out){g.v=Math.max(...g.ns.map(n=>n.v||0));g.spread=g.last-g.t;g.rel=g.ns.some(n=>n.dur==null)?null:Math.max(...g.ns.map(n=>n.t+n.dur))}
     return out}
 
@@ -60,6 +60,8 @@ const timeRead=(()=>{
   function analyse(input,ped=[],opt={}){
     const notes=input.filter(n=>n&&n.midi!=null&&isFinite(n.t)).map(n=>({t:n.t,midi:n.midi,dur:n.dur==null?null:n.dur,v:n.v||0,left:n.left?1:0})).sort((a,b)=>a.t-b.t||a.midi-b.midi);
     if(notes.length<3)return null;
+    /* rolled chords are found first, without the tempo, and count as one press (Carter, 2026-12-15, roll.js) */
+    if(window.rolled)rolled.mark(notes);
     const pd=[...(ped||[])].map(([t,d])=>[t,d?1:0]).sort((a,b)=>a[0]-b[0]);
     const pedalAt=t=>{let s=0;for(const[x,d]of pd){if(x>t)break;s=d}return s};
     const pedalUpAfter=t=>{for(const[x,d]of pd)if(x>=t&&!d)return x;return Infinity};
@@ -164,8 +166,9 @@ const timeRead=(()=>{
     const sh0=ph?m-ph:0,T=t=>Math.max(0,(pos(t)+sh0)*unit),ev=[];
     /* keys pressed together (both hands, the same 60 ms / 150 ms rule as the analysis) are written as one chord at the first
        key's press, so a rolled chord isn't split into sixteenths when the beat is quick (Carter, 2026-12-09) */
-    const ok=input.filter(n=>n&&n.midi!=null).sort((x,y)=>x.t-y.t),at=new Map();for(const g of groupsOf(ok))for(const n of g.ns)at.set(n,g.t);
-    for(const n of ok){const t=T(at.get(n)),off=n.dur!=null?n.t+n.dur:null;ev.push([t,1,n.midi,n.v||70]);if(off!=null)ev.push([Math.max(t+1,T(off)),0,n.midi])}
+    const ok=input.filter(n=>n&&n.midi!=null).sort((x,y)=>x.t-y.t),at=new Map();if(window.rolled)rolled.mark(ok);for(const g of groupsOf(ok))for(const n of g.ns)at.set(n,g.t);
+    /* a rolled chord is written as one chord with the arpeggio sign (the 5th value marks it) */
+    for(const n of ok){const t=T(at.get(n)),off=n.dur!=null?n.t+n.dur:null;ev.push([t,1,n.midi,n.v||70,n.roll?1:0]);if(off!=null)ev.push([Math.max(t+1,T(off)),0,n.midi])}
     for(const[t,d]of ped||[])ev.push([T(t),2,d?1:0]);ev.sort((x,y)=>x[0]-y[0]||x[1]-y[1]);
     return{bpm:60000/Q,beats:c?6:m,den:c?8:4,ev,len:ev.length?ev[ev.length-1][0]+Q:Q,pickup:!!ph,T}}
   /* how sure the guess is, in words */
