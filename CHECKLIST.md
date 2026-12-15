@@ -619,7 +619,17 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Roll a chord up slowly (C, E, G, C, each held, each under 800 ms after the last): one rolled block chord.
 - [ ] Play a melody over a held chord in the same hand: the melody notes stay melody (not a roll).
 - [ ] With the sustain pedal down, play a B minor broken chord, then a G bass: the Chords lane changes to G on the G bass (before this, notes pressed with the pedal down were left out and it stayed on Bm).
-- [ ] Older pieces read again when opened (the sheet's rhythm is unchanged: rolls only change the analysis, not the beat or the written notes).
+- [ ] Older pieces read again when opened. (Since 2026-12-15 rolls DO change the beat and the written notes: see 80b.)
+
+### 80b. New roll rule (2026-12-15, replaces the 800 ms "keys held" rule above)
+- [ ] Roll F A C E with the F a little early (like the Am / Fmaj7 screenshot): the sheet writes ONE chord with the wavy arpeggio line, one dynamic mark and one chord name (Fmaj7).
+- [ ] Roll A C together, then E a moment later: one Am chord with the arpeggio line.
+- [ ] Left-hand bass just before a right-hand chord counts as one rolled chord (both staves get the line).
+- [ ] Letting go of the keys while rolling doesn't matter any more.
+- [ ] A quick turn (C D C B C) before a long note stays separate notes.
+- [ ] A steady broken chord (C E G evenly spaced) at normal speed stays a broken chord, not a roll.
+- [ ] Two-note rolls stay two notes (3 notes minimum for now).
+- [ ] Compare the BPM on ▲ Time & sheet with what you felt: rolls no longer count as quick notes, so the tempo guess may change.
 
 ## 81. Full browser storage (2026-12-12)
 - [ ] After this update, play something on Home and pause 8 s: ▲ Time & sheet shows the piece and ⛶ Analysis lists it with today's date (before, nothing new was saved since Dec 9 because storage was full).
