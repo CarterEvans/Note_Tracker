@@ -25,8 +25,8 @@ function kinds(k){const S=P.styles[k]||{};const out={};
     return{h,f:fam,title:prog+" · "+fam,nt:ev.length,bt:ev.reduce((a,e)=>a+beatOfVal(e.val),0),sp:ev.map(e=>e.ms.map(m=>spell(m,x.ex.root)).join("+")).join(" "),rh:ev.map(e=>e.val||"e").join(" "),sl:slots+" · "+cyc,n:x.pieces,p:x.share,prog,codeLab:"Chord slots"}});
   return out}
 const data=order.map(([k,name,unit])=>{const K=kinds(k);return{k,name,unit,pieces:o.styles[k].pieces,min:o.styles[k].min,arp:P.arp&&P.arp[k],
-  kinds:{shape:o.styles[k].rows.map(r=>({h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:r.rhythm,n:r.pieces,p:r.share,nt:r.notes,bt:r.beats,in:r.inside?1:0})),block:K.block,prog:K.prog,pfig:K.pfig,
-  pshape:((PS.styles[k]||{}).rows||[]).map(r=>{const v=o.styles[k].rows.filter(x=>x.hand===r.hand&&x.spelled===r.spelled).sort((a,b)=>b.pieces-a.pieces);return{h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:"",n:r.pieces,p:r.share,nt:r.notes,in:r.inside?1:0,rv:v.length,rvs:v.slice(0,40).map(x=>[x.rhythm,x.pieces,x.share])}})}}});
+  kinds:{shape:o.styles[k].rows.map(r=>({h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:r.rhythm,n:r.pieces,p:r.share,nt:r.notes,bt:r.beats,in:r.inside?1:0,hm:r.hm})),block:K.block,prog:K.prog,pfig:K.pfig,
+  pshape:((PS.styles[k]||{}).rows||[]).map(r=>{const v=o.styles[k].rows.filter(x=>x.hand===r.hand&&x.spelled===r.spelled).sort((a,b)=>b.pieces-a.pieces);return{h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:"",n:r.pieces,p:r.share,nt:r.notes,in:r.inside?1:0,hm:r.hm,rv:v.length,rvs:v.slice(0,40).map(x=>[x.rhythm,x.pieces,x.share])}})}}});
 const json=JSON.stringify(data).replace(/</g,"\\u003c");
 const html=`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -97,7 +97,7 @@ h1{font:700 clamp(30px,4.4vw,46px)/1.05 "Inter Tight",Inter,sans-serif;letter-sp
 <div class="tabs" role="tablist" id="tabs" aria-label="Style"></div>
 <p class="note" id="note"></p>
 <form class="filters" id="flt" onsubmit="return false">
-<label>Hand <select name="h"><option value="">Both</option><option value="R">Right</option><option value="L">Left</option></select></label>
+<label>Hand <select name="h"><option value="">All</option><option value="R">Right</option><option value="L">Left</option><option value="B">Both hands together</option></select></label>
 <label>Family <select name="f"></select></label>
 <label>At least <input name="n" type="number" min="1" value="20" inputmode="numeric"> pieces</label>
 <label>or at least <input name="p" type="number" min="0" max="100" value="0" inputmode="numeric">% of the style</label>
@@ -122,18 +122,20 @@ const VAL={s:.25,e:.5,q:1,h:2,w:4,fast:.125};
 function lenOf(t){if(t==="fast")return{b:.125,flags:3,dots:0,hollow:false};const m=/^([wh qes])(\\.*)(3?)$/.exec(t.replace(" ",""))||/^([whqes])(\\.*)(3?)$/.exec(t);if(!m)return{b:.5,flags:1,dots:0,hollow:false};
   const dots=m[2].length;let b=VAL[m[1]]*(dots?1.5:1);if(m[3])b*=2/3;return{b,flags:{s:2,e:1}[m[1]]||0,dots,hollow:m[1]==="h"||m[1]==="w",stem:m[1]!=="w",tri:!!m[3]}}
 function figure(r){const toks=r.sp.split(" ").filter(Boolean),rh=r.rh.split(/\\s+/).filter(Boolean);
-  const ev=toks.map((t,i)=>({ns:t.split("+").map(parseNote).filter(Boolean),len:lenOf(rh[i]||"e")})).filter(e=>e.ns.length);
+  /* both-hands figures: r.hm says which hand plays each note (per event, one letter per note low to high) */
+  const HM=r.hm?r.hm.split(" "):null;
+  const ev=toks.map((t,i)=>({ns:t.split("+").map((x,j)=>{const n=parseNote(x);if(n)n.hand=HM?(HM[i]||"")[j]||"R":r.h;return n}).filter(Boolean),len:lenOf(rh[i]||"e")})).filter(e=>e.ns.length);
   const vals=ev.flatMap(e=>e.ns.map(n=>n.v)),mean=vals.reduce((a,b)=>a+b,0)/vals.length,treble=r.h==="R";
-  const base=12*Math.round(((treble?71:50)-mean)/12);
+  const base=12*Math.round(((r.h==="B"?62:treble?71:50)-mean)/12);
   ev.forEach(e=>e.ns.forEach(n=>{n.midi=base+n.v;const nat=n.midi-n.al;n.d=(Math.floor(nat/12)-1)*7+LI[n.l]}));return{ev,treble}}
 /* ---- engraving: a small staff, notes spaced by length, eighths and sixteenths beamed ---- */
-function svgOf(r){const{ev,treble}=figure(r),G=10,top=34,Y=d=>top+((treble?38:26)-d)*G/2,mid=treble?34:22,bot=treble?30:18,hi=treble?38:26;
-  const lead=58;let x=lead;const X=[];ev.forEach(e=>{X.push(x);x+=Math.max(ev.length>8?22:30,Math.min(60,e.len.b*56))+(e.len.dots?6:0)+(e.ns.some(n=>n.al)?8:0)});const W=x+12;
+function svgOf(r,o){const{ev,treble}=o||figure(r),SP=o&&o.sp||ev,G=10,top=34,Y=d=>top+((treble?38:26)-d)*G/2,mid=treble?34:22,bot=treble?30:18,hi=treble?38:26;
+  const lead=58;let x=lead;const X=[];SP.forEach(e=>{X.push(x);x+=Math.max(ev.length>8?22:30,Math.min(60,e.len.b*56))+(e.len.dots?6:0)+(e.ns.some(n=>n.al)?8:0)});const W=x+12;
   let s="",ink="#121417";for(let i=0;i<5;i++){const y=top+i*G;s+=\`<line x1="4" x2="\${W-4}" y1="\${y}" y2="\${y}" stroke="\${ink}" stroke-width="1"/>\`}
   s+=\`<line x1="4" x2="4" y1="\${top}" y2="\${top+4*G}" stroke="\${ink}"/><line x1="\${W-4}" x2="\${W-4}" y1="\${top}" y2="\${top+4*G}" stroke="\${ink}" stroke-width="2"/>\`;
   s+=treble?\`<text x="8" y="\${top+3*G+1}" font-family="'Noto Music',serif" font-size="42" fill="\${ink}">𝄞</text>\`:\`<text x="9" y="\${top+G*1.05}" font-family="'Noto Music',serif" font-size="34" fill="\${ink}" dominant-baseline="hanging">𝄢</text>\`;
   /* stems: one direction per beamed group, else per note */
-  const groups=[];let g=null;ev.forEach((e,i)=>{if(e.len.flags>0&&!e.len.tri){if(!g){g=[];groups.push(g)}g.push(i)}else{g=null;groups.push([i])}});
+  const groups=[];let g=null;ev.forEach((e,i)=>{if(e.len.flags>0&&!e.len.tri){if(!g){g=[];groups.push(g)}g.push(i)}else{g=null;groups.push([i])}if(!e.ns.length){g=null}});
   let lo=1e9,hiY=-1e9;
   for(const grp of groups){const beam=grp.length>1,avg=grp.flatMap(i=>ev[i].ns.map(n=>n.d)).reduce((a,b,_,A)=>a+b/A.length,0),up=avg<mid;const tips=[];
     for(const i of grp){const e=ev[i],cx=X[i],ds=e.ns.map(n=>n.d).sort((a,b)=>a-b);let prev=-99,shift=false;
@@ -143,7 +145,7 @@ function svgOf(r){const{ev,treble}=figure(r),G=10,top=34,Y=d=>top+((treble?38:26
         s+=e.len.hollow?\`<ellipse cx="\${nx}" cy="\${y}" rx="5.6" ry="4.1" fill="none" stroke="\${ink}" stroke-width="1.6" transform="rotate(-20 \${nx} \${y})"/>\`:\`<ellipse cx="\${nx}" cy="\${y}" rx="5.8" ry="4.3" fill="\${ink}" transform="rotate(-20 \${nx} \${y})"/>\`;
         if(n.al)s+=\`<text x="\${cx-14}" y="\${y+5}" font-size="15" text-anchor="middle" fill="\${ink}">\${n.al>0?"♯":"♭"}</text>\`;
         if(e.len.dots)s+=\`<circle cx="\${nx+10}" cy="\${y-(n.d%2===0?2.5:0)}" r="1.8" fill="\${ink}"/>\`;lo=Math.min(lo,y);hiY=Math.max(hiY,y)}
-      if(e.len.stem===false)continue;const sx=cx+(up?5.4:-5.4),yEnd=up?Y(ds[ds.length-1]):Y(ds[0]),yStart=up?Y(ds[0]):Y(ds[ds.length-1]);tips.push({i,sx,y0:yStart,yEnd,up})}
+      if(e.len.stem===false||!e.ns.length)continue;const sx=cx+(up?5.4:-5.4),yEnd=up?Y(ds[ds.length-1]):Y(ds[0]),yStart=up?Y(ds[0]):Y(ds[ds.length-1]);tips.push({i,sx,y0:yStart,yEnd,up})}
     if(!tips.length)continue;
     let beamY=null;if(beam){beamY=tips[0].up?Math.min(...tips.map(t=>t.yEnd))-30:Math.max(...tips.map(t=>t.yEnd))+30}
     for(const t of tips){const y1=beam?beamY:(t.up?t.yEnd-30:t.yEnd+30);s+=\`<line x1="\${t.sx}" x2="\${t.sx}" y1="\${t.y0}" y2="\${y1}" stroke="\${ink}" stroke-width="1.3"/>\`;lo=Math.min(lo,y1);hiY=Math.max(hiY,y1);
@@ -154,6 +156,10 @@ function svgOf(r){const{ev,treble}=figure(r),G=10,top=34,Y=d=>top+((treble?38:26
         else if(!(pv&&ev[pv.i].len.flags>=2))s+=\`<line x1="\${t.sx}" x2="\${t.sx+(nx?10:-10)}" y1="\${y2}" y2="\${y2}" stroke="\${ink}" stroke-width="4.5"/>\`}}}
   const y0=Math.min(top-8,lo-14),y1=Math.max(top+4*G+8,hiY+14);
   return\`<svg viewBox="0 \${y0} \${W} \${y1-y0}" width="\${Math.round(W*1.35)}" height="\${Math.round((y1-y0)*1.35)}" role="img" aria-label="\${esc(r.sp)} in notation">\${s}</svg>\`}
+/* both hands: a grand staff, right-hand notes on the treble staff and left-hand notes on the bass, spaced together */
+function grand(r){const{ev}=figure(r),part=h=>ev.map(e=>({...e,ns:e.ns.filter(n=>n.hand===h)}));
+  return\`<div style="display:flex;flex-direction:column;align-items:center;width:100%">\${svgOf(r,{ev:part("R"),treble:true,sp:ev})}\${svgOf(r,{ev:part("L"),treble:false,sp:ev})}</div>\`}
+const staffOf=r=>r.h==="B"?grand(r):svgOf(r);
 /* ---- sound: a soft piano-like tone, played twice ---- */
 let AC=null,stopAt=0;
 function play(r,btn){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){return}
@@ -182,8 +188,8 @@ function tabs(){document.getElementById("kinds").innerHTML=KN.map(([k,n])=>\`<bu
   document.getElementById("tabs").innerHTML=D.map(s=>\`<button class="tab" role="tab" id="tab-\${s.k}" aria-selected="\${s===cur}" data-k="\${s.k}">\${esc(s.name)}<small>\${(s.kinds[kind]||[]).length}</small></button>\`).join("");
   let n=NOTE[kind];if((kind==="pfig"||kind==="shape")&&cur.arp){const a=cur.arp,more=a.cycles-a.one;n+=\` Arpeggios: in \${a.cycles} arpeggio or broken-chord cycles, the chord reader kept one chord through the cycle \${a.one} times and read \${more} as two or more chords.\`}
   document.getElementById("note").textContent=n;F.querySelector(".chk").hidden=kind!=="shape"&&kind!=="pshape"}
-function card(r,id){return\`<article class="card\${(r.sp||"").split(" ").length>7?" wide":""}"><div class="top"><span class="name">\${esc(r.title||r.f)}</span><span class="hand">\${r.h==="R"?"Right hand":"Left hand"}</span></div>
-    <div class="staff">\${svgOf(r)}</div>\${r.rvs&&r.rvs.length?\`<label class="code">Rhythm <select class="rpick" data-i="\${id}"><option value="">Any rhythm (even eighths) · \${r.n} pieces</option>\${r.rvs.map(([rh,n,p])=>\`<option value="\${esc(rh)}"\${rh===r.rh?" selected":""}>\${esc(rh)} · \${n} pieces (\${p}%)</option>\`).join("")}</select></label>\`:""}
+function card(r,id){return\`<article class="card\${(r.sp||"").split(" ").length>7?" wide":""}"><div class="top"><span class="name">\${esc(r.title||r.f)}</span><span class="hand">\${r.h==="R"?"Right hand":r.h==="B"?"Both hands":"Left hand"}</span></div>
+    <div class="staff">\${staffOf(r)}</div>\${r.rvs&&r.rvs.length?\`<label class="code">Rhythm <select class="rpick" data-i="\${id}"><option value="">Any rhythm (even eighths) · \${r.n} pieces</option>\${r.rvs.map(([rh,n,p])=>\`<option value="\${esc(rh)}"\${rh===r.rh?" selected":""}>\${esc(rh)} · \${n} pieces (\${p}%)</option>\`).join("")}</select></label>\`:""}
     <div class="code">\${esc(r.codeLab||(kind==="shape"||kind==="pshape"?"Chord slots":"Voicing"))} <span>\${esc(String(r.sl).replace(/-/g,"−"))}</span></div>
     <div class="code">\${r.nt!=null?r.nt+(kind==="prog"?" chords":" notes"):""}\${r.bt?" · "+r.bt+" beats":""}\${r.rv?" · "+r.rv+" rhythm"+(r.rv>1?"s":""):""}\${r.title&&kind!=="prog"?" · "+esc(r.f):""}</div>
     <div class="bar" title="\${r.p}% of \${esc(cur.unit)}"><i style="width:\${Math.max(2,Math.min(100,r.p*1.6))}%"></i></div>
@@ -193,7 +199,7 @@ function render(){tabs();families();VIEW=filtered();const all=(cur.kinds[kind]||
   document.getElementById("out").innerHTML=VIEW.length?\`<div class="grid">\${VIEW.slice(0,SHOW).map(card).join("")}</div>\${VIEW.length>SHOW?'<button class="tab more" id="more">Show 60 more</button>':""}\`:\`<p class="note">Nothing matches these filters.</p>\`}
 F.addEventListener("input",()=>{SHOW=60;render()});
 /* rhythm picker on a pitch-only card: redraw that card's staff with the chosen timed version */
-document.getElementById("out").addEventListener("change",e=>{const sel=e.target.closest(".rpick");if(!sel)return;const r=rows()[+sel.dataset.i];r.rh=sel.value;sel.closest(".card").querySelector(".staff").innerHTML=svgOf(r)});
+document.getElementById("out").addEventListener("change",e=>{const sel=e.target.closest(".rpick");if(!sel)return;const r=rows()[+sel.dataset.i];r.rh=sel.value;sel.closest(".card").querySelector(".staff").innerHTML=staffOf(r)});
 document.getElementById("out").addEventListener("click",e=>{if(e.target.id==="more"){SHOW+=60;render()}});
 const nav=()=>{SHOW=60;history.replaceState(null,"","#"+cur.k+"/"+kind);render()};
 document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;cur=D.find(s=>s.k===b.dataset.k);nav()});

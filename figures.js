@@ -79,6 +79,8 @@ const figures=(()=>{
   /* every hand's symbols for every combo (also used offline to build the background tables) */
   function tokensOf(input,opt={}){const notes=(input||[]).filter(n=>n&&n.midi!=null);if(!notes.length)return null;const ctx=context(notes,opt),out={};
     const ev={};for(const h of[0,1]){const E=eventsOf(notes,h,ctx);ev[h?"L":"R"]=E;out[h?"L":"R"]=Object.fromEntries(combos().map(c=>[c,tokens(E,c)]))}
+    /* opt.both: the both-hands stream too ("B", hands ignored), for the corpus tools */
+    if(opt.both){const E=eventsOf(notes,2,ctx);ev.B=E;out.B=Object.fromEntries(combos().map(c=>[c,tokens(E,c)]))}
     /* the events themselves ride along, not enumerable (the background builder only walks the tokens) */
     Object.defineProperty(out,"events",{value:ev,enumerable:false});return out}
   /* ---------------- 2. finding repeats ---------------- */
