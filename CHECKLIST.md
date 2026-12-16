@@ -644,3 +644,10 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Tap a note: its key, press time (s), how long held (ms) and velocity appear below.
 - [ ] The picker lists saved pieces; choosing one draws it the same way. Zoom − / + changes how wide 100 ms is.
 - [ ] (2026-12-13) The page shows eight staves stacked: Whole (4 s), Half (2 s), Quarter (1 s), 8th, 16th, 32nd, 64th, Raw, all on one time axis that scrolls together. On each level row, every note sits on the red mark before its press (notes in one bucket stack as a chord, a key pressed twice in a bucket shows once, no held bars). Tapping a note on a level row also says which mark it was moved back to.
+
+## 83. Figures found with both hands together (2026-12-16)
+- [ ] Play a block chord (whole note) in the right hand over a left hand octave on beat 1 + arpeggio on beats 2–4, over a few chords, twice. Pause 8 s, open ⛶ Analysis.
+- [ ] The right-hand and left-hand figures are listed as before, and a third lane "Both hands" appears under the sheet with a figure covering both hands.
+- [ ] That figure's card says "both hands", its mini staff shows both hands' notes, and its parts name the right-hand and left-hand figures.
+- [ ] Play one hand only: no "Both hands" lane.
+- [ ] Older pieces re-read once when opened (figures version 4).

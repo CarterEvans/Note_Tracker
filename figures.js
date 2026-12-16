@@ -19,7 +19,11 @@
    Not here yet (spec): misplay points, non-chord tone types, per-note roman numerals, markers, style guessing, MGDP. */
 const figures=(()=>{
   /* starting values (values doc) */
-  const SET={FAST:120,MIN_NOTES:3,MIN_REPEATS:2,MAX_LEN:32,SAME:60,SAME_SPAN:150,SAME_LEN:.2,CHANCE_X:3,CHANCE_P:.01,HABIT:3,CANDS:40};
+  const SET={FAST:120,MIN_NOTES:3,MIN_REPEATS:2,MAX_LEN:32,SAME:60,SAME_SPAN:150,SAME_LEN:.2,CHANCE_X:3,CHANCE_P:.01,HABIT:3,CANDS:40,BOTH:1};
+  /* BOTH (Carter, 2026-12-16): a second search over every note as one stream, hands ignored (keys struck together by either
+     hand are one event), so figures that the hand split breaks up are still found. It runs beside the per-hand search, which
+     is unchanged; only figures that use notes from both hands are kept ("B"); the one-hand figures inside them stay listed
+     and become its parts. 0 = off. */
   const P_READ=["semi","step","slot","deg","contour"],R_READ=["dur","place","lss"];
   const SPEC={semi:5,step:4,slot:3,deg:2,contour:1,dur:3,place:2,lss:1};
   const P_NAME={semi:"semitones",step:"scale steps",slot:"chord slots",deg:"scale degrees",contour:"contour"},R_NAME={dur:"note values",place:"place in the beat",lss:"longer/shorter"};
@@ -50,14 +54,14 @@ const figures=(()=>{
     const scale=h.scale||(key!=null?(mode==="minor"?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).map(d=>(key+d)%12):null);
     return{beatAt,posAt,strong,bar,chordAt,chords,key,mode,scale,keyName:h.keyName||null,meter}}
   /* keys one hand strikes together: within SAME ms of the last one, at most SAME_SPAN after the first */
-  function eventsOf(notes,hand,ctx){if(window.rolled)rolled.mark(notes);const ns=notes.filter(n=>(n.left?1:0)===hand).sort((a,b)=>a.t-b.t||a.midi-b.midi),G=[];
+  function eventsOf(notes,hand,ctx){if(window.rolled)rolled.mark(notes);const ns=notes.filter(n=>hand===2||(n.left?1:0)===hand).sort((a,b)=>a.t-b.t||a.midi-b.midi),G=[];
     /* a rolled chord (roll.js) is one event too */
     for(const n of ns){const g=G[G.length-1];if(g&&(n.t-g.last<=SET.SAME&&n.t-g.t<=SET.SAME_SPAN||window.rolled&&rolled.same(g,n))){g.ns.push(n);g.last=n.t}else G.push({t:n.t,last:n.t,ns:[n]})}
     const sc=ctx.scale,key=ctx.key,rel=sc?sc.map(p=>mod(p-key,12)):null;
     /* scale steps on the piece's own ladder (7 per octave), null when the key isn't in the scale */
     const dIdx=m=>{if(!rel)return null;const r=m-key,o=Math.floor(r/12),k=rel.indexOf(mod(r,12));return k<0?null:o*7+k};
     const degOf=m=>{if(!sc)return null;const pc=mod(m,12),k=sc.indexOf(pc);if(k>=0)return String(k+1);const up=sc.indexOf(mod(pc+1,12)),dn=sc.indexOf(mod(pc-1,12));return up>=0&&!(dn===3)?"♭"+(up+1):dn>=0?"♯"+(dn+1):"?"};
-    const E=G.map(g=>{const ms=[...new Set(g.ns.map(n=>n.midi))].sort((a,b)=>a-b);return{t:Math.round(g.t),ms,main:hand?ms[0]:ms[ms.length-1],size:ms.length,dur:Math.round(Math.max(...g.ns.map(n=>n.dur||0))),v:Math.max(...g.ns.map(n=>n.v||0)),ns:g.ns,hand:hand?"L":"R",rolled:g.ns.length>1&&!!g.ns[0].roll&&g.ns.every(n=>n.roll===g.ns[0].roll)||undefined}});
+    const E=G.map(g=>{const ms=[...new Set(g.ns.map(n=>n.midi))].sort((a,b)=>a-b);return{t:Math.round(g.t),ms,main:hand?ms[0]:ms[ms.length-1],size:ms.length,dur:Math.round(Math.max(...g.ns.map(n=>n.dur||0))),v:Math.max(...g.ns.map(n=>n.v||0)),ns:g.ns,hand:hand===2?"B":hand?"L":"R",rolled:g.ns.length>1&&!!g.ns[0].roll&&g.ns.every(n=>n.roll===g.ns[0].roll)||undefined}});
     E.forEach((e,i)=>{const nx=E[i+1],pv=E[i-1];e.ioi=nx?nx.t-e.t:e.dur||ctx.beatAt(e.t);e.beat=ctx.beatAt(e.t);e.pos=ctx.posAt(e.t);e.strong=ctx.strong(e.t);e.bar=ctx.bar(e.t);e.chord=ctx.chordAt(e.t);
       e.fast=e.ioi<SET.FAST;e.val=e.fast?"fast":valOf(e.ioi/e.beat);e.place=e.fast?"fast":placeOf(mod(e.pos,1));e.rhy=e.fast?"fast":e.val+"@"+e.place;
       e.chordChange=!pv||(pv.chord&&pv.chord.i)!==(e.chord&&e.chord.i);
@@ -120,7 +124,9 @@ const figures=(()=>{
     const ctx=context(notes,opt),BG=opt.background!==undefined?opt.background:window.figureBackground||null,KF=window.knownFigures||null;
     const hands={},all={},figs=[];
     for(const hand of[0,1])all[hand?"L":"R"]=eventsOf(notes,hand,ctx);
-    for(const h of["R","L"]){const E=all[h],n=E.length,C=[];if(n<2){hands[h]={events:n,figures:[],stretches:[]};continue}
+    /* both hands as one stream (only when both hands play) */
+    const HS=["R","L"];if(SET.BOTH&&all.R.length&&all.L.length){all.B=eventsOf(notes,2,ctx);HS.push("B")}
+    for(const h of HS){const E=all[h],n=E.length,C=[];if(n<2){hands[h]={events:n,figures:[],stretches:[]};continue}
       /* candidate cells from every reading: the maximal repeats, cut down to their cycle (3+ notes) */
       for(const combo of combos()){const T=tokens(E,combo);if(T.every(x=>x==null))continue;const seen=new Map();
         for(const p of repeats(T)){const toks=p.key.split("\u0001");let per=periodOf(toks),cell=toks.slice(0,per);
@@ -147,7 +153,9 @@ const figures=(()=>{
       const per=(a,b)=>a.cell.length!==b.cell.length&&(Math.max(a.cell.length,b.cell.length)%Math.min(a.cell.length,b.cell.length)===0)?a.cell.length-b.cell.length:0;
       C.sort((a,b)=>a.set===b.set?per(a,b)||spec(b)-spec(a)||b.cover-a.cover||played(b)-played(a):b.cover-a.cover||spec(b)-spec(a)||played(b)-played(a));
       const owner=new Array(n).fill(null),kept=[];
-      for(const c of C){const p=c.cell.length,runs=[];
+      /* the both-hands search keeps only figures that use both hands; one-hand repeats belong to the per-hand search */
+      const twoHands=c=>{const s=new Set();for(const r of c.runs)for(let i=r.s;i<=r.e;i++)for(const x of E[i].ns)s.add(x.left?1:0);return s.size>1};
+      for(const c of C){if(h==="B"&&!twoHands(c))continue;const p=c.cell.length,runs=[];
         for(const r of c.runs){let a=r.s;for(let i=r.s;i<=r.e+1;i++){if(i>r.e||owner[i]){if(i-a>=p)runs.push({s:a,e:i-1,phase:mod(r.phase+(a-r.s),p),odd:r.odd.filter(x=>x>=a&&x<i)});a=i+1}}}
         const cycles=runs.reduce((s,r)=>s+Math.floor((r.e-r.s+1)/p),0);if(cycles<SET.MIN_REPEATS)continue;
         const f={...c,runs,cycles,id:figs.length+kept.length};for(const r of runs)for(let i=r.s;i<=r.e;i++)owner[i]=f;kept.push(f)}
@@ -156,13 +164,19 @@ const figures=(()=>{
       hands[h]={events:n,figures:kept};if(opt.debug)hands[h].cands=C.map(c=>[c.combo,c.cell.join(" "),c.cover,c.cycles,c.runs.map(r=>[r.s,r.e]),c.chance,c.known&&c.known.name])}
     /* parts: a known figure or another whole figure inside one cycle (brackets only) */
     for(const f of figs)f.parts=partsOf(f,figs,all[f.h],KF);
+    /* a both-hands figure's parts: the one-hand figures whose whole cycle sits inside one of its cycles (they stay listed too) */
+    for(const f of figs)if(f.h==="B"){const p=f.cell.length,cyc=new Set(all.B.slice(f.start,f.start+p).flatMap(e=>e.ns));
+      for(const g of figs){if(g.h==="B")continue;const E=all[g.h],q=g.cell.length;
+        for(const r of g.runs){let hit=null;for(let i=r.s;i+q-1<=r.e&&!hit;i++){const ev=E.slice(i,i+q);if(ev.every(e=>e.ns.every(x=>cyc.has(x))))hit=ev}
+          if(hit){f.parts.push({from:hit[0].t,to:hit[q-1].t+Math.max(hit[q-1].dur,1),fig:g.id,hand:g.h,label:(g.h==="R"?"right hand":"left hand")+": figure "+(g.id+1)});break}}}
+      f.parts.sort((x,y)=>x.from-y.from)}
     figs.forEach((f,i)=>f.id=i);
     /* relating: figures that share layers */
     const rotEq=(a,b)=>{if(a===b)return true;const A=a.split(" "),B=b.split(" ");if(A.length!==B.length)return false;for(let k=1;k<A.length;k++)if(A.slice(k).concat(A.slice(0,k)).join(" ")===b)return true;return false};
     const same=(k,x,y)=>x&&y&&(k==="prog"||k==="len"?rotEq(x,y):x===y);
     const links=[];for(let i=0;i<figs.length;i++)for(let j=i+1;j<figs.length;j++){const sh=LAYERS.filter(k=>k!=="key"&&k!=="hand"&&same(k,figs[i].layers[k],figs[j].layers[k]));if(sh.length>=2||sh.includes("prog")&&sh.length>=1&&figs[i].h!==figs[j].h)links.push({a:i,b:j,shared:sh})}
-    for(const h of["R","L"])if(hands[h].figures)hands[h].stretches=hands[h].figures.flatMap(f=>f.runs.map(r=>stretchOf(f,r,all[h])));
-    const cells={};for(const h of["R","L"])cells[h]=all[h].map(e=>({t:e.t,ms:e.ms,rhy:e.rhy,deg:e.deg,size:e.size,read:e.read.P}));
+    for(const h of HS)if(hands[h].figures)hands[h].stretches=hands[h].figures.flatMap(f=>f.runs.map(r=>stretchOf(f,r,all[h])));
+    const cells={};for(const h of HS)cells[h]=all[h].map(e=>({t:e.t,ms:e.ms,rhy:e.rhy,deg:e.deg,size:e.size,read:e.read.P}));
     return{v:2,hands,figures:figs.map(slimFig),links,cells,key:ctx.keyName,set:{...SET},background:BG?BG.name||"tables":"this piece"}}
   /* a cycle's notes in the figure code: semitones from its first note (keys together in brackets), its chord slots from the
      chord tone it starts on, its rhythm units */
@@ -351,12 +365,12 @@ const figures=(()=>{
   /* ---------------- words ---------------- */
   const figText=x=>familyOf(x).label+" · "+x.form+" · "+(x.cell.rhythm||"").replace(/\/\d+/g,"")+" · ×"+x.repeats;
   const stretchText=x=>(x.name?x.name+": ":"")+(x.form?x.form+" · ":"")+"cell "+x.cell.chrom+(x.cell.slots?" (slots "+x.cell.slots+(x.cell.start?", from the "+x.cell.start:"")+")":"")+" · "+x.cell.rhythm.replace(/\/\d+/g,"")+" · ×"+x.repeats+(x.span!=null?" · span "+x.span+" st":"")+(x.view?" · by "+(P_NAME[x.view]||x.view)+(x.rhythmView?" + "+R_NAME[x.rhythmView]:""):"")+(x.odd&&x.odd.length?" · "+x.odd.length+" odd note"+(x.odd.length>1?"s":"")+" (?)":"");
-  const layerText=l=>[l.prog?"over "+l.prog:"",l.len,l.voicing?"voicing "+l.voicing:"",l.form,l.rhythm?"rhythm "+l.rhythm:"",l.key,l.hand==="R"?"right hand":l.hand==="L"?"left hand":""].filter(Boolean).join(" · ");
-  const text=f=>{if(!f)return"";const F=f.figures||[];return["R","L"].map(h=>{const s=F.filter(x=>x.hand===h);return s.length?(h==="R"?"RH":"LH")+": "+s.slice(0,3).map(x=>x.form+" ×"+x.repeats).join(" → ")+(s.length>3?" …":""):""}).filter(Boolean).join(" · ")};
+  const layerText=l=>[l.prog?"over "+l.prog:"",l.len,l.voicing?"voicing "+l.voicing:"",l.form,l.rhythm?"rhythm "+l.rhythm:"",l.key,l.hand==="R"?"right hand":l.hand==="L"?"left hand":l.hand==="B"?"both hands":""].filter(Boolean).join(" · ");
+  const text=f=>{if(!f)return"";const F=f.figures||[];return["R","L","B"].map(h=>{const s=F.filter(x=>x.hand===h);return s.length?(h==="R"?"RH":h==="L"?"LH":"Both hands")+": "+s.slice(0,3).map(x=>x.form+" ×"+x.repeats).join(" → ")+(s.length>3?" …":""):""}).filter(Boolean).join(" · ")};
   /* what is kept with the piece */
   /* FV: how figures are worded; a piece kept with older words is read again when opened (1 = inversion versions, 2 = rolled chords + chords under the sustain pedal, 2026-12-09) */
-  const FV=3;/* 3: new roll rule (2026-12-15) */
-  const store=f=>f?{v:2,fv:FV,figs:f.figures,links:f.links,bg:f.background,R:(f.hands.R.stretches||[]),L:(f.hands.L.stretches||[])}:null;
+  const FV=4;/* 3: new roll rule (2026-12-15); 4: both-hands search (2026-12-16) */
+  const store=f=>f?{v:2,fv:FV,figs:f.figures,links:f.links,bg:f.background,R:(f.hands.R.stretches||[]),L:(f.hands.L.stretches||[]),B:(f.hands.B&&f.hands.B.stretches||[])}:null;
   return{FV,analyse,familyOf,nameWords,shapeWords,NAMES,tree,treePaths,deliveryOf,rhythmWords,voicingWords,arpWords,versionsOf,typeWords,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
 })();
 if(typeof window!=="undefined")window.figures=figures;
