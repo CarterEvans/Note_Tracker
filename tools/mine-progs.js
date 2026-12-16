@@ -40,7 +40,12 @@ function add(style,notes,time,keyPc){if(notes.length<20)return;style=style==="cl
     const ex={root:(evs[0]&&evs[0].chord?evs[0].chord.root:0),ev:evs.map(e=>({ms:e.ms,val:e.val}))},got=new Map();
     const chordy=!/^(Line|Scale run|Trill|Tremolo|Repeated)/.test(fam);
     for(let L=2;L<=4;L++)for(let i=0;i+L<=seq.length;i++){const w=seq.slice(i,i+L).join(" \u2013 ");got.set(w,(got.get(w)||0)+1)}
-    if(chordy)for(const[w,n]of got)if(n>=2)mark("pfig",w+"|"+shape,ex);
+    /* the example is the whole stretch over the progression (Carter, 2026-12-16: show every chord, not one cycle): the
+       events from the first chord of the run's first time through to the end of its last chord, chord names kept */
+    const groups=[];for(const e of all){const r=e.chord&&e.chord.kind==="main"&&base(e.chord.rn);const g=groups[groups.length-1];if(r&&(!g||g.rn!==r))groups.push({rn:r,root:e.chord.root,ev:[e]});else if(g)g.ev.push(e)}
+    const spanEx=w=>{const R=w.split(" \u2013 ");for(let i=0;i+R.length<=groups.length;i++)if(R.every((r,j)=>groups[i+j].rn===r)){const G=groups.slice(i,i+R.length),ev=[];
+        for(const g of G)for(const e of g.ev){if(ev.length>=48)break;ev.push({ms:e.ms,val:e.val,c:g===G[0]||e!==g.ev[0]?undefined:g.rn})}return{root:G[0].root,ev,chords:G.map(g=>({rn:g.rn,n:g.ev.length}))}}return ex};
+    if(chordy)for(const[w,n]of got)if(n>=2)mark("pfig",w+"|"+shape,spanEx(w));
     /* arpeggio check: chords read inside one cycle of a broken-chord / arpeggio figure */
     if(/^(Arpeggio|Broken chord)/.test(fam)&&f.cell&&f.cell.chrom&&!/\[/.test(f.cell.chrom)){const a=arp[style]||(arp[style]={cycles:0,one:0,hist:{}});a.cycles++;if(inCyc<=1)a.one++;a.hist[inCyc]=(a.hist[inCyc]||0)+1}}
   for(const[k,c]of seen)if(c.n>=2||k.startsWith("pfig")){const[kind,key]=k.split("\u0002");put(style,kind,key,c.ex)}

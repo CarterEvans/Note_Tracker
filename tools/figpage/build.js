@@ -5,6 +5,8 @@ const o=require(process.env.SHAPES||__dirname+"/../out/shape-all.json");
 const order=[["pop","Pop","pop songs"],["romantic","Romantic","Romantic pieces"],["classical","Mozart","Mozart movements"]];
 /* pitch-only shapes (mine-shapes.js --pitch, Carter 2026-12-16): any rhythm counts as the same shape */
 const PS=fs.existsSync(__dirname+"/../out/pitch-shape-all.json")?require(__dirname+"/../out/pitch-shape-all.json"):{styles:{}};
+/* long figures by their parts (mine-figures.js, Carter 2026-12-16) */
+const LG=fs.existsSync(__dirname+"/../out/long-figures.json")?require(__dirname+"/../out/long-figures.json"):{styles:{}};
 const P=fs.existsSync(__dirname+"/../out/prog-all.json")?require(__dirname+"/../out/prog-all.json"):{styles:{},arp:{}};
 const NM=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 const spell=(m,root)=>{const v=m-root,pc=((v%12)+12)%12,oc=Math.floor((v-pc)/12)-4;return NM[pc]+(oc>0?"'".repeat(oc):",".repeat(-oc))};
@@ -22,10 +24,13 @@ function kinds(k){const S=P.styles[k]||{};const out={};
   out.prog=(S.prog||[]).map(x=>{const R=x.key.split(" – "),L=(x.lens&&x.lens[0]?x.lens[0][0]:"").split(" ").map(Number);const lens=R.map((_,i)=>isFinite(L[i])&&L[i]>0?L[i]:2);
     return{h:"R",f:R.length+" chords",title:R.join(" – "),nt:R.length,bt:lens.reduce((a,b)=>a+b,0),sp:R.map(triad).join(" "),rh:lens.map(beatVal).join(" "),sl:(x.lens||[]).slice(0,2).map(l=>l[0].split(" ").join("+")+" beats").join(", or ")||"varies",n:x.pieces,p:x.share,codeLab:"Usual chord lengths"}});
   out.pfig=(S.pfig||[]).map(x=>{const[prog,h,fam,slots,rhy,cyc]=x.key.split("|");const ev=x.ex.ev||[];
-    return{h,f:fam,title:prog+" · "+fam,nt:ev.length,bt:ev.reduce((a,e)=>a+beatOfVal(e.val),0),sp:ev.map(e=>e.ms.map(m=>spell(m,x.ex.root)).join("+")).join(" "),rh:ev.map(e=>e.val||"e").join(" "),sl:slots+" · "+cyc,n:x.pieces,p:x.share,prog,codeLab:"Chord slots"}});
+    return{h,f:fam,title:prog+" · "+fam,nt:ev.length,bt:ev.reduce((a,e)=>a+beatOfVal(e.val),0),sp:ev.map(e=>e.ms.map(m=>spell(m,x.ex.root)).join("+")).join(" "),rh:ev.map(e=>e.val||"e").join(" "),sl:slots+" · "+cyc,n:x.pieces,p:x.share,prog,codeLab:"Chord slots",
+      /* chord names over the notes: the first note of each chord in the run (ex.chords = [{rn, n events}]) */
+      lab:x.ex.chords?(()=>{const L=[];let i=0;for(const c of x.ex.chords){if(i<ev.length)L[i]=c.rn;i+=c.n}return L})():undefined}});
   return out}
 const data=order.map(([k,name,unit])=>{const K=kinds(k);return{k,name,unit,pieces:o.styles[k].pieces,min:o.styles[k].min,arp:P.arp&&P.arp[k],
   kinds:{shape:o.styles[k].rows.map(r=>({h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:r.rhythm,n:r.pieces,p:r.share,nt:r.notes,bt:r.beats,in:r.inside?1:0,hm:r.hm})),block:K.block,prog:K.prog,pfig:K.pfig,
+  long:((LG.styles[k])||[]).map(r=>({h:r.hand,f:r.family||"Figure",sp:r.spelled,rh:r.rhythm,sl:r.parts.join(" → "),codeLab:"Parts",n:r.pieces,p:r.share,nt:String(r.spelled).split(" ").length,np:r.nparts,hm:r.hm})),
   pshape:((PS.styles[k]||{}).rows||[]).map(r=>{const v=o.styles[k].rows.filter(x=>x.hand===r.hand&&x.spelled===r.spelled).sort((a,b)=>b.pieces-a.pieces);return{h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:"",n:r.pieces,p:r.share,nt:r.notes,in:r.inside?1:0,hm:r.hm,rv:v.length,rvs:v.slice(0,40).map(x=>[x.rhythm,x.pieces,x.share])}})}}});
 const json=JSON.stringify(data).replace(/</g,"\\u003c");
 const html=`<!DOCTYPE html>
@@ -85,6 +90,9 @@ h1{font:700 clamp(30px,4.4vw,46px)/1.05 "Inter Tight",Inter,sans-serif;letter-sp
 :root[data-theme=dark] .play{color:#0f141c}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) .play{color:#0f141c}}
 .play[aria-pressed=true]{opacity:.7}
+.nest{font-size:13px}.nest ul{margin:4px 0 0;padding-left:16px}.nest li{margin:2px 0}.nest small{color:var(--mute)}
+.pt{font:500 13px Inter,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:2px 10px;min-height:28px;cursor:pointer;text-align:left}
+.pt:hover{border-color:var(--acc)}
 .foot{color:var(--mute);font-size:13px;border-top:1px solid var(--line);margin-top:34px;padding-top:14px}
 @media(min-width:601px){.card.wide{grid-column:span 2}}
 @media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -101,7 +109,7 @@ h1{font:700 clamp(30px,4.4vw,46px)/1.05 "Inter Tight",Inter,sans-serif;letter-sp
 <label>Family <select name="f"></select></label>
 <label>At least <input name="n" type="number" min="1" value="20" inputmode="numeric"> pieces</label>
 <label>or at least <input name="p" type="number" min="0" max="100" value="0" inputmode="numeric">% of the style</label>
-<label>Length in <select name="u"><option value="nt">notes</option><option value="bt">beats</option></select></label>
+<label>Length in <select name="u"><option value="nt">notes</option><option value="bt">beats</option><option value="np">parts</option></select></label>
 <label>from <input name="lo" type="number" min="0" step="0.5" value="0"> to <input name="hi" type="number" min="0" step="0.5" value="99"></label>
 <label class="chk"><input name="in" type="checkbox" checked> Hide shapes that are part of a longer one in nearly as many pieces</label>
 <label>Sort <select name="s"><option value="n">most pieces</option><option value="few">fewest pieces</option><option value="len">longest</option></select></label>
@@ -121,13 +129,13 @@ function parseNote(t){const m=/^([A-G])([♯♭]?)([',]*)$/.exec(t);if(!m)return
 const VAL={s:.25,e:.5,q:1,h:2,w:4,fast:.125};
 function lenOf(t){if(t==="fast")return{b:.125,flags:3,dots:0,hollow:false};const m=/^([wh qes])(\\.*)(3?)$/.exec(t.replace(" ",""))||/^([whqes])(\\.*)(3?)$/.exec(t);if(!m)return{b:.5,flags:1,dots:0,hollow:false};
   const dots=m[2].length;let b=VAL[m[1]]*(dots?1.5:1);if(m[3])b*=2/3;return{b,flags:{s:2,e:1}[m[1]]||0,dots,hollow:m[1]==="h"||m[1]==="w",stem:m[1]!=="w",tri:!!m[3]}}
-function figure(r){const toks=r.sp.split(" ").filter(Boolean),rh=r.rh.split(/\\s+/).filter(Boolean);
+function figure(r){const toks=r.sp.split(" ").filter(Boolean).slice(0,16),rh=r.rh.split(/\\s+/).filter(Boolean);
   /* both-hands figures: r.hm says which hand plays each note (per event, one letter per note low to high) */
   const HM=r.hm?r.hm.split(" "):null;
   const ev=toks.map((t,i)=>({ns:t.split("+").map((x,j)=>{const n=parseNote(x);if(n)n.hand=HM?(HM[i]||"")[j]||"R":r.h;return n}).filter(Boolean),len:lenOf(rh[i]||"e")})).filter(e=>e.ns.length);
   const vals=ev.flatMap(e=>e.ns.map(n=>n.v)),mean=vals.reduce((a,b)=>a+b,0)/vals.length,treble=r.h==="R";
   const base=12*Math.round(((r.h==="B"?62:treble?71:50)-mean)/12);
-  ev.forEach(e=>e.ns.forEach(n=>{n.midi=base+n.v;const nat=n.midi-n.al;n.d=(Math.floor(nat/12)-1)*7+LI[n.l]}));return{ev,treble}}
+  ev.forEach(e=>e.ns.forEach(n=>{n.midi=base+n.v;if(r.h==="B"&&!HM)n.hand=n.midi<60?"L":"R";const nat=n.midi-n.al;n.d=(Math.floor(nat/12)-1)*7+LI[n.l]}));return{ev,treble}}
 /* ---- engraving: a small staff, notes spaced by length, eighths and sixteenths beamed ---- */
 function svgOf(r,o){const{ev,treble}=o||figure(r),SP=o&&o.sp||ev,G=10,top=34,Y=d=>top+((treble?38:26)-d)*G/2,mid=treble?34:22,bot=treble?30:18,hi=treble?38:26;
   const lead=58;let x=lead;const X=[];SP.forEach(e=>{X.push(x);x+=Math.max(ev.length>8?22:30,Math.min(60,e.len.b*56))+(e.len.dots?6:0)+(e.ns.some(n=>n.al)?8:0)});const W=x+12;
@@ -154,7 +162,8 @@ function svgOf(r,o){const{ev,treble}=o||figure(r),SP=o&&o.sp||ev,G=10,top=34,Y=d
       for(let k=0;k<tips.length;k++){const t=tips[k];if(ev[t.i].len.flags<2)continue;const nx=tips[k+1],pv=tips[k-1],y2=beamY+dir*7;
         if(nx&&ev[nx.i].len.flags>=2)s+=\`<line x1="\${t.sx}" x2="\${nx.sx}" y1="\${y2}" y2="\${y2}" stroke="\${ink}" stroke-width="4.5"/>\`;
         else if(!(pv&&ev[pv.i].len.flags>=2))s+=\`<line x1="\${t.sx}" x2="\${t.sx+(nx?10:-10)}" y1="\${y2}" y2="\${y2}" stroke="\${ink}" stroke-width="4.5"/>\`}}}
-  const y0=Math.min(top-8,lo-14),y1=Math.max(top+4*G+8,hiY+14);
+  let y0=Math.min(top-8,lo-14),y1=Math.max(top+4*G+8,hiY+14);
+  if(!o&&r.lab){y0-=20;r.lab.forEach((t,i)=>{if(t&&X[i]!=null)s+=\`<text x="\${X[i]-6}" y="\${y0+15}" font-family="Inter,sans-serif" font-weight="600" font-size="14" fill="\${ink}">\${esc(t)}</text>\`})}
   return\`<svg viewBox="0 \${y0} \${W} \${y1-y0}" width="\${Math.round(W*1.35)}" height="\${Math.round((y1-y0)*1.35)}" role="img" aria-label="\${esc(r.sp)} in notation">\${s}</svg>\`}
 /* both hands: a grand staff, right-hand notes on the treble staff and left-hand notes on the bass, spaced together */
 function grand(r){const{ev}=figure(r),part=h=>ev.map(e=>({...e,ns:e.ns.filter(n=>n.hand===h)}));
@@ -169,13 +178,13 @@ function play(r,btn){try{AC=AC||new (window.AudioContext||window.webkitAudioCont
       o.connect(g);o2.connect(g);g.connect(AC.destination);o.start(t);o2.start(t);o.stop(t+Math.max(.3,d*1.7));o2.stop(t+Math.max(.3,d*1.7))}t+=d}
   btn.setAttribute("aria-pressed","true");clearTimeout(btn._t);btn._t=setTimeout(()=>btn.setAttribute("aria-pressed","false"),(t-AC.currentTime)*1000)}
 /* ---- the page ---- */
-const KN=[["shape","Shapes"],["pshape","Shapes, any rhythm"],["block","Block chords"],["prog","Progressions"],["pfig","Figures over progressions"]];
-const NOTE={shape:"Short repeating shapes, written from C.",
+const KN=[["long","Long figures"],["shape","Shapes"],["pshape","Shapes, any rhythm"],["block","Block chords"],["prog","Progressions"],["pfig","Figures over progressions"]];
+const NOTE={long:"Whole figures as the in-piece finder finds them (longest repeat in each piece), described by the small figures that make them up, in order. Figures with the same parts in the same order count as one across pieces, whatever the key, chord or exact notes. The staff shows one example cycle, written from C.",shape:"Short repeating shapes, written from C.",
   pshape:"The same shapes by pitch only: one shape however its notes are timed, counted once per piece. Written as even eighths; \\"rhythms\\" says how many timed versions it has in the Shapes list.",
   block:"Three or more keys struck together in one hand, at least twice in a row with the same voicing and length. Written over C: the bottom and top chord tones are what count, not the exact chord.",
   prog:"Main chords in a row, as numerals in the piece's key (I = home chord, lower case = minor), with passing chords left out. Played here as plain triads in C.",
   pfig:"A figure and the chords it runs over, when that chord run comes back at least twice inside one figure. Written from the first chord's root on C."};
-let cur=D.find(s=>"#"+s.k===location.hash.split("/")[0])||D[0],kind=(location.hash.split("/")[1])||"shape";
+let cur=D.find(s=>"#"+s.k===location.hash.split("/")[0])||D[0],kind=(location.hash.split("/")[1])||"long";
 let SHOW=60;const F=document.getElementById("flt");
 const val=k=>F.elements[k].type==="checkbox"?F.elements[k].checked:F.elements[k].value;
 function filtered(){const all=cur.kinds[kind]||[],h=val("h"),f=val("f"),n=+val("n")||0,p=+val("p")||0,u=val("u"),lo=+val("lo")||0,hi=val("hi")===""?1e9:+val("hi"),hideIn=val("in"),q=val("q").trim().toLowerCase();
@@ -188,10 +197,17 @@ function tabs(){document.getElementById("kinds").innerHTML=KN.map(([k,n])=>\`<bu
   document.getElementById("tabs").innerHTML=D.map(s=>\`<button class="tab" role="tab" id="tab-\${s.k}" aria-selected="\${s===cur}" data-k="\${s.k}">\${esc(s.name)}<small>\${(s.kinds[kind]||[]).length}</small></button>\`).join("");
   let n=NOTE[kind];if((kind==="pfig"||kind==="shape")&&cur.arp){const a=cur.arp,more=a.cycles-a.one;n+=\` Arpeggios: in \${a.cycles} arpeggio or broken-chord cycles, the chord reader kept one chord through the cycle \${a.one} times and read \${more} as two or more chords.\`}
   document.getElementById("note").textContent=n;F.querySelector(".chk").hidden=kind!=="shape"&&kind!=="pshape"}
+/* the nested list (thread "Design nested figures view"): whole figure, then each hand's figure for two-hand figures, then the
+   small parts in order; each part says how many long figures of this style use it, tap to list them */
+const strip=w=>w.replace(/ ×\d+$/,"");let PIDX=null,PIDXK=null;
+function partIndex(){if(PIDXK===cur.k)return PIDX;PIDX=new Map();PIDXK=cur.k;for(const r of cur.kinds.long||[])for(const w of new Set(r.sl.split(" → ").map(x=>strip(x).replace(/^(RH|LH) /,""))))PIDX.set(w,(PIDX.get(w)||0)+1);return PIDX}
+function nest(r){const P=r.sl.split(" → "),ix=partIndex(),li=w=>{const b=strip(w),x=w.slice(b.length),plain=b.replace(/^(RH|LH) /,"");return\`<li><button type="button" class="pt" data-w="\${esc(b)}">\${esc(plain)}\${esc(x)}</button> <small>in \${ix.get(plain)||1} long figure\${(ix.get(plain)||1)>1?"s":""}</small></li>\`};
+  let body;if(r.h==="B"){const g=h=>P.filter(w=>w.startsWith(h+" "));body=[["RH","Right hand"],["LH","Left hand"]].map(([h,n])=>g(h).length?\`<li><b>\${n}</b><ul>\${g(h).map(li).join("")}</ul></li>\`:"").join("")}else body=P.map(li).join("");
+  return\`<div class="nest"><b>\${r.np||P.length} parts, in order</b><ul>\${body}</ul></div>\`}
 function card(r,id){return\`<article class="card\${(r.sp||"").split(" ").length>7?" wide":""}"><div class="top"><span class="name">\${esc(r.title||r.f)}</span><span class="hand">\${r.h==="R"?"Right hand":r.h==="B"?"Both hands":"Left hand"}</span></div>
     <div class="staff">\${staffOf(r)}</div>\${r.rvs&&r.rvs.length?\`<label class="code">Rhythm <select class="rpick" data-i="\${id}"><option value="">Any rhythm (even eighths) · \${r.n} pieces</option>\${r.rvs.map(([rh,n,p])=>\`<option value="\${esc(rh)}"\${rh===r.rh?" selected":""}>\${esc(rh)} · \${n} pieces (\${p}%)</option>\`).join("")}</select></label>\`:""}
-    <div class="code">\${esc(r.codeLab||(kind==="shape"||kind==="pshape"?"Chord slots":"Voicing"))} <span>\${esc(String(r.sl).replace(/-/g,"−"))}</span></div>
-    <div class="code">\${r.nt!=null?r.nt+(kind==="prog"?" chords":" notes"):""}\${r.bt?" · "+r.bt+" beats":""}\${r.rv?" · "+r.rv+" rhythm"+(r.rv>1?"s":""):""}\${r.title&&kind!=="prog"?" · "+esc(r.f):""}</div>
+    \${kind==="long"?nest(r):""}<div class="code"\${kind==="long"?" hidden":""}>\${esc(r.codeLab||(kind==="shape"||kind==="pshape"?"Chord slots":"Voicing"))} <span>\${esc(String(r.sl).replace(/-/g,"−"))}</span></div>
+    <div class="code">\${r.nt!=null?r.nt+(kind==="prog"?" chords":" notes"):""}\${r.bt?" · "+r.bt+" beats":""}\${r.rv?" · "+r.rv+" rhythm"+(r.rv>1?"s":""):""}\${r.nt>16?" · staff shows the first 16":""}\${r.title&&kind!=="prog"?" · "+esc(r.f):""}</div>
     <div class="bar" title="\${r.p}% of \${esc(cur.unit)}"><i style="width:\${Math.max(2,Math.min(100,r.p*1.6))}%"></i></div>
     <div class="meta"><span>In <b>\${r.n}</b> of \${cur.pieces} \${esc(cur.unit)} (<b>\${r.p}%</b>)</span><button class="play" data-i="\${id}" aria-pressed="false" aria-label="Play \${esc(r.title||r.f)}">▶ Play</button></div></article>\`}
 function render(){tabs();families();VIEW=filtered();const all=(cur.kinds[kind]||[]).length;
@@ -199,11 +215,14 @@ function render(){tabs();families();VIEW=filtered();const all=(cur.kinds[kind]||
   document.getElementById("out").innerHTML=VIEW.length?\`<div class="grid">\${VIEW.slice(0,SHOW).map(card).join("")}</div>\${VIEW.length>SHOW?'<button class="tab more" id="more">Show 60 more</button>':""}\`:\`<p class="note">Nothing matches these filters.</p>\`}
 F.addEventListener("input",()=>{SHOW=60;render()});
 /* rhythm picker on a pitch-only card: redraw that card's staff with the chosen timed version */
+document.getElementById("out").addEventListener("click",e=>{const b=e.target.closest(".pt");if(!b)return;F.elements.q.value=b.dataset.w.replace(/^(RH|LH) /,"");F.elements.n.value=1;F.elements.lo.value=0;SHOW=60;render();window.scrollTo({top:document.getElementById("flt").offsetTop-10,behavior:"smooth"})});
 document.getElementById("out").addEventListener("change",e=>{const sel=e.target.closest(".rpick");if(!sel)return;const r=rows()[+sel.dataset.i];r.rh=sel.value;sel.closest(".card").querySelector(".staff").innerHTML=staffOf(r)});
 document.getElementById("out").addEventListener("click",e=>{if(e.target.id==="more"){SHOW+=60;render()}});
 const nav=()=>{SHOW=60;history.replaceState(null,"","#"+cur.k+"/"+kind);render()};
 document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;cur=D.find(s=>s.k===b.dataset.k);nav()});
-document.getElementById("kinds").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;kind=b.dataset.kind;nav()});
+document.getElementById("kinds").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;kind=b.dataset.kind;F.elements.n.value=kind==="long"?1:20;if(kind==="long"){F.elements.u.value="np";F.elements.s.value="len"}else{F.elements.u.value="nt";F.elements.s.value="n"}nav()});
+/* long figures are mostly in one piece each, so that tab starts from 1 piece */
+if(kind==="long"){F.elements.n.value=1;F.elements.u.value="np";F.elements.s.value="len"}
 document.getElementById("out").addEventListener("click",e=>{const b=e.target.closest(".play");if(b)play(rows()[+b.dataset.i],b)});
 
 render();
