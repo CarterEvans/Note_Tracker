@@ -30,7 +30,7 @@ function kinds(k){const S=P.styles[k]||{};const out={};
   return out}
 const data=order.map(([k,name,unit])=>{const K=kinds(k);return{k,name,unit,pieces:o.styles[k].pieces,min:o.styles[k].min,arp:P.arp&&P.arp[k],
   kinds:{shape:o.styles[k].rows.map(r=>({h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:r.rhythm,n:r.pieces,p:r.share,nt:r.notes,bt:r.beats,in:r.inside?1:0,hm:r.hm})),block:K.block,prog:K.prog,pfig:K.pfig,
-  long:((LG.styles[k])||[]).map(r=>({h:r.hand,f:r.family||"Figure",sp:r.spelled,rh:r.rhythm,sl:r.parts.join(" → "),codeLab:"Parts",n:r.pieces,p:r.share,nt:String(r.spelled).split(" ").length,np:r.nparts,hm:r.hm})),
+  long:((LG.styles[k])||[]).map(r=>({h:r.hand,f:r.family||"Figure",sp:r.spelled,rh:r.rhythm,sl:r.parts.join(" → "),codeLab:"Parts",n:r.pieces,p:r.share,nt:String(r.spelled).split(" ").length,np:r.nparts,hm:r.hm,pr:(r.progs||[]).map(x=>x[0])})),
   pshape:((PS.styles[k]||{}).rows||[]).map(r=>{const v=o.styles[k].rows.filter(x=>x.hand===r.hand&&x.spelled===r.spelled).sort((a,b)=>b.pieces-a.pieces);return{h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:"",n:r.pieces,p:r.share,nt:r.notes,in:r.inside?1:0,hm:r.hm,rv:v.length,rvs:v.slice(0,40).map(x=>[x.rhythm,x.pieces,x.share])}})}}});
 const json=JSON.stringify(data).replace(/</g,"\\u003c");
 const html=`<!DOCTYPE html>
@@ -188,7 +188,7 @@ let cur=D.find(s=>"#"+s.k===location.hash.split("/")[0])||D[0],kind=(location.ha
 let SHOW=60;const F=document.getElementById("flt");
 const val=k=>F.elements[k].type==="checkbox"?F.elements[k].checked:F.elements[k].value;
 function filtered(){const all=cur.kinds[kind]||[],h=val("h"),f=val("f"),n=+val("n")||0,p=+val("p")||0,u=val("u"),lo=+val("lo")||0,hi=val("hi")===""?1e9:+val("hi"),hideIn=val("in"),q=val("q").trim().toLowerCase();
-  let R=all.filter(r=>(!h||r.h===h)&&(!f||r.f.split(" › ")[0]===f)&&r.n>=n&&r.p>=p&&(r[u]==null||(r[u]>=lo&&r[u]<=hi))&&!(hideIn&&r.in)&&(!q||((r.title||"")+" "+r.f+" "+r.sl).toLowerCase().includes(q)));
+  let R=all.filter(r=>(!h||r.h===h)&&(!f||r.f.split(" › ")[0]===f)&&r.n>=n&&r.p>=p&&(r[u]==null||(r[u]>=lo&&r[u]<=hi))&&!(hideIn&&r.in)&&(!q||((r.title||"")+" "+r.f+" "+r.sl+" "+(r.pr||[]).join(" ")).toLowerCase().includes(q)));
   return val("s")==="len"?R.sort((a,b)=>(b[u]||0)-(a[u]||0)||b.n-a.n):val("s")==="few"?R.sort((a,b)=>a.n-b.n):R.sort((a,b)=>b.n-a.n)}
 let VIEW=[];const rows=()=>VIEW;
 function families(){const all=cur.kinds[kind]||[],sel=F.elements.f,was=sel.value,fs=[...new Set(all.map(r=>r.f.split(" › ")[0]))].sort();
@@ -203,7 +203,7 @@ const strip=w=>w.replace(/ ×\d+$/,"");let PIDX=null,PIDXK=null;
 function partIndex(){if(PIDXK===cur.k)return PIDX;PIDX=new Map();PIDXK=cur.k;for(const r of cur.kinds.long||[])for(const w of new Set(r.sl.split(" → ").map(x=>strip(x).replace(/^(RH|LH) /,""))))PIDX.set(w,(PIDX.get(w)||0)+1);return PIDX}
 function nest(r){const P=r.sl.split(" → "),ix=partIndex(),li=w=>{const b=strip(w),x=w.slice(b.length),plain=b.replace(/^(RH|LH) /,"");return\`<li><button type="button" class="pt" data-w="\${esc(b)}">\${esc(plain)}\${esc(x)}</button> <small>in \${ix.get(plain)||1} long figure\${(ix.get(plain)||1)>1?"s":""}</small></li>\`};
   let body;if(r.h==="B"){const g=h=>P.filter(w=>w.startsWith(h+" "));body=[["RH","Right hand"],["LH","Left hand"]].map(([h,n])=>g(h).length?\`<li><b>\${n}</b><ul>\${g(h).map(li).join("")}</ul></li>\`:"").join("")}else body=P.map(li).join("");
-  return\`<div class="nest"><b>\${r.np||P.length} parts, in order</b><ul>\${body}</ul></div>\`}
+  return\`\${r.pr&&r.pr.length?\`<div class="code">Over <span>\${esc(r.pr[0])}</span>\${r.pr.length>1?" (also "+r.pr.slice(1).map(esc).join(", ")+")":""}</div>\`:""}<div class="nest"><b>\${r.np||P.length} parts, in order</b><ul>\${body}</ul></div>\`}
 function card(r,id){return\`<article class="card\${(r.sp||"").split(" ").length>7?" wide":""}"><div class="top"><span class="name">\${esc(r.title||r.f)}</span><span class="hand">\${r.h==="R"?"Right hand":r.h==="B"?"Both hands":"Left hand"}</span></div>
     <div class="staff">\${staffOf(r)}</div>\${r.rvs&&r.rvs.length?\`<label class="code">Rhythm <select class="rpick" data-i="\${id}"><option value="">Any rhythm (even eighths) · \${r.n} pieces</option>\${r.rvs.map(([rh,n,p])=>\`<option value="\${esc(rh)}"\${rh===r.rh?" selected":""}>\${esc(rh)} · \${n} pieces (\${p}%)</option>\`).join("")}</select></label>\`:""}
     \${kind==="long"?nest(r):""}<div class="code"\${kind==="long"?" hidden":""}>\${esc(r.codeLab||(kind==="shape"||kind==="pshape"?"Chord slots":"Voicing"))} <span>\${esc(String(r.sl).replace(/-/g,"−"))}</span></div>

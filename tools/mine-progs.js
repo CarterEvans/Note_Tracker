@@ -17,7 +17,7 @@ const K={},count={pieces:0,notes:0,by:{}},arp={};let STYLE="classical";
 const put=(style,kind,key,ex)=>{const k=style+"\u0002"+kind+"\u0002"+key;const g=K[k]||(K[k]={pieces:0,ex});g.pieces++;if(ex&&ex.len&&kind==="prog"){g.lens=g.lens||{};g.lens[ex.len]=(g.lens[ex.len]||0)+1}};
 const DEG=d=>({1:"root",3:"3rd",5:"5th",7:"7th",9:"9th"})[d]||d;
 function add(style,notes,time,keyPc){if(notes.length<20)return;style=style==="classical"?STYLE:style;let h,T,res;
-  try{h=chordRead.analyse(notes,[],{time,keyPc});T=figures.tokensOf(notes,{time,harmony:h});res=figures.analyse(notes,{time,harmony:h,bpm:time&&time.bpm,keyPc:h?h.key:keyPc})}catch(e){console.warn("skip",e.message);return}
+  try{h=chordRead.analyse(notes,[],{time,keyPc});T=figures.tokensOf(notes,{time,harmony:h,both:true});res=figures.analyse(notes,{time,harmony:h,bpm:time&&time.bpm,keyPc:h?h.key:keyPc})}catch(e){console.warn("skip",e.message);return}
   const seen=new Map(),mark=(kind,key,ex)=>{const k=kind+"\u0002"+key;const c=(seen.get(k)||{n:0,ex});c.n++;seen.set(k,c)};
   /* numeral only: quality marks (7, sus4, add9, maj7, o, +) dropped so I and Imaj7 count together */
   const base=rn=>{const m=String(rn||"").match(/^[b#\u266d\u266f]*(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)/);return m?m[0]:null};
