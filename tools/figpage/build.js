@@ -3,6 +3,8 @@
 const fs=require("fs");
 const o=require(process.env.SHAPES||__dirname+"/../out/shape-all.json");
 const order=[["pop","Pop","pop songs"],["romantic","Romantic","Romantic pieces"],["classical","Mozart","Mozart movements"]];
+/* pitch-only shapes (mine-shapes.js --pitch, Carter 2026-12-16): any rhythm counts as the same shape */
+const PS=fs.existsSync(__dirname+"/../out/pitch-shape-all.json")?require(__dirname+"/../out/pitch-shape-all.json"):{styles:{}};
 const P=fs.existsSync(__dirname+"/../out/prog-all.json")?require(__dirname+"/../out/prog-all.json"):{styles:{},arp:{}};
 const NM=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 const spell=(m,root)=>{const v=m-root,pc=((v%12)+12)%12,oc=Math.floor((v-pc)/12)-4;return NM[pc]+(oc>0?"'".repeat(oc):",".repeat(-oc))};
@@ -23,7 +25,8 @@ function kinds(k){const S=P.styles[k]||{};const out={};
     return{h,f:fam,title:prog+" · "+fam,nt:ev.length,bt:ev.reduce((a,e)=>a+beatOfVal(e.val),0),sp:ev.map(e=>e.ms.map(m=>spell(m,x.ex.root)).join("+")).join(" "),rh:ev.map(e=>e.val||"e").join(" "),sl:slots+" · "+cyc,n:x.pieces,p:x.share,prog,codeLab:"Chord slots"}});
   return out}
 const data=order.map(([k,name,unit])=>{const K=kinds(k);return{k,name,unit,pieces:o.styles[k].pieces,min:o.styles[k].min,arp:P.arp&&P.arp[k],
-  kinds:{shape:o.styles[k].rows.map(r=>({h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:r.rhythm,n:r.pieces,p:r.share,nt:r.notes,bt:r.beats,in:r.inside?1:0})),block:K.block,prog:K.prog,pfig:K.pfig}}});
+  kinds:{shape:o.styles[k].rows.map(r=>({h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:r.rhythm,n:r.pieces,p:r.share,nt:r.notes,bt:r.beats,in:r.inside?1:0})),block:K.block,prog:K.prog,pfig:K.pfig,
+  pshape:((PS.styles[k]||{}).rows||[]).map(r=>{const v=o.styles[k].rows.filter(x=>x.hand===r.hand&&x.spelled===r.spelled).sort((a,b)=>b.pieces-a.pieces);return{h:r.hand,f:r.family,sp:r.spelled,sl:r.slots,rh:"",n:r.pieces,p:r.share,nt:r.notes,in:r.inside?1:0,rv:v.length,rvs:v.slice(0,40).map(x=>[x.rhythm,x.pieces,x.share])}})}}});
 const json=JSON.stringify(data).replace(/</g,"\\u003c");
 const html=`<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -160,8 +163,9 @@ function play(r,btn){try{AC=AC||new (window.AudioContext||window.webkitAudioCont
       o.connect(g);o2.connect(g);g.connect(AC.destination);o.start(t);o2.start(t);o.stop(t+Math.max(.3,d*1.7));o2.stop(t+Math.max(.3,d*1.7))}t+=d}
   btn.setAttribute("aria-pressed","true");clearTimeout(btn._t);btn._t=setTimeout(()=>btn.setAttribute("aria-pressed","false"),(t-AC.currentTime)*1000)}
 /* ---- the page ---- */
-const KN=[["shape","Shapes"],["block","Block chords"],["prog","Progressions"],["pfig","Figures over progressions"]];
+const KN=[["shape","Shapes"],["pshape","Shapes, any rhythm"],["block","Block chords"],["prog","Progressions"],["pfig","Figures over progressions"]];
 const NOTE={shape:"Short repeating shapes, written from C.",
+  pshape:"The same shapes by pitch only: one shape however its notes are timed, counted once per piece. Written as even eighths; \\"rhythms\\" says how many timed versions it has in the Shapes list.",
   block:"Three or more keys struck together in one hand, at least twice in a row with the same voicing and length. Written over C: the bottom and top chord tones are what count, not the exact chord.",
   prog:"Main chords in a row, as numerals in the piece's key (I = home chord, lower case = minor), with passing chords left out. Played here as plain triads in C.",
   pfig:"A figure and the chords it runs over, when that chord run comes back at least twice inside one figure. Written from the first chord's root on C."};
@@ -177,17 +181,19 @@ function families(){const all=cur.kinds[kind]||[],sel=F.elements.f,was=sel.value
 function tabs(){document.getElementById("kinds").innerHTML=KN.map(([k,n])=>\`<button class="tab" role="tab" aria-selected="\${k===kind}" data-kind="\${k}">\${n}</button>\`).join("");
   document.getElementById("tabs").innerHTML=D.map(s=>\`<button class="tab" role="tab" id="tab-\${s.k}" aria-selected="\${s===cur}" data-k="\${s.k}">\${esc(s.name)}<small>\${(s.kinds[kind]||[]).length}</small></button>\`).join("");
   let n=NOTE[kind];if((kind==="pfig"||kind==="shape")&&cur.arp){const a=cur.arp,more=a.cycles-a.one;n+=\` Arpeggios: in \${a.cycles} arpeggio or broken-chord cycles, the chord reader kept one chord through the cycle \${a.one} times and read \${more} as two or more chords.\`}
-  document.getElementById("note").textContent=n;F.querySelector(".chk").hidden=kind!=="shape"}
+  document.getElementById("note").textContent=n;F.querySelector(".chk").hidden=kind!=="shape"&&kind!=="pshape"}
 function card(r,id){return\`<article class="card\${(r.sp||"").split(" ").length>7?" wide":""}"><div class="top"><span class="name">\${esc(r.title||r.f)}</span><span class="hand">\${r.h==="R"?"Right hand":"Left hand"}</span></div>
-    <div class="staff">\${svgOf(r)}</div>
-    <div class="code">\${esc(r.codeLab||(kind==="shape"?"Chord slots":"Voicing"))} <span>\${esc(String(r.sl).replace(/-/g,"−"))}</span></div>
-    <div class="code">\${r.nt!=null?r.nt+(kind==="prog"?" chords":" notes"):""}\${r.bt?" · "+r.bt+" beats":""}\${r.title&&kind!=="prog"?" · "+esc(r.f):""}</div>
+    <div class="staff">\${svgOf(r)}</div>\${r.rvs&&r.rvs.length?\`<label class="code">Rhythm <select class="rpick" data-i="\${id}"><option value="">Any rhythm (even eighths) · \${r.n} pieces</option>\${r.rvs.map(([rh,n,p])=>\`<option value="\${esc(rh)}"\${rh===r.rh?" selected":""}>\${esc(rh)} · \${n} pieces (\${p}%)</option>\`).join("")}</select></label>\`:""}
+    <div class="code">\${esc(r.codeLab||(kind==="shape"||kind==="pshape"?"Chord slots":"Voicing"))} <span>\${esc(String(r.sl).replace(/-/g,"−"))}</span></div>
+    <div class="code">\${r.nt!=null?r.nt+(kind==="prog"?" chords":" notes"):""}\${r.bt?" · "+r.bt+" beats":""}\${r.rv?" · "+r.rv+" rhythm"+(r.rv>1?"s":""):""}\${r.title&&kind!=="prog"?" · "+esc(r.f):""}</div>
     <div class="bar" title="\${r.p}% of \${esc(cur.unit)}"><i style="width:\${Math.max(2,Math.min(100,r.p*1.6))}%"></i></div>
     <div class="meta"><span>In <b>\${r.n}</b> of \${cur.pieces} \${esc(cur.unit)} (<b>\${r.p}%</b>)</span><button class="play" data-i="\${id}" aria-pressed="false" aria-label="Play \${esc(r.title||r.f)}">▶ Play</button></div></article>\`}
 function render(){tabs();families();VIEW=filtered();const all=(cur.kinds[kind]||[]).length;
   document.getElementById("count").textContent=\`Showing \${Math.min(SHOW,VIEW.length)} of \${VIEW.length} that match (\${all} in the full \${cur.name} list).\`;
   document.getElementById("out").innerHTML=VIEW.length?\`<div class="grid">\${VIEW.slice(0,SHOW).map(card).join("")}</div>\${VIEW.length>SHOW?'<button class="tab more" id="more">Show 60 more</button>':""}\`:\`<p class="note">Nothing matches these filters.</p>\`}
 F.addEventListener("input",()=>{SHOW=60;render()});
+/* rhythm picker on a pitch-only card: redraw that card's staff with the chosen timed version */
+document.getElementById("out").addEventListener("change",e=>{const sel=e.target.closest(".rpick");if(!sel)return;const r=rows()[+sel.dataset.i];r.rh=sel.value;sel.closest(".card").querySelector(".staff").innerHTML=svgOf(r)});
 document.getElementById("out").addEventListener("click",e=>{if(e.target.id==="more"){SHOW+=60;render()}});
 const nav=()=>{SHOW=60;history.replaceState(null,"","#"+cur.k+"/"+kind);render()};
 document.getElementById("tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;cur=D.find(s=>s.k===b.dataset.k);nav()});
