@@ -32,7 +32,10 @@ function add(style,notes,time,keyPc){if(notes.length<20)return;style=style==="cl
         /* the same part several times in a row is written once with ×n */
         const P=[];for(const x of parts){const l=P[P.length-1];if(l&&l.w===x.w)l.n++;else P.push({w:x.w,n:1})}const pw=P.map(x=>x.w+(x.n>1?" ×"+x.n:""));
         if(parts.length<2)continue;const key=style+"|"+f.hand+"|"+pw.join(" → ");
-        const g=lgGroups[key]||(lgGroups[key]={style,hand:f.hand,parts:pw,nparts:parts.length,pieces:0,n:0,ex:null});g.n++;
+        /* the progression under one cycle: main chords as numerals, quality dropped, repeats merged (Carter, 2026-12-16) */
+        const rn=[];for(const c of(h&&h.chords||[])){if(c.kind!=="main"||c.t<a-5||c.t>=b)continue;const m=String(c.roman||"").match(/^[b#\u266d\u266f]*(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)/);if(m&&rn[rn.length-1]!==m[0])rn.push(m[0])}
+        const prog=rn.length>=2?rn.slice(0,8).join(" \u2013 "):"";
+        const g=lgGroups[key]||(lgGroups[key]={style,hand:f.hand,parts:pw,nparts:parts.length,pieces:0,n:0,ex:null,progs:{}});g.n++;if(prog){g.progs=g.progs||{};g.progs[prog]=(g.progs[prog]||0)+1}
         if(!g.ex){let hm=null;if(f.hand==="B"){const ns=notes.filter(n=>n.t>=a&&n.t<b).sort((x,y)=>x.t-y.t),E=[];for(const n of ns){const e=E[E.length-1];if(e&&n.t-e.last<60){e.ns.push(n);e.last=n.t}else E.push({last:n.t,ns:[n]})}
             const toks=String(f.cell.chrom).split(/ (?![^\[]*\])/);if(E.length===toks.length)hm=E.map(e=>[...new Map(e.ns.map(n=>[n.midi,n])).values()].sort((x,y)=>x.midi-y.midi).map(n=>n.left?"L":"R").join("")).join(" ")}
           g.ex={chrom:f.cell.chrom,rhythm:String(f.cell.rhythm||"").replace(/@\S+/g,""),family:figures.familyOf({name:f.name,form:f.form,cell:f.cell,known:null}).label,hm}}
@@ -80,7 +83,7 @@ function pijama(dir){for(const f of walk(dir).filter(f=>/\.midi?$/i.test(f))){if
 const walk=d=>fs.readdirSync(d).flatMap(f=>{const p=path.join(d,f);return fs.statSync(p).isDirectory()?walk(p):[p]});
 const t0=Date.now();
 if(args[0]==="--merge"){for(const f of args.slice(1).filter(a=>a.endsWith(".json"))){const o=JSON.parse(fs.readFileSync(f,"utf8"));count.pieces+=o.count.pieces;count.notes+=o.count.notes;for(const[s,n]of Object.entries(o.count.by))count.by[s]=(count.by[s]||0)+n;
-    for(const[k,g]of Object.entries(o.lgGroups||{})){const G=lgGroups[k];if(!G){lgGroups[k]=g;continue}G.pieces+=g.pieces;G.n+=g.n}
+    for(const[k,g]of Object.entries(o.lgGroups||{})){const G=lgGroups[k];if(!G){lgGroups[k]=g;continue}G.pieces+=g.pieces;G.n+=g.n;G.progs=G.progs||{};for(const p in g.progs||{})G.progs[p]=(G.progs[p]||0)+g.progs[p]}
     for(const[k,g]of Object.entries(o.pcGroups||{})){const G=pcGroups[k];if(!G){pcGroups[k]=g;continue}G.pieces+=g.pieces;G.n+=g.n;for(const r in g.rh)G.rh[r]=(G.rh[r]||0)+g.rh[r]}
     for(const[k,g]of Object.entries(o.groups)){const G=groups[k];if(!G){groups[k]=g;continue}G.pieces+=g.pieces;G.figs+=g.figs;for(const r in g.rh)G.rh[r]=(G.rh[r]||0)+g.rh[r];G.chance.push(...g.chance.slice(0,50-G.chance.length))}}}
 else for(const sub of fs.readdirSync(DIR)){const p=path.join(DIR,sub);STYLE=/mozart/i.test(sub)?"classical":/rom/i.test(sub)?"romantic":"classical";if(/pop909/i.test(sub))pop(p);else if(fs.statSync(p).isDirectory())dcml(p)}
@@ -99,7 +102,7 @@ for(const style of Object.keys(count.by)){const min=Math.min(MIN,Math.ceil(count
   out.styles[style]={pieces:count.by[style],min,families:rank.map(r=>({family:r.family,pieces:r.pieces,shapes:r.shapes.filter(g=>keep.has(g)).map(g=>({hand:g.hand,spelled:spell(g.chrom),specific:g.specific,form:g.form,slots:g.slots,chrom:g.chrom,sizes:g.sizes,pieces:g.pieces,share:Math.round(g.pieces/count.by[style]*100),rhythms:Object.entries(g.rh).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>r)}))})).filter(r=>r.shapes.length)}}
 /* long figures by parts: every one with 3+ parts (even if only in one piece, so each part can show every long figure that uses it), and any in 2+ pieces */
 const lgOut={built:out.built,pieces:count.by,styles:{}};
-for(const style of Object.keys(count.by))lgOut.styles[style]=Object.values(lgGroups).filter(g=>g.style===style&&(g.pieces>=2||g.nparts>=3)).sort((a,b)=>b.pieces-a.pieces||b.parts.length-a.parts.length).map(g=>({hand:g.hand,parts:g.parts,nparts:g.nparts,pieces:g.pieces,share:Math.round(g.pieces/count.by[style]*100),times:g.n,family:g.ex.family,spelled:spell(g.ex.chrom),rhythm:g.ex.rhythm,hm:g.ex.hm||undefined}));
+for(const style of Object.keys(count.by))lgOut.styles[style]=Object.values(lgGroups).filter(g=>g.style===style&&(g.pieces>=2||g.nparts>=3)).sort((a,b)=>b.pieces-a.pieces||b.parts.length-a.parts.length).map(g=>({hand:g.hand,parts:g.parts,nparts:g.nparts,pieces:g.pieces,share:Math.round(g.pieces/count.by[style]*100),times:g.n,family:g.ex.family,spelled:spell(g.ex.chrom),rhythm:g.ex.rhythm,hm:g.ex.hm||undefined,progs:Object.entries(g.progs||{}).sort((x,y)=>y[1]-x[1]).slice(0,3)}));
 fs.mkdirSync(path.join(ROOT,"tools","out"),{recursive:true});fs.writeFileSync(path.join(ROOT,"tools","out","long-figures.json"),JSON.stringify(lgOut));
 /* every whole figure (the in-piece finder's longest repeats, Carter 2026-12-16 "look through the corpus like we look through
    our piece") found in 2+ pieces of a style, any length, each with its rhythms and how many pieces use each */
