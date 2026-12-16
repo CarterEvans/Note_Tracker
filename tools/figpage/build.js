@@ -104,7 +104,7 @@ h1{font:700 clamp(30px,4.4vw,46px)/1.05 "Inter Tight",Inter,sans-serif;letter-sp
 <label>Length in <select name="u"><option value="nt">notes</option><option value="bt">beats</option></select></label>
 <label>from <input name="lo" type="number" min="0" step="0.5" value="0"> to <input name="hi" type="number" min="0" step="0.5" value="99"></label>
 <label class="chk"><input name="in" type="checkbox" checked> Hide shapes that are part of a longer one in nearly as many pieces</label>
-<label>Sort <select name="s"><option value="n">most pieces</option><option value="len">longest</option></select></label>
+<label>Sort <select name="s"><option value="n">most pieces</option><option value="few">fewest pieces</option><option value="len">longest</option></select></label>
 <label>Search <input name="q" type="search" placeholder="e.g. Alberti, ii – V"></label>
 </form>
 <p class="note" id="count" aria-live="polite"></p>
@@ -174,7 +174,7 @@ let SHOW=60;const F=document.getElementById("flt");
 const val=k=>F.elements[k].type==="checkbox"?F.elements[k].checked:F.elements[k].value;
 function filtered(){const all=cur.kinds[kind]||[],h=val("h"),f=val("f"),n=+val("n")||0,p=+val("p")||0,u=val("u"),lo=+val("lo")||0,hi=val("hi")===""?1e9:+val("hi"),hideIn=val("in"),q=val("q").trim().toLowerCase();
   let R=all.filter(r=>(!h||r.h===h)&&(!f||r.f.split(" › ")[0]===f)&&r.n>=n&&r.p>=p&&(r[u]==null||(r[u]>=lo&&r[u]<=hi))&&!(hideIn&&r.in)&&(!q||((r.title||"")+" "+r.f+" "+r.sl).toLowerCase().includes(q)));
-  return val("s")==="len"?R.sort((a,b)=>(b[u]||0)-(a[u]||0)||b.n-a.n):R.sort((a,b)=>b.n-a.n)}
+  return val("s")==="len"?R.sort((a,b)=>(b[u]||0)-(a[u]||0)||b.n-a.n):val("s")==="few"?R.sort((a,b)=>a.n-b.n):R.sort((a,b)=>b.n-a.n)}
 let VIEW=[];const rows=()=>VIEW;
 function families(){const all=cur.kinds[kind]||[],sel=F.elements.f,was=sel.value,fs=[...new Set(all.map(r=>r.f.split(" › ")[0]))].sort();
   sel.innerHTML='<option value="">All</option>'+fs.map(x=>\`<option\${x===was?" selected":""}>\${esc(x)}</option>\`).join("")}
