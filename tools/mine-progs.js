@@ -10,7 +10,7 @@ const ROOT=path.join(__dirname,".."),args=process.argv.slice(2),DIR=args[0]||"/t
 const opt=k=>{const i=args.indexOf(k);return i>=0?args[i+1]:null},MAX=+(opt("--max")||1e9),PIJ=opt("--pijama"),PART=opt("--part"),SH=(opt("--shard")||"0/1").split("/").map(Number);
 let seq=0;const mine=()=>(seq++%SH[1])===SH[0];
 const win={console};win.window=win;vm.createContext(win);
-for(const f of["tonal-chord.js","figure-background.js","chord-read.js","figures.js"])vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),win,{filename:f});
+for(const f of["tonal-chord.js","figure-background.js","roll.js","chord-read.js","figures.js","pieces.js"])vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),win,{filename:f});
 const {chordRead,figures}=win;
 const PCS={C:0,"B#":0,"C#":1,Db:1,D:2,"D#":3,Eb:3,E:4,Fb:4,F:5,"E#":5,"F#":6,Gb:6,G:7,"G#":8,Ab:8,A:9,"A#":10,Bb:10,B:11,Cb:11};
 const K={},count={pieces:0,notes:0,by:{}},arp={};let STYLE="classical";

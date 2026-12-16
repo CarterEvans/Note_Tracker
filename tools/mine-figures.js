@@ -9,14 +9,19 @@ const ROOT=path.join(__dirname,".."),args=process.argv.slice(2),DIR=args[0]||"/t
 const opt=k=>{const i=args.indexOf(k);return i>=0?args[i+1]:null},MAX=+(opt("--max")||1e9),PIJ=opt("--pijama"),PART=opt("--part"),SH=(opt("--shard")||"0/1").split("/").map(Number);
 let seq=0;const mine=()=>(seq++%SH[1])===SH[0];
 const win={console};win.window=win;vm.createContext(win);
-for(const f of["tonal-chord.js","figure-background.js","chord-read.js","figures.js"])vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),win,{filename:f});
-const {chordRead,figures}=win;
+for(const f of["tonal-chord.js","figure-background.js","roll.js","chord-read.js","figures.js","pieces.js"])vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),win,{filename:f});
+const {chordRead,figures,pieces}=win;
+/* small pieces (pieces.js, figures as slots part 1): kind + settings words per hand, counted per corpus piece */
+const pcGroups={};
 const PCS={C:0,"B#":0,"C#":1,Db:1,D:2,"D#":3,Eb:3,E:4,Fb:4,F:5,"E#":5,"F#":6,Gb:6,G:7,"G#":8,Ab:8,A:9,"A#":10,Bb:10,B:11,Cb:11};
 const groups={},count={pieces:0,notes:0,by:{}};let STYLE="classical";
 /* one shape = hand + chord slots (or exact intervals when not all chord tones) + whether notes are struck together; its
    rhythms are kept under it; pieces are counted once per shape */
 function add(style,notes,time,keyPc){if(notes.length<20)return;style=style==="classical"?STYLE:style;let res=null;
-  try{const h=chordRead.analyse(notes,[],{time,keyPc});res=figures.analyse(notes,{time,harmony:h,bpm:time&&time.bpm,keyPc:h?h.key:keyPc})}catch(e){console.warn("skip",e.message);return}
+  try{const h=chordRead.analyse(notes,[],{time,keyPc});res=figures.analyse(notes,{time,harmony:h,bpm:time&&time.bpm,keyPc:h?h.key:keyPc});
+    try{const pc=pieces.analyse(notes,{time,harmony:h,bpm:time&&time.bpm,keyPc:h?h.key:keyPc}),seenP=new Set();
+      for(const hand of["R","L"])for(const x of(pc.hands[hand]||[])){const w=String(x.words||x.kind).replace(/, \d+ notes?$/,""),k=style+"|"+hand+"|"+w;
+        const g=pcGroups[k]||(pcGroups[k]={style,hand,kind:x.kind,words:w,pieces:0,n:0,rh:{}});g.n++;const r=(x.rhythm||"").split(" ").slice(0,8).join(" ");g.rh[r]=(g.rh[r]||0)+1;if(!seenP.has(k)){seenP.add(k);g.pieces++}}}catch(e){console.warn("pieces skip",e.message)}}catch(e){console.warn("skip",e.message);return}
   const pid=style+":"+(count.pieces);const seen=new Set();
   for(const f of res.figures||[]){const c=f.cell||{},sizes=(c.sizes||[]).join(","),shape=f.hand+"|"+(c.slots&&!/[+−]/.test(c.slots)?"slots "+c.slots:"chrom "+c.chrom)+"|"+sizes;
     const fam=figures.familyOf({name:f.name,form:f.form,cell:c,known:null});const k=style+"|"+shape;
@@ -59,9 +64,10 @@ function pijama(dir){for(const f of walk(dir).filter(f=>/\.midi?$/i.test(f))){if
 const walk=d=>fs.readdirSync(d).flatMap(f=>{const p=path.join(d,f);return fs.statSync(p).isDirectory()?walk(p):[p]});
 const t0=Date.now();
 if(args[0]==="--merge"){for(const f of args.slice(1).filter(a=>a.endsWith(".json"))){const o=JSON.parse(fs.readFileSync(f,"utf8"));count.pieces+=o.count.pieces;count.notes+=o.count.notes;for(const[s,n]of Object.entries(o.count.by))count.by[s]=(count.by[s]||0)+n;
+    for(const[k,g]of Object.entries(o.pcGroups||{})){const G=pcGroups[k];if(!G){pcGroups[k]=g;continue}G.pieces+=g.pieces;G.n+=g.n;for(const r in g.rh)G.rh[r]=(G.rh[r]||0)+g.rh[r]}
     for(const[k,g]of Object.entries(o.groups)){const G=groups[k];if(!G){groups[k]=g;continue}G.pieces+=g.pieces;G.figs+=g.figs;for(const r in g.rh)G.rh[r]=(G.rh[r]||0)+g.rh[r];G.chance.push(...g.chance.slice(0,50-G.chance.length))}}}
 else for(const sub of fs.readdirSync(DIR)){const p=path.join(DIR,sub);STYLE=/mozart/i.test(sub)?"classical":/rom/i.test(sub)?"romantic":"classical";if(/pop909/i.test(sub))pop(p);else if(fs.statSync(p).isDirectory())dcml(p)}
-if(PART){fs.writeFileSync(PART,JSON.stringify({count,groups}));console.log("\npart",PART,count.pieces,"pieces",Math.round((Date.now()-t0)/1000),"s");process.exit(0)}
+if(PART){fs.writeFileSync(PART,JSON.stringify({count,groups,pcGroups}));console.log("\npart",PART,count.pieces,"pieces",Math.round((Date.now()-t0)/1000),"s");process.exit(0)}
 const MIN=+(opt("--min")||20),TOP=+(opt("--top")||30),out={built:new Date().toISOString().slice(0,10),pieces:count.by,min:MIN,styles:{}};
 /* families worked out again with the current rules (a figure whose family came from its shape alone) */
 for(const g of Object.values(groups))if(["Arpeggio","Broken chord","Line","Scale run"].includes(g.family)&&!/^(Alberti)/.test(g.specific||"")){const same=g.chrom&&!/\[/.test(g.chrom)&&new Set(g.chrom.split(" ")).size===1;const f=same?{family:"Repeated note",specific:""}:figures.familyOf({form:g.form,cell:{slots:g.slots,chrom:g.chrom}});g.family=f.family;g.specific=f.specific}
@@ -75,4 +81,7 @@ for(const style of Object.keys(count.by)){const min=Math.min(MIN,Math.ceil(count
   const flat=L.sort((a,b)=>b.pieces-a.pieces).slice(0,TOP),keep=new Set(flat);
   out.styles[style]={pieces:count.by[style],min,families:rank.map(r=>({family:r.family,pieces:r.pieces,shapes:r.shapes.filter(g=>keep.has(g)).map(g=>({hand:g.hand,spelled:spell(g.chrom),specific:g.specific,form:g.form,slots:g.slots,chrom:g.chrom,sizes:g.sizes,pieces:g.pieces,share:Math.round(g.pieces/count.by[style]*100),rhythms:Object.entries(g.rh).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r,n])=>r)}))})).filter(r=>r.shapes.length)}}
 fs.mkdirSync(path.join(ROOT,"tools","out"),{recursive:true});fs.writeFileSync(path.join(ROOT,"tools","out","figure-candidates.json"),JSON.stringify(out,null,1));
+/* small pieces: every kind+settings in 5+ corpus pieces, per style */
+const pout={built:out.built,pieces:count.by,styles:{}};for(const style of Object.keys(count.by))pout.styles[style]=Object.values(pcGroups).filter(g=>g.style===style&&g.pieces>=5).sort((a,b)=>b.pieces-a.pieces).map(g=>({hand:g.hand,kind:g.kind,words:g.words,pieces:g.pieces,share:Math.round(g.pieces/count.by[style]*100),times:g.n,rhythms:Object.entries(g.rh).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([r])=>r)}));
+fs.writeFileSync(path.join(ROOT,"tools","out","pieces-candidates.json"),JSON.stringify(pout,null,1));
 console.log(JSON.stringify(count.by),Math.round((Date.now()-t0)/1000)+" s")
