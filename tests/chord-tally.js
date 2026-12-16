@@ -43,4 +43,10 @@ want("held C bass + a scale down = C",names(A([N(0,48,2000,1),...[72,71,69,67,65
 {const ns=[[0,72,1000],[1000,76,500],[1500,79,500],[2000,71,750],[2750,72,125],[2875,74,125],[3000,72,500],[4000,81,1000],[5000,79,500],[5500,84,500]].map(([t,m,d])=>N(t,m,d));
  [60,67,64,67,60,67,64,67,62,67,65,67,60,67,64,67,60,69,65,69,60,67,64,67].forEach((m,j)=>ns.push(N(j*250,m,250,1)));ns.sort((a,b)=>a.t-b.t);
  const h=A(ns,12);want("turn + Alberti, 3 bars",names(h),["C","G/D","C","F/C","C"]);want("…changing on beat 3",starts(h).slice(2).map(t=>Math.round(t)),[3000,4000,5000])}
+/* per-key fade (Carter, 2026-12-15; off by default): A0 drops to half in 0.91 s, C4 in about 0.23 s, then every key halves every 1.3 s;
+   a released note keeps the weight it had when let go, so Carter's C, rest, E+G case still reads C */
+{const T=C.TALLY,was=T.fade;T.fade="key";
+ want("key fade: C, rest, E+G = C",names(A([N(0,60,400),N(1000,64,900),N(1000,67,900)],4)),["C"]);
+ want("key fade: held C chord stays C",names(A([N(0,48,2000),N(0,60,2000),N(0,64,2000),N(0,67,2000)],4)),["C"]);
+ T.fade=was}
 console.log(JSON.stringify({fails},null,1));process.exit(fails.length?1:0);
