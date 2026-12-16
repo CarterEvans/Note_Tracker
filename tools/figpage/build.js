@@ -88,7 +88,7 @@ h1{font:700 clamp(30px,4.4vw,46px)/1.05 "Inter Tight",Inter,sans-serif;letter-sp
 </style></head><body>
 <header class="band" style="padding-bottom:0"><div class="wrap">
 <h1>Figures found across 1,250 piano pieces</h1>
-<p class="lead">The full list, with filters you can change. Everything here repeats inside a piece and turns up in at least 5 pieces of a style (the floor the list was built with). Each is written with its first note on C so you can compare shapes; in the music it sits on whatever chord is playing, so <b>C F A</b> may be the 5th, root and 3rd of an F chord. Tap ▶ to hear it twice.</p>
+<p class="lead">Read again on 16 Dec 2026 with the app's current reading (new rolled-chord rule, chord boundaries by tally). The full list, with filters you can change. Everything here repeats inside a piece and turns up in at least 5 pieces of a style (the floor the list was built with). Each is written with its first note on C so you can compare shapes; in the music it sits on whatever chord is playing, so <b>C F A</b> may be the 5th, root and 3rd of an F chord. Tap ▶ to hear it twice.</p>
 <div class="key"><span><b>Chord slots</b> · first note, then steps along the chord's notes (1 = next chord note up, −1 = down)</span><span><b>{1 3}</b> a chord of root + 3rd</span><span><b>o / f</b> a note that many semitones off the chord</span></div>
 <div class="tabs" role="tablist" id="kinds" aria-label="What to list"></div>
 <div class="tabs" role="tablist" id="tabs" aria-label="Style"></div>
