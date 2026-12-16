@@ -26,13 +26,15 @@ const r=await p.evaluate(async()=>{const A=timeRead.analyse,bad=[],out={},N=(t,m
   go("free");await new Promise(r=>setTimeout(r,300));const t0=performance.now();
   const notes=[];for(let i=0;i<24;i++)notes.push({t:t0+i*600,midi:60+(i%3?4:0),left:0,dur:550,v:i%3?50:85});
   matrixTag.hear(notes,{src:"free",bpm:100,auto:true});matrixTag.end();await new Promise(r=>setTimeout(r,200));
-  /* it lives in its own tab next to Notation (Carter, 2026-12-07), not under the chord readout */
+  /* it lives in its own tab next to Identification (Carter, 2026-12-07), not under the chord readout */
   document.getElementById("timeTab").click();await new Promise(r=>setTimeout(r,100));out.tabOpen=!document.getElementById("fpTimed").hidden&&document.getElementById("sheet").hidden;if(!out.tabOpen)bad.push("Time & sheet tab didn't open");
   if(/🎼|Time \(whole piece\)/.test(document.getElementById("mxRead").innerText))bad.push("the time guess is still under the readout");
   out.text=document.getElementById("fpTimeText").innerText;if(!/BPM/.test(out.text))bad.push("tab has no whole-piece time summary: "+out.text);
   /* a key played on Home still goes through (on() must not throw) */
   try{on(60,80);off(60)}catch(e){bad.push("playing a key on Home threw: "+e.message)}
-  document.getElementById("staffTab").click();await new Promise(r=>setTimeout(r,100));out.staffBack=!document.getElementById("sheet").hidden&&document.getElementById("fpTimed").hidden;if(!out.staffBack)bad.push("Notation tab didn't switch back");
+  /* the Notation tab is gone (Carter, 2026-12-16: Raw timeline does it better) */
+  if(document.getElementById("staffTab"))bad.push("Notation tab is still on Home");
+  document.getElementById("identTab").click();await new Promise(r=>setTimeout(r,100));out.identBack=!document.getElementById("fpIdent").hidden&&document.getElementById("fpTimed").hidden&&document.getElementById("sheet").hidden;if(!out.identBack)bad.push("Identification tab didn't switch");
   document.getElementById("timeTab").click();await new Promise(r=>setTimeout(r,100));
   const el=document.querySelector("#fpTimed");out.head=el&&el.querySelector(".fpSheetHead")?el.querySelector(".fpSheetHead").innerText:"";
   out.svg=el?el.querySelectorAll(".fpSheet svg ellipse").length:0;if(!/3\/4/.test(out.head)||!out.svg)bad.push("no sheet after the piece: "+out.head+" "+out.svg);
