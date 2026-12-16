@@ -37,7 +37,12 @@ const chordRead=(()=>{
   const TALLY={
     margin:3,           /* points a new chord must lead by to take over */
     hold:.5,            /* beats the lead must last */
-    halfLife:1.5,       /* seconds for a ringing note's weight to halve (it fades as it rings out) */
+    halfLife:1.5,       /* fade:"flat" only: seconds for a ringing note's weight to halve (the old single fade) */
+    fade:"flat",        /* "key" = two-stage fade measured from the piano recordings (Carter, 2026-12-15; Mozart same-root 59.7% vs 60.3% flat, so OFF until Carter says); "flat" = halfLife for every key */
+    firstDrop:.91,      /* key fade, stage 1: seconds for A0's weight to fall to half right after the press… */
+    firstHalve:19,      /* …and that time halves every this many semitones higher (C4 0.23 s, C6 0.1 s, C8 0.04 s) */
+    tail:1.3,           /* key fade, stage 2: after the first drop, weight halves every this many seconds, every key */
+    freezeAtRelease:true, /* key fade: after release (no pedal) the note keeps the weight it had when let go, fading only by afterRelease */
     afterRelease:1,     /* beats a released note (no pedal) still counts, fading to nothing; 0 = gone at release */
     lenFull:1,          /* a note this many beats long or longer counts fully (its sounding length: key or pedal); shorter notes count in proportion */
     bassAfter:2,        /* beats a released low note can still be the bass (an Alberti bass note between its returns) */
@@ -195,14 +200,19 @@ const chordRead=(()=>{
     while(st&&i>=0){out[i]=st;st=st.b;i--}
     return out}
   /* ---------------- 3b. chord boundaries by tally ---------------- */
-  function tallyAt(notes,t,ctx){const out=[];out.bass=[];const look=TALLY.halfLife*1000*Math.log2(1/TALLY.floor)+ctx.beatAt(t)*TALLY.afterRelease;
+  /* how much a note still rings dt ms after its press (1 = just struck) */
+  function fadeOf(n,dt){const s=Math.max(0,dt)/1000;if(TALLY.fade!=="key")return Math.pow(.5,s/TALLY.halfLife);
+    const f=TALLY.firstDrop*Math.pow(.5,(n.midi-21)/TALLY.firstHalve);return s<=f?Math.pow(.5,s/f):.5*Math.pow(.5,(s-f)/TALLY.tail)}
+  function fadeLook(){return 1000*(TALLY.fade==="key"?TALLY.firstDrop+TALLY.tail*Math.log2(.5/TALLY.floor):TALLY.halfLife*Math.log2(1/TALLY.floor))}
+  function tallyAt(notes,t,ctx){const out=[];out.bass=[];const look=fadeLook()+ctx.beatAt(t)*TALLY.afterRelease;
     for(const n of notes){if(n.t>t)break;if(n.ped||n.t<t-look-60000&&n.ringTo<t)continue;if(n.run&&TALLY.skipRun||n.trill||TALLY.skipPassing&&n.step&&!n.long&&!n.pool)continue;const beat=ctx.beatAt(n.t);let w;
       /* after release the memory runs from the next key press (a rest keeps the chord in mind) */
       /* a chord (3+ keys struck together) is forgotten once another chord is struck; single notes and pairs stay in mind */
       if(t>=n.ringTo&&n.nextBig!=null&&n.nextBig<=t)continue;
-      {const fd=Math.pow(.5,Math.max(0,t-n.t)/1000/TALLY.halfLife);if(t-n.ringTo<TALLY.bassAfter*beat&&fd>=TALLY.floor)out.bass.push({n,p:fd*Math.min(1,Math.max(TALLY.lenMin,(n.ringTo-n.t)/beat/TALLY.lenFull))})}
+      {const fd=fadeOf(n,t-n.t);if(t-n.ringTo<TALLY.bassAfter*beat&&fd>=TALLY.floor)out.bass.push({n,p:fd*Math.min(1,Math.max(TALLY.lenMin,(n.ringTo-n.t)/beat/TALLY.lenFull))})}
       if(t<n.ringTo)w=1;else{const mem=TALLY.afterRelease*beat,from=Math.max(n.ringTo,n.nextPress??Infinity);if(mem<=0||t>=from+mem)continue;w=t<=from?1:1-(t-from)/mem}
-      w*=Math.pow(.5,Math.max(0,t-n.t)/1000/TALLY.halfLife);
+      /* key fade: a released, damped note stops ringing, so its fade stops at the release and the memory rule above takes over */
+      w*=fadeOf(n,(TALLY.fade==="key"&&TALLY.freezeAtRelease&&t>n.ringTo?n.ringTo:t)-n.t);
       if(TALLY.passWeight!==1&&(n.step&&n.dur<beat/2&&!(ctx.strong&&ctx.strong(n.t))||n.appo))w*=TALLY.passWeight;
       /* w = how much it is still sounding (decides missing tones, the bass, the candidates); p = w × its length, for its points */
       if(w>=TALLY.floor)out.push({n,w,mem:t>=n.ringTo,p:w*Math.min(1,Math.max(TALLY.lenMin,(n.ringTo-n.t)/beat/TALLY.lenFull))})}
