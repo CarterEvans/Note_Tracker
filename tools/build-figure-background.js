@@ -2,9 +2,8 @@
    chance test (Carter's build plan, 2026-12-08). Only counts are shipped, never the scores.
    Corpora (put them in one folder and pass it as the first argument):
      POP909-Dataset   https://github.com/music-x-lab/POP909-Dataset  (MIT)           -> pop:   PIANO track, split at middle C
-     mozart_piano_sonatas https://github.com/DCMLab/mozart_piano_sonatas (CC BY-NC-SA 4.0) -> classical: staff 1 = RH, 2 = LH
-     romantic_piano_corpus https://github.com/DCMLab/romantic_piano_corpus (CC BY-NC-SA 4.0, submodules)  -> classical
-     PiJAMA (Zenodo, CC BY-NC 4.0) is not reachable from the cloud: run this on your computer with --pijama <folder of .mid>
+     Only collections that allow commercial use go in (Carter, 2026-12-16): DCML Mozart/Romantic (CC BY-NC-SA) and PiJAMA
+     (CC BY-NC) are left out, though the readers for them are still here.
    Usage: node tools/build-figure-background.js <corpus folder> [--max N] [--pijama dir]
           in parallel: ... --shard k/n --part out-k.json (each process reads every n-th piece), then
           node tools/build-figure-background.js --merge out-1.json out-2.json ...
@@ -16,7 +15,7 @@ const ROOT=path.join(__dirname,".."),args=process.argv.slice(2),DIR=args[0]||"/t
 const opt=k=>{const i=args.indexOf(k);return i>=0?args[i+1]:null},MAX=+(opt("--max")||1e9),PIJ=opt("--pijama"),PART=opt("--part"),SH=(opt("--shard")||"0/1").split("/").map(Number);
 let seq=0;const mine=()=>(seq++%SH[1])===SH[0];
 const win={console};win.window=win;vm.createContext(win);
-for(const f of["tonal-chord.js","chord-read.js","figures.js"])vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),win,{filename:f});
+for(const f of["tonal-chord.js","roll.js","chord-read.js","figures.js"])vm.runInContext(fs.readFileSync(path.join(ROOT,f),"utf8"),win,{filename:f});
 const {chordRead,figures}=win;
 const PCS={C:0,"B#":0,"C#":1,Db:1,D:2,"D#":3,Eb:3,E:4,Fb:4,F:5,"E#":5,"F#":6,Gb:6,G:7,"G#":8,Ab:8,A:9,"A#":10,Bb:10,B:11,Cb:11};
 const tables={},count={pieces:0,notes:0,by:{}};
@@ -68,5 +67,5 @@ if(PART){fs.writeFileSync(PART,JSON.stringify({count,tables}));console.log("\npa
 /* drop rare symbols and pairs (they fall back to smoothing) */
 const MINU=+(opt("--minu")||3),MINB=+(opt("--minb")||80);for(const t of Object.values(tables)){t.v=Object.keys(t.uni).length;for(const k in t.uni)if(t.uni[k]<MINU)delete t.uni[k];for(const k in t.bi)if(t.bi[k]<MINB)delete t.bi[k]}
 const out={name:"piano background ("+Object.entries(count.by).map(([s,n])=>n+" "+s).join(", ")+")",built:new Date().toISOString().slice(0,10),pieces:count.pieces,notes:count.notes,figuresSet:figures.SET,t:tables};
-const js="/* Background for the figure chance test (figures.js): counts of figure symbols in piano music, built by\n   tools/build-figure-background.js from POP909 (MIT) and the DCML Mozart sonatas + Romantic piano corpus (CC BY-NC-SA 4.0;\n   these counts are shared under the same licence). Counts only, no scores. */\nwindow.figureBackground="+JSON.stringify(out)+";\n";
+const js="/* Background for the figure chance test (figures.js): counts of figure symbols in piano music, built by\n   tools/build-figure-background.js from POP909 (MIT licence) only. Counts only, no scores.\n   (Carter, 2026-12-16: the DCML Mozart + Romantic collections are CC BY-NC-SA, non-commercial, so they are left out of\n   anything the app ships.) */\nwindow.figureBackground="+JSON.stringify(out)+";\n";
 fs.writeFileSync(path.join(ROOT,"figure-background.js"),js);console.log("\n"+out.name,count.notes,"notes,",(js.length/1e6).toFixed(2),"MB,",Math.round((Date.now()-t0)/1000),"s")
