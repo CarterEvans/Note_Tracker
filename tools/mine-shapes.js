@@ -15,13 +15,15 @@ const {chordRead,figures}=win;
 const PCS={C:0,"B#":0,"C#":1,Db:1,D:2,"D#":3,Eb:3,E:4,Fb:4,F:5,"E#":5,"F#":6,Gb:6,G:7,"G#":8,Ab:8,A:9,"A#":10,Bb:10,B:11,Cb:11};
 const keys={},count={pieces:0,notes:0,by:{}};let STYLE="classical";
 const LMIN=3,LMAX=+(process.env.LMAX||8),BMAX=+(process.env.BMAX||1e9),COMBO="slot|dur";
+/* --pitch (Carter, 2026-12-16): pitch pattern only, any rhythm counts as the same shape (note values written "-") */
+const PITCH=args.includes("--pitch");
 /* beats in a note-length symbol ("e", "q.", "s3", "fast") */
 const BV={w:4,h:2,q:1,e:.5,s:.25,t:.125,fast:.125},beatsOf=d=>{const m=/^(fast|[whqest])(\.*)(3?)/.exec(d||"");if(!m)return null;let b=BV[m[1]]*(m[2]?1.5:1);if(m[3])b*=2/3;return b};
 /* every 3-8 event window of a hand's chord-slot + note-length symbols that repeats inside the piece (so it is a figure
    there), counted once per piece; the window's first move is dropped (it leads in from outside). One example kept. */
 function add(style,notes,time,keyPc){if(notes.length<20)return;style=style==="classical"?STYLE:style;let T=null;
   try{const h=chordRead.analyse(notes,[],{time,keyPc});T=figures.tokensOf(notes,{time,harmony:h})}catch(e){console.warn("skip",e.message);return}
-  for(const hand of["R","L"]){const toks=T[hand][COMBO],E=T.events[hand];if(!toks)continue;
+  for(const hand of["R","L"]){const toks=PITCH&&T[hand][COMBO]?T[hand][COMBO].map(x=>x==null?x:x.split("|")[0]+"|-"):T[hand][COMBO],E=T.events[hand];if(!toks)continue;
     for(let L=LMIN;L<=LMAX;L++){const seen=new Map();
       for(let i=0;i+L<=toks.length;i++){const w=toks.slice(i,i+L);if(w.some(x=>x==null))continue;if(BMAX<1e9){const b=w.reduce((a,x)=>a+(beatsOf(x.split("|")[1])||0),0);if(b>BMAX)continue}if(E.slice(i,i+L).every(e=>e.size===1)&&new Set(E.slice(i,i+L).map(e=>e.main)).size===1&&L>3)continue;
         const k=hand+"|"+["·"+w[0].slice(w[0].indexOf("|")),...w.slice(1)].join(" ");seen.set(k,(seen.get(k)||0)+1);if(seen.get(k)===2){const ex=E.slice(i,i+L),b=ex[0].main;
@@ -92,5 +94,5 @@ for(const style of Object.keys(count.by)){const min=ALL?MIN:Math.min(MIN,Math.ce
     return ev.some(e=>e.startsWith("["))?"Broken chord (with chords)":"Broken chord"};
   const rows=keep.slice(0,TOP).map(x=>{const t=x.k.slice(2).split(" ").map(z=>z.split("|"));return{hand:x.k[0],family:fam(x),slots:t.map(z=>z[0]).join(" "),rhythm:t.map(z=>z[1]).join(" "),spelled:spell(x.ex),notes:t.length,beats:Math.round(t.reduce((a,z)=>a+(beatsOf(z[1])||0),0)*100)/100,inside:!!x.drop,pieces:x.pieces,share:Math.round(x.pieces/count.by[style]*100)}});
   out.styles[style]={pieces:count.by[style],min,rows}}
-fs.mkdirSync(path.join(ROOT,"tools","out"),{recursive:true});fs.writeFileSync(path.join(ROOT,"tools","out",ALL?"shape-all.json":"shape-candidates.json"),ALL?JSON.stringify(out):JSON.stringify(out,null,1));
+fs.mkdirSync(path.join(ROOT,"tools","out"),{recursive:true});fs.writeFileSync(path.join(ROOT,"tools","out",(PITCH?"pitch-":"")+(ALL?"shape-all.json":"shape-candidates.json")),ALL?JSON.stringify(out):JSON.stringify(out,null,1));
 console.log(JSON.stringify(count.by),Math.round((Date.now()-t0)/1000)+" s")
