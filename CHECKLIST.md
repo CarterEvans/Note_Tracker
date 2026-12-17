@@ -660,3 +660,6 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Click a box in the Chords lane or a hand lane under the sheet: those notes light up the same way.
 - [ ] "Show every note" clears the selection.
 - Test: node tests/figure-list.js
+- [ ] Click one chip (or one chord box): "Swap the chord here" lists the key's chords plus iv, ♭VI, ♭VII. Pick one: that bar's notes move to the new chord, each to the nearest key that does the same job (root, 3rd, 5th), and the sheet's chord name changes. Other bars stay as played.
+- [ ] "Changed on this page only" lists your swaps; "Undo all" puts the piece back. Nothing is saved.
+- [ ] ▶ Listen plays the selected notes (with your swaps) on the built-in piano sound.
