@@ -664,3 +664,11 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] "Changed on this page only" lists your swaps; "Undo all" puts the piece back. Nothing is saved.
 - [ ] ▶ Listen plays the selected notes (with your swaps) on the built-in piano sound.
 - [ ] With one place selected, "Put a figure here": pick Right hand or Left hand, search (e.g. "Alberti"), choose a figure from this piece or from Known figures. It replaces that hand's notes there, written over that bar's chord at the hand's usual height. A figure from this piece keeps its rhythm; a Known figure is spread evenly over the place. "Rest" empties that hand there. Undo all resets.
+
+## 85. Chords by your rule, named by BACHI pop (2026-12-17)
+- [ ] Open ⛶ Analysis on a piece: a "Your rule" lane sits under the BACHI lane. Green boxes = named by BACHI's pop model. While the model loads, the lane says "Your rule*" with grey boxes (rough names), then turns green.
+- [ ] Minuet in G (library), bars 1–8: G | G | C | G | Am | G | G | G. A scale run in the right hand never starts a new box; bar 8 stays G.
+- [ ] Bennie and the Jets bars 1–4: G | G | F | F, one box per chord even when the stab moves to another inversion.
+- [ ] Hover a box: it says what started the chord (block chord, arpeggio / broken chord, held note).
+- [ ] The BACHI lane now uses the pop model (fine for a paid app). For the old classical model: in the console, localStorage.bachiModel="classical" and reload.
+- Test: node tests/chord-rule.js · node tests/bachi.js (needs onnxruntime-web in /tmp/ortjs)

@@ -20,8 +20,9 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,info)=>{if(!c)fails.pu
   /* the Analysis page: a BACHI lane after the model has read the piece */
   const T=matrixTag;T.reset();localStorage.removeItem("mxPassages");const B=5e7;T.hear(ns.map(n=>({...n,t:B+n.t,v:70})),{src:"free",bpm:120});T.end();
   document.getElementById("anaTab").click();const a=document.getElementById("fpAna");
-  for(let i=0;i<100&&!(a.querySelector(".anSheet svg")&&[...a.querySelectorAll(".anBox text")].some(x=>x.textContent==="G7"));i++)await new Promise(r=>setTimeout(r,100));
+  for(let i=0;i<300&&!(a.querySelector(".anSheet svg")&&[...a.querySelectorAll(".anSheet svg text")].some(x=>x.textContent==="Your rule"));i++)await new Promise(r=>setTimeout(r,100));
   const labels=[...a.querySelectorAll(".anSheet svg text")].map(x=>x.textContent);ok("BACHI lane",labels.includes("BACHI")&&labels.includes("G7"),labels.slice(-20));
-  const st=JSON.parse(localStorage.getItem("mxPassages")||"[]").pop();ok("kept with the piece",st&&st.bachi&&st.bachi.chords.length>=3,st&&st.bachi);
+  ok("your rule lane named by BACHI",labels.includes("Your rule"),labels.filter(x=>/rule|BACHI/.test(x)));
+  const st=JSON.parse(localStorage.getItem("mxPassages")||"[]").pop();ok("kept with the piece",st&&st.bachi&&st.bachi.chords.length>=3,st&&{bachi:st.bachi,keys:Object.keys(st)});
   return{fails,ms:Math.round(performance.now()-t0),names}});
 console.log(JSON.stringify({...r,errs},null,1));await b.close();if(r.fails.length||errs.length)process.exitCode=1})();

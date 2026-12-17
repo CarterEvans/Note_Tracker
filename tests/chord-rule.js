@@ -1,0 +1,28 @@
+/* Chords by Carter's rule (chord-rule.js, 2026-12-17): the chord changes only where a chord-setting figure starts;
+   BACHI pop names each stretch (here BACHI's real pop answers are pasted in, so the test needs no model).
+   Run with: node tests/chord-rule.js */
+const fs=require("fs"),vm=require("vm"),path=require("path"),ROOT=path.join(__dirname,"..");
+const win={console};win.window=win;vm.createContext(win);vm.runInContext(fs.readFileSync(path.join(ROOT,"chord-rule.js"),"utf8"),win);
+const R=win.chordRule,fails=[],want=(n,got,exp)=>{if(JSON.stringify(got)!==JSON.stringify(exp))fails.push(n+": got "+JSON.stringify(got)+", expected "+JSON.stringify(exp))};
+/* notes as "t.midi.dur.left" in base 36, t and dur in 16ths (125 ms, quarter = 500 ms) */
+const parse=s=>s.trim().split(/\s+/).map(x=>{const[t,m,d,l]=x.split(".");return{t:parseInt(t,36)*125,midi:parseInt(m,36),dur:parseInt(d,36)*125,left:+l}});
+const beats=n=>Array.from({length:n},(_,i)=>i*500);
+/* BACHI pop's answers ("quarter name root" per change), as bachi.analyse gives them */
+const PC={C:0,"C♯":1,D:2,"E♭":3,E:4,F:5,"F♯":6,G:7,"A♭":8,A:9,"B♭":10,B:11};
+const bachiOf=(s,end)=>{const L=s.split(";").map(x=>x.trim().split(" "));return L.map(([q,nm],i)=>({t:+q*500,e:i+1<L.length?+L[i+1][0]*500:end,name:nm,rootPc:PC[nm.replace(/(m|\/.*)$/g,"").replace(/m$/,"")],words:""}))};
+const bars=(r,beatsPer,n)=>{const out=[];for(let b=0;b<n;b++){const seg=[];for(let q=0;q<beatsPer*2;q++){const t=(b*beatsPer+q/2)*500+1,c=r.chords.find(c=>c.t<=t&&t<c.e),x=c?c.name:"-";if(seg[seg.length-1]!==x)seg.push(x)}out.push(seg.join(" "))}return out};
+/* 1: Minuet in G, bars 1-8 (3/4). Carter's reading: G G C G Am G G G (the left-hand arpeggio sets bar 7; bar 8 has no chord-setting figure) */
+{const ns=parse("0.1j.8.1 0.1n.8.1 0.1q.8.1 0.22.4.0 4.1v.2.0 6.1x.2.0 8.1l.4.1 8.1z.2.0 a.20.2.0 c.1n.c.1 c.22.4.0 g.1v.4.0 k.1v.4.0 o.1o.c.1 o.24.4.0 s.20.2.0 u.22.2.0 w.24.2.0 y.26.2.0 10.1n.c.1 10.27.4.0 14.1v.4.0 18.1v.4.0 1c.1l.c.1 1c.20.4.0 1g.22.2.0 1i.20.2.0 1k.1z.2.0 1m.1x.2.0 1o.1j.c.1 1o.1z.4.0 1s.20.2.0 1u.1z.2.0 1w.1x.2.0 1y.1v.2.0 20.1q.4.1 20.1u.4.0 24.1n.4.1 24.1v.2.0 26.1x.2.0 28.1j.4.1 28.1z.2.0 2a.1v.2.0 2c.1q.4.1 2c.1z.4.0 2g.1e.2.1 2g.1x.8.0 2i.1o.2.1 2k.1n.2.1 2m.1l.2.1"),time={beats:beats(40),bpm:120,sig:"3/4"};
+  const bp=bachiOf("0 G;2 Am;2.5 G;3 G/B;6 C;9 G/B;12 Am;13.5 D/A;14 Am;14.5 D/A;15 G;22 D;23 G;23.5 G/B",12000);
+  const r=R.analyse(ns,time,bp);want("1 named by BACHI",r.named,"bachi");
+  want("1 Minuet roots",bars(r,3,8).map(b=>b.replace(/\/.*/,"")),["G","G","C","G","Am","G","G","G"]);
+  const t=R.analyse(ns,time,null);want("1 rough names before the model runs",t.named,"template");want("1 rough roots, bars 2-6",bars(t,3,6).slice(1),["G","C","G","Am","G"])}
+/* 2: Bennie and the Jets bars 1-4 (4/4): G under the stabs, F from bar 3, the stab shape moving to another inversion doesn't change it */
+{const ns=parse("0.17.2.1 0.1n.2.0 0.1q.2.0 0.1u.2.0 0.1z.2.0 4.17.2.1 4.1n.2.0 4.1q.2.0 4.1u.2.0 4.1z.2.0 8.17.2.1 8.1n.2.0 8.1q.2.0 8.1u.2.0 8.1z.2.0 c.17.2.1 c.1n.2.0 c.1q.2.0 c.1u.2.0 c.1z.2.0 g.17.2.1 g.1n.2.0 g.1q.2.0 g.1u.2.0 g.1z.2.0 k.17.2.1 k.1n.2.0 k.1q.2.0 k.1u.2.0 k.1z.2.0 o.17.2.1 o.24.2.0 o.2g.2.0 q.22.2.0 q.2e.2.0 s.17.1.1 s.1z.1.0 s.2b.1.0 t.16.3.1 t.20.3.0 t.2c.3.0 w.15.2.1 w.1x.2.0 w.20.2.0 w.24.2.0 w.29.2.0 10.15.2.1 10.1l.2.0 10.1o.2.0 10.1s.2.0 10.1x.2.0 14.15.2.1 14.1l.2.0 14.1o.2.0 14.1s.2.0 14.1x.2.0 18.15.2.1 18.1l.2.0 18.1o.2.0 18.1s.2.0 18.1x.2.0 1c.15.2.1 1c.1l.2.0 1c.1o.2.0 1c.1s.2.0 1c.1x.2.0 1g.15.2.1 1g.1l.2.0 1g.1o.2.0 1g.1s.2.0 1g.1x.2.0 1k.15.2.1 1k.1l.2.0 1k.1o.2.0 1k.1s.2.0 1k.1x.2.0 1o.15.1.1 1o.1l.2.0 1o.1o.2.0 1o.1s.2.0 1o.1x.2.0 1p.17.3.1 1s.19.6.1 1s.1v.4.0 1s.20.4.0 1s.24.4.0"),time={beats:beats(40),bpm:120,sig:"4/4"},bp=bachiOf("0 G;6 Gmaj7;6.5 G;7 Gmaj7;7.5 G;8 F;15 Am7",8000);
+  const r=R.analyse(ns,time,bp);want("2 Bennie",bars(r,4,3).map(b=>b.split(" ")[0]),["G","G","F"]);
+  want("2 bar 3 is one chord",bars(r,4,3)[2],"F");
+  want("2 says why",r.chords[0].why,"block chord")}
+/* 3: a scale run over a held left-hand note never changes the chord */
+{const ns=[{t:0,midi:43,dur:2000,left:1},...[67,69,71,72,74,76,78,79].map((m,i)=>({t:i*250,midi:m,dur:250,left:0}))];
+  const r=R.analyse(ns,{beats:beats(10),bpm:120,sig:"4/4"},null);want("3 one chord under a run",r.chords.map(c=>c.name),["G"])}
+console.log(JSON.stringify({fails}));if(fails.length)process.exitCode=1;
