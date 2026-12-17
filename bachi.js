@@ -3,14 +3,19 @@
    chord (root, quality, bass) every half beat. On the DCML Mozart sonatas it gets the same root as the experts 75.7% of the
    time (our point reader: 60.5%). Exported to ONNX and shrunk (models/bachi-classical-q4.onnx: 4-bit weights, 22 MB, 75.8% on Mozart, tools/bachi);
    runs in the page with onnxruntime-web, loaded only when first needed. Trial: shown as its own lane on the
-   Analysis page next to the app's own chords. */
+   Analysis page next to the app's own chords.
+   2026-12-17 (Carter picked "Rule + BACHI pop names"): the POP model is now the default (models/bachi-pop-q4.onnx, trained on
+   POP909 only, MIT, so it is fine for a paid app; 4-bit like the classical one, 22 MB, 60.5% on Mozart alone, 62.9% naming the rule's stretches).
+   The classical model (trained on non-commercial DCML data) stays for testing: localStorage bachiModel = "classical". */
 (function(){
-  const ORT_VER="1.31.1",ORT_CDN=`https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER}/dist/`,MODEL="models/bachi-classical-q4.onnx",BATCH=4;
-  const V=2,RES=12,SEG=384,LABEL=6;   /* 12 frames a beat, 32-beat windows, one label per half beat */
+  const ORT_VER="1.31.1",ORT_CDN=`https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER}/dist/`,BATCH=4;
+  const MODELS={pop:"models/bachi-pop-q4.onnx",classical:"models/bachi-classical-q4.onnx"};
+  const modelName=()=>{try{const m=localStorage.getItem("bachiModel");if(m&&MODELS[m])return m}catch(e){}return"pop"},MODEL=MODELS[modelName()];
+  const V=modelName()==="pop"?3:2,RES=12,SEG=384,LABEL=6;   /* 12 frames a beat, 32-beat windows, one label per half beat */
   const ROOTS=["A","A#","B","B#","C","C#","D","D#","E","F","F#","G","G#","N","PAD"],RPC=[9,10,11,0,0,1,2,3,4,5,6,7,8,null,null];
-  const QUAL=["+","+7","/o7","D7","M","M7","N","PAD","m","m7","mM7","o","o7","other"];
-  const QSYM={"+":"+","+7":"+7","/o7":"m7♭5","D7":"7","M":"","M7":"maj7","m":"m","m7":"m7","mM7":"m(maj7)","o":"°","o7":"°7","other":"(?)"};
-  const QWORD={"+":"augmented","+7":"augmented 7th","/o7":"half-diminished 7th","D7":"dominant 7th","M":"major","M7":"major 7th","m":"minor","m7":"minor 7th","mM7":"minor-major 7th","o":"diminished","o7":"diminished 7th","other":"other"};
+  const QUAL=["+","+7","/o7","D7","M","M7","N","PAD","m","m7","mM7","o","o7","other","sus2","sus4"];   /* sus2/sus4: pop model only */
+  const QSYM={"+":"+","+7":"+7","/o7":"m7♭5","D7":"7","M":"","M7":"maj7","m":"m","m7":"m7","mM7":"m(maj7)","o":"°","o7":"°7","other":"(?)","sus2":"sus2","sus4":"sus4"};
+  const QWORD={"+":"augmented","+7":"augmented 7th","/o7":"half-diminished 7th","D7":"dominant 7th","M":"major","M7":"major 7th","m":"minor","m7":"minor 7th","mM7":"minor-major 7th","o":"diminished","o7":"diminished 7th","other":"other","sus2":"suspended 2nd","sus4":"suspended 4th"};
   const SHARP=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
   let ortP=null,sessP=null,state="idle",err=null,ep=null;
   /* the graphics card (WebGPU) where the browser has it: about 10× faster than the processor (Carter's Chrome: ~0.15 s
@@ -51,5 +56,5 @@
       const name=SHARP[rp]+QSYM[qs]+(bp!=null&&bp!==rp?"/"+SHARP[bp]:"");
       return{t:Math.round(c.toMs(x.a/2)),e:Math.round(Math.min(end,c.toMs(x.e/2))),rootPc:rp,bassPc:bp,quality:qs,name,words:SHARP[rp]+" "+QWORD[qs]+(bp!=null&&bp!==rp?", "+SHARP[bp]+" in the bass":"")}}).filter(x=>x&&x.e>x.t);
     return{v:V,chords,ms:Math.round(performance.now()-t0)}}
-  const bachi={V,analyse,session,warm,get device(){return ep},get state(){return state},get error(){return err},modelUrl:null,modelBytes:null,wasmPaths:null,_roll:roll,_clock:clock,QUAL,ROOTS};
+  const bachi={V,analyse,session,warm,get device(){return ep},get state(){return state},get error(){return err},get model(){return modelName()},modelUrl:null,modelBytes:null,wasmPaths:null,_roll:roll,_clock:clock,QUAL,ROOTS};
   window.bachi=bachi})();

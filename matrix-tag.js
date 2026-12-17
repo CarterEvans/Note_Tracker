@@ -792,6 +792,10 @@ const matrixTag=(()=>{
       if(window.bachi){const bk=bachiKey(p),b=p.bachi&&p.bachi.k===bk?p.bachi:null;
         if(b)lane("BACHI",b.chords.map(c=>({a:c.t,b:c.e,x:c})),"#ffe9d6",c=>c.name,c=>c.words.replace(/^\S+ /,""),c=>`<b>${esc(c.name)}</b> · ${esc(c.words)} <small>(BACHI, a trained chord model: trial)</small>`);
         else{o+=`<text x="8" y="${y+16}" font-size="12" fill="#555" font-weight="700">BACHI</text><text x="104" y="${y+22}" font-size="12" fill="#999" font-style="italic">${esc(bachiNote())}</text>`;y+=40+4}}
+      /* Carter's rule (2026-12-17): chords change only where a chord-setting figure starts; BACHI pop names each stretch */
+      if(window.chordRule&&p.time){const bk=window.bachi?bachiKey(p):null,b=p.bachi&&p.bachi.k===bk?p.bachi:null,r=chordRule.analyse(passNotes(p),p.time,b&&b.chords);
+        lane(r.named==="bachi"?"Your rule":"Your rule*",r.chords.map(c=>({a:c.t,b:c.e,x:c})),c=>c.src==="bachi"?"#e3f4e1":"#f1f1f1",c=>c.name,c=>c.why,
+          c=>`<b>${esc(c.name)}</b>${c.words?" · "+esc(c.words):""} · starts at a ${esc(c.why)}<br><small>Your rule: the chord changes only where a block chord, an arpeggio or a held note starts; runs and melody never change it. `+(c.src==="bachi"?"Named by BACHI (pop model).":"Rough name: the chord model hasn't run yet.")+`</small>`)}
       const figNo=x=>x.fig!=null?"Figure "+(x.fig+1):"";
       /* both hands (the hands-ignored search, 2026-12-16): its own lane under the two hands, only when it found something */
       const HL=f&&f.B&&f.B.length?["R","L","B"]:["R","L"];
