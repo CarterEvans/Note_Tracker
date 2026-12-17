@@ -104,7 +104,7 @@ table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:6px;bord
 <div class="opts"><label>Progression <select id="im-prog"><option value="blues">12-bar blues</option><option value="major">Major ii–V–I</option><option value="minor">Minor ii–V–i</option></select></label><label>Key <select id="im-key"></select></label><br><label>BPM <input id="im-bpm" type="number" min="40" max="220" value="100"></label><label>Time <select id="im-sig"><option value="4">4/4</option><option value="3">3/4</option></select></label><label>Times through <select id="im-chor"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label><br><label><input type="checkbox" id="im-swing" checked> Swing</label><label><input type="checkbox" id="im-back" checked> P-225 backing chords</label><br><label><input type="checkbox" id="im-metro" checked> Metronome</label><label><input type="checkbox" id="im-two" checked> Click on 2 and 4 (4/4)</label><br><label>Timing adjust (ms) <input id="im-adj" type="number" step="10" value="0"></label></div>
 <div id="im-form"></div><button id="im-go" class="big">▶ Start</button><div id="im-beat"></div><div id="im-chord"></div><div id="im-tones"></div><div id="im-next"></div><div id="im-msg"></div><div id="improvPiano"></div><div id="im-review"></div><div id="im-replayBox" hidden><button id="im-replay">▶ Replay</button><div id="im-pos"></div></div><div id="im-sheet" class="osmd" hidden></div></div>
 <div id="saveBox" hidden><div><h3>Save this recording?</h3><label>Name <input id="saveName" maxlength="60"></label><p id="saveInfo"></p><button id="saveNo">Discard</button><button id="saveYes">Save</button></div></div>
-<script src="library.js"></script><script src="recordings.js"></script>
+<script src="glyphs.js"></script><script src="library.js"></script><script src="recordings.js"></script>
 <script>
 const N=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
 const T=[["",[0,4,7]],["m",[0,3,7]],["dim",[0,3,6]],["aug",[0,4,8]],["sus2",[0,2,7]],["sus4",[0,5,7]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["dim7",[0,3,6,9]],["6",[0,4,7,9]],["m6",[0,3,7,9]],["add9",[0,2,4,7]],["madd9",[0,2,3,7]],["add4",[0,4,5,7]],["madd4",[0,3,5,7]],["6add9",[0,2,4,7,9]],["m6add9",[0,2,3,7,9]],["add9(no5)",[0,2,4]],["madd9(no5)",[0,2,3]],["9",[0,2,4,7,10]],["maj9",[0,2,4,7,11]],["m9",[0,2,3,7,10]]];
@@ -231,38 +231,64 @@ function voice(list,total,bar,trip){const starts=[...new Set(list.map(x=>x.s))].
     if(st>at)split(at,st-at,bar,true,trip).forEach(r=>out.push(r));
     const parts=split(st,end-st,bar,false,trip);parts.forEach((r,j)=>out.push({...r,ns:[...new Set(g.map(x=>x.n))].sort((a,b)=>a-b),tie:j<parts.length-1,cont:j>0}));at=end});
   if(at<total)split(at,total-at,bar,true,trip).forEach(r=>out.push(r));return out}
+/* The sheet is drawn in the same type as Music practice's sheet music (Carter, 2026-12-17): the Gonville music glyphs that
+   OpenSheetMusicDisplay uses (glyphs.js), slanted note heads, eighths and sixteenths beamed by the beat, a brace and a final bar line.
+   Note heads stay <ellipse data-n> with cx at the note's x: the Analysis figure list finds and colours them by that. */
 function sheetRender(sh){
-  const {beats}=sh,{notes,peds,trip,fine}=engrave(sh);
+  const {beats}=sh,{notes,peds,trip,fine}=engrave(sh),G=window.GLYPH||{};
   const den=sh.den||4,P=fine?8:32/6,bar=beats*TPB*4/den,max=Math.max(0,...notes.map(x=>x.end)),total=Math.max(1,Math.ceil(max/bar))*bar;
   const X=k=>100+k*P+Math.floor(k/bar)*22,W=X(total)+10,Y=(st,tr)=>(tr?110:190)-(st-(tr?30:18))*5;
   const line=(x1,y1,x2,y2,w=1)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="${w}"/>`;
-  const text=(x,y,t,z,extra="")=>`<text x="${x}" y="${y}" font-size="${z}" text-anchor="middle" ${extra}>${t}</text>`;
+  const text=(x,y,t,z,extra="")=>`<text x="${x}" y="${y}" font-size="${z}" text-anchor="middle" font-family="'Times New Roman',Times,serif" ${extra}>${t}</text>`;
+  const gl=(k,x,y,cls="")=>G[k]?`<path${cls?` class="${cls}"`:""} d="${G[k].d}" transform="translate(${+x.toFixed(1)} ${+y.toFixed(1)})"/>`:"";
+  /* a word of glyphs (time signature digits, dynamics) centred on x */
+  const word=(ks,x,y)=>{const w=ks.reduce((s,k)=>s+(G[k]?G[k].w:0),0);let at=x-w/2,o="";for(const k of ks){if(!G[k])continue;o+=gl(k,at-G[k].x0,y);at+=G[k].w}return o};
+  const SX=5.8,STEM=35,beamable=r=>r.ns&&(r.d===3||r.d===4||r.d===6||r.d===9),grpLen=den===8?18:TPB;
   let o="";
-  for(const tr of [true,false]){const b=tr?30:18;for(let i=0;i<5;i++)o+=line(10,Y(b+i*2,tr),W-5,Y(b+i*2,tr));
-    o+=text(30,tr?Y(b,tr)+6:Y(b+4,tr)+12,tr?"𝄞":"𝄢",tr?52:40)+text(58,Y(b+6,tr)+7,beats,22,'font-weight="700"')+text(58,Y(b+2,tr)+7,den,22,'font-weight="700"')}
-  for(let m=0;m<=total/bar;m++){const x=m?X(m*bar)-22:10;o+=line(x,70,x,190)}
-  for(const tr of [true,false]){const b=tr?30:18,mid=Y(b+4,tr),marked=new Set();
-    for(const r of voice(notes.filter(x=>x.tr===tr),total,bar,trip)){const x=X(r.pos),beat=Math.floor(r.pos/TPB);
+  for(const tr of [true,false]){const b=tr?30:18;for(let i=0;i<5;i++)o+=line(24,Y(b+i*2,tr),W-5,Y(b+i*2,tr));
+    o+=gl(tr?"G":"F",30,Y(tr?b+2:b+6,tr));
+    for(const[v,l]of[[beats,b+6],[den,b+2]])o+=word(String(v).split("").map(d=>"t"+d),68,Y(l,tr))}
+  /* the brace and the line joining the two staves, as on printed piano music */
+  {const x1=21,y1=70,y3=190,y2=(y1+y3)/2;
+    o+=`<path d="M${x1} ${y1}C${x1-11} ${y1+8} ${x1+2} ${y2-14} ${x1-10} ${y2}C${x1+2} ${y2+14} ${x1-11} ${y3-8} ${x1} ${y3}C${x1-15} ${y3-10} ${x1-3} ${y2+16} ${x1-11} ${y2}C${x1-3} ${y2-16} ${x1-15} ${y1+10} ${x1} ${y1}Z"/>`}
+  const nb=total/bar;for(let m=0;m<=nb;m++){const x=m?X(m*bar)-22:24;if(m===nb)o+=line(x-5,70,x-5,190)+line(x-1.5,70,x-1.5,190,3);else o+=line(x,70,x,190)}
+  for(const tr of [true,false]){const b=tr?30:18,mid=Y(b+4,tr),marked=new Set(),items=voice(notes.filter(x=>x.tr===tr),total,bar,trip);
+    /* eighths and sixteenths in the same beat share a beam; a lone one gets a flag */
+    const groups=[];let cur=null;
+    items.forEach(r=>{if(beamable(r)){const gi=Math.floor(r.pos/grpLen);if(cur&&cur.gi===gi)cur.rs.push(r);else{cur={gi,rs:[r]};groups.push(cur)}}else cur=null});
+    for(const g of groups)if(g.rs.length>1){const all=g.rs.flatMap(r=>r.ns.map(step)),up=(Math.min(...all)+Math.max(...all))/2<b+4;g.rs.forEach(r=>{r.beam=g;r.up=up})}
+    for(const r of items){const x=X(r.pos),beat=Math.floor(r.pos/TPB);
       /* a small 3 over (treble) or under (bass) each beat written as a triplet */
-      if(trip.has(beat)&&!marked.has(beat)&&r.d===4){marked.add(beat);o+=text(X(beat*TPB+4),tr?Y(b+8,tr)-16:Y(b,tr)+26,"3",13,'font-style="italic" font-weight="700"')}
-      if(!r.ns){if(r.full){const cx=(x+X(r.pos+r.d-1))/2;o+=`<rect x="${cx-7}" y="${mid-10}" width="14" height="5"/>`}
-        else if(r.d===48||r.d===24)o+=`<rect x="${x-7}" y="${r.d===48?mid-10:mid-5}" width="14" height="5"/>`;else o+=text(x,mid+8,r.d===12?"𝄽":r.d===3?"𝄿":"𝄾",30);continue}
-      const sts=r.ns.map(step),up=(sts[0]+sts[sts.length-1])/2<b+4;let prev=-99,sh_=false;
+      if(trip.has(beat)&&!marked.has(beat)&&r.d===4){marked.add(beat);o+=text(X(beat*TPB+4),tr?Y(b+8,tr)-16:Y(b,tr)+26,"3",14,'font-style="italic" font-weight="700"')}
+      if(!r.ns){if(r.full){const cx=(x+X(r.pos+r.d-1))/2;o+=`<rect x="${cx-6}" y="${mid-10}" width="12" height="5"/>`}
+        else if(r.d===48||r.d===24)o+=`<rect x="${x-6}" y="${r.d===48?mid-10:mid-5}" width="12" height="5"/>`;else o+=gl(r.d===12?"rq":r.d===3?"r16":"r8",x-4,mid);continue}
+      const sts=r.ns.map(step);if(r.up==null)r.up=(sts[0]+sts[sts.length-1])/2<b+4;const up=r.up;let prev=-99,sh_=false;
       /* a rolled chord: the wavy arpeggio line to the left of the chord, from its lowest note to its highest */
       if(!r.cont&&r.ns.length>1&&notes.some(x=>x.tr===tr&&x.s===r.pos&&x.rl)){const ya=Y(sts[sts.length-1],tr)-6,yb=Y(sts[0],tr)+6,ax=x-(r.ns.some(n=>ACC[n%12])?30:16);let d=`M${ax} ${ya}`;for(let y=ya;y<yb;y+=8)d+=` q4 2 0 4 q-4 2 0 4`;o+=`<path class="arp" d="${d}" fill="none" stroke="#000" stroke-width="1.5"/>`}
-      r.ns.forEach((n,i)=>{const st=sts[i],y=Y(st,tr);sh_=st-prev===1&&!sh_;prev=st;const nx=x+(sh_?12:0);
-        for(let l=b-2;l>=st;l-=2)o+=line(nx-10,Y(l,tr),nx+10,Y(l,tr));for(let l=b+10;l<=st;l+=2)o+=line(nx-10,Y(l,tr),nx+10,Y(l,tr));
-        o+=`<ellipse data-n="${n}" cx="${nx}" cy="${y}" rx="6" ry="4.5" fill="${r.d>=24?"#fff":"#000"}" stroke="#000" stroke-width="1.5"/>`;
-        if(ACC[n%12]&&!r.cont)o+=text(x-13-(i%2)*8,y+5,ACC[n%12],15);
-        if(r.d===36||r.d===18||r.d===9)o+=`<circle cx="${x+(sh_?24:12)}" cy="${y-(st%2?0:3)}" r="2"/>`;
-        if(r.tie){const x2=X(r.pos+r.d);o+=`<path d="M${nx+5} ${y+6} Q${(nx+x2)/2} ${y+16} ${x2-5} ${y+6}" fill="none" stroke="#000"/>`}});
-      if(r.d<48){const sx=up?x+6:x-6,y1=Y(up?sts[0]:sts[sts.length-1],tr),y2=Y(up?sts[sts.length-1]:sts[0],tr)+(up?-30:30);o+=line(sx,y1,sx,y2,1.5);
-        for(let f=0;f<(r.d===3?2:r.d<12?1:0);f++){const fy=y2+(up?f*8:-f*8);o+=`<path d="M${sx} ${fy} q12 ${up?8:-8} 7 ${up?20:-20}" fill="none" stroke="#000" stroke-width="2"/>`}}}}
+      r.ns.forEach((n,i)=>{const st=sts[i],y=Y(st,tr);sh_=st-prev===1&&!sh_;prev=st;const nx=x+(sh_?(up?12:-12):0);
+        for(let l=b-2;l>=st;l-=2)o+=line(nx-10,Y(l,tr),nx+10,Y(l,tr),1.4);for(let l=b+10;l<=st;l+=2)o+=line(nx-10,Y(l,tr),nx+10,Y(l,tr),1.4);
+        o+=r.d>=48?`<ellipse data-n="${n}" cx="${nx}" cy="${y}" rx="7.2" ry="4.6" fill="#fff" fill-opacity="0" stroke="#000" stroke-width="2.4"/>`
+          :`<ellipse data-n="${n}" cx="${nx}" cy="${y}" rx="${r.d>=24?5.6:6.3}" ry="${r.d>=24?3.9:4.5}" transform="rotate(-22 ${nx} ${y})" fill="${r.d>=24?"#fff":"#000"}"${r.d>=24?' fill-opacity="0"':""} stroke="#000" stroke-width="${r.d>=24?1.8:.6}"/>`;
+        if(ACC[n%12]&&!r.cont)o+=gl({"♯":"sh","♭":"fl","♮":"na"}[ACC[n%12]],x-(sh_&&!up?12:0)-17-(i%2)*8,y);
+        if(r.d===36||r.d===18||r.d===9)o+=`<circle cx="${x+(sh_&&up?24:12)}" cy="${y-(st%2?0:3)}" r="2"/>`;
+        if(r.tie){const x2=X(r.pos+r.d),dn=up?1:-1;o+=`<path d="M${nx+5} ${y+6*dn} Q${(nx+x2)/2} ${y+16*dn} ${x2-5} ${y+6*dn} Q${(nx+x2)/2} ${y+13*dn} ${nx+5} ${y+6*dn}Z" stroke="#000" stroke-width=".6"/>`}});
+      if(r.d<48){r.sx=up?x+SX:x-SX;r.y1=Y(up?sts[0]:sts[sts.length-1],tr);r.tip=Y(up?sts[sts.length-1]:sts[0],tr)+(up?-STEM:STEM);
+        if(!r.beam){o+=line(r.sx,r.y1,r.sx,r.tip,1.3);const fk=r.d===3?"f16":r.d<12?"f8":"";if(fk)o+=gl(fk+(up?"u":"d"),r.sx-.6,r.tip)}}}
+    /* the beams: straight, sloped a little with the notes, every stem at least 2½ spaces long */
+    for(const g of groups){const rs=g.rs;if(rs.length<2)continue;const up=rs[0].up,a=rs[0],z=rs[rs.length-1];
+      let k=(z.tip-a.tip)/((z.sx-a.sx)||1);k=Math.max(-.2,Math.min(.2,k));let y0=a.tip;
+      for(const r of rs){const by=y0+k*(r.sx-a.sx),lim=r.y1+(up?-25:25);if(up?by>Math.min(r.tip,lim):by<Math.max(r.tip,lim))y0-=by-(up?Math.min(r.tip,lim):Math.max(r.tip,lim))}
+      const by=r=>y0+k*(r.sx-a.sx),T=5,dn=up?1:-1,beam=(x1,x2,off)=>{const p=[[x1,by({sx:x1})+off*dn],[x2,by({sx:x2})+off*dn]].map(([x,y])=>[+x.toFixed(1),+y.toFixed(1)]);return`<path d="M${p[0][0]} ${p[0][1]}L${p[1][0]} ${p[1][1]}L${p[1][0]} ${+(p[1][1]+T*dn).toFixed(1)}L${p[0][0]} ${+(p[0][1]+T*dn).toFixed(1)}Z"/>`};
+      for(const r of rs)o+=line(r.sx,r.y1,r.sx,+by(r).toFixed(1),1.3);
+      o+=beam(a.sx-.65,z.sx+.65,0);
+      /* sixteenths: a second beam joining neighbours, or a short stub towards the beat's other notes */
+      rs.forEach((r,i)=>{if(r.d!==3)return;const nx=rs[i+1];if(nx&&nx.d===3){o+=beam(r.sx-.65,nx.sx+.65,7.5);return}if(i>0&&rs[i-1].d===3)return;
+        o+=i>0?beam(r.sx-9,r.sx+.65,7.5):beam(r.sx-.65,r.sx+9,7.5)})}}
   const ys=notes.map(x=>Y(step(x.n),x.tr)),lo=Math.min(40,...ys.map(y=>y-36)),hi=Math.max(220,...ys.map(y=>y+36));
   let last="";[...new Set(notes.map(x=>x.s))].sort((a,b)=>a-b).forEach((k,i)=>{const at=notes.filter(x=>x.s===k),sound=notes.filter(x=>x.s<=k&&(x.end??1e9)>k).map(x=>x.n);
-    if(new Set(sound.map(n=>n%12)).size>2&&identify(sound)!=="Unknown chord")o+=text(X(k),lo-4-(i%2)*14,identify(sound),13,'font-weight="700"');
-    const d=dyn(Math.max(...at.map(x=>x.v)));if(d!==last){o+=text(X(k),hi+14,d,17,'font-style="italic" font-weight="700" font-family="serif"');last=d}});
-  peds.forEach(m=>o+=text(X(m.k),hi+34,m.s,15,'font-style="italic" font-family="serif"'));
+    if(new Set(sound.map(n=>n%12)).size>2&&identify(sound)!=="Unknown chord")o+=text(X(k),lo-4-(i%2)*14,identify(sound),14);
+    const d=dyn(Math.max(...at.map(x=>x.v)));if(d!==last){o+=word(d.split(""),X(k),hi+14);last=d}});
+  peds.forEach(m=>o+=gl(m.s==="Ped."?"ped":"up",X(m.k)-(m.s==="Ped."?13:6),hi+34));
   const top=lo-34,h=hi+44-top;o+=`<line class="cursor" y1="60" y2="200" stroke="#e5484d" stroke-width="2" opacity="0"/>`;
   /* the playback cursor and measure taps work in milliseconds */
   sh.at=ms=>X(ms/(60000/sh.bpm)*TPB);sh.barPx=bar*P+22;sh.svg.setAttribute("viewBox",`0 ${top} ${W} ${h}`);sh.svg.setAttribute("width",W);sh.svg.setAttribute("height",h);sh.svg.innerHTML=o;}
