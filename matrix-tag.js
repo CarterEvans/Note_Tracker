@@ -779,10 +779,10 @@ const matrixTag=(()=>{
     const chordInfo=c=>[`<b>${esc(c.name)}</b>${c.alt?" (or "+esc(c.alt)+")":""}${c.rn?" · "+esc(c.rn):""}`,c.role&&c.role!==c.rn?"role: "+esc(c.role):"",c.code?"code "+esc(c.code):"",c.fp?"fingerprint "+esc(c.fp):"",
       c.v&&c.v.R&&c.v.R.length?"RH voicings "+esc(c.v.R.slice(0,4).join(", ")):"",c.v&&c.v.L&&c.v.L.length?"LH voicings "+esc(c.v.L.slice(0,4).join(", ")):"",c.ped?"over a pedal ("+esc(c.ped.join(", "))+")":""].filter(Boolean).join(" · ");
     const figInfo=(h,x)=>`<b>${(h==="R"?"Right hand":h==="L"?"Left hand":"Both hands")}</b>: `+esc(window.figures?figures.stretchText({...x,texture:x.tex||{layer:"",motion:[]}}):(x.name||x.cell.chrom));
-    function lanes(sh,p,svg){const vb=svg.getAttribute("viewBox").split(" ").map(Number),W=vb[2];let y=vb[1]+vb[3]+6;const X=t=>sh.at(sh.T(t)),out=[],LH=40;let o="";
+    function lanes(sh,p,svg){const vb=svg.getAttribute("viewBox").split(" ").map(Number),W=vb[2];let y=vb[1]+vb[3]+6;const X=t=>sh.at(sh.T(t)),out=[],LH=40;out.spans=[];let o="";
       const lane=(label,items,fill,txt,sub,info)=>{o+=`<text x="8" y="${y+16}" font-size="12" fill="#555" font-weight="700">${label}</text><line x1="96" y1="${y+LH}" x2="${W-5}" y2="${y+LH}" stroke="#ddd"/>`;
         if(!items.length)o+=`<text x="104" y="${y+22}" font-size="12" fill="#999" font-style="italic">nothing found</text>`;
-        items.forEach((it,i)=>{const x1=Math.max(96,X(it.a)),x2=Math.max(x1+14,X(it.b)-2),w=x2-x1,k=out.length;out.push(info(it.x));
+        items.forEach((it,i)=>{const x1=Math.max(96,X(it.a)),x2=Math.max(x1+14,X(it.b)-2),w=x2-x1,k=out.length;out.push(info(it.x));out.spans.push(it.x&&it.x.fig!=null&&it.x.cell?{fig:it.x.fig}:{a:it.a,b:it.b,label:label+(txt(it.x)?": "+txt(it.x):"")});
           const chars=Math.max(1,Math.floor((w-6)/7)),cut=s=>s.length>chars?s.slice(0,Math.max(1,chars-1))+"…":s,f=typeof fill==="function"?fill(it.x):fill;
           o+=`<g class="anBox" data-k="${k}"><title>${esc(String(info(it.x)).replace(/<[^>]+>/g,""))}</title><rect x="${x1}" y="${y+3}" width="${w}" height="${LH-6}" rx="4" fill="${f}" stroke="#889" stroke-width="1"/>`+
             `<text x="${x1+4}" y="${y+18}" font-size="13" font-weight="700" fill="#222">${esc(cut(txt(it.x)))}</text><text x="${x1+4}" y="${y+32}" font-size="11" fill="#444">${esc(cut(sub(it.x)))}</text></g>`});y+=LH+4};
@@ -809,15 +809,51 @@ const matrixTag=(()=>{
       bachiRun(p);const t=p.time,sh=t&&window.timeRead&&window.sheetRender?timeRead.sheet(passNotes(p),p.ped||[],t):null,h=p.harmony,f=p.figures;
       const sum=[t&&window.timeRead?"<b>Time:</b> "+esc(timeRead.text(t)):"",h&&h.chords&&h.chords.length?"<b>Lead sheet:</b> "+esc(h.lead)+(h.prog?"<br><b>Progression:</b> "+esc(h.prog):""):"",
         f&&(f.R.length||f.L.length)?"<b>Patterns of play:</b> "+(f.figs?esc(f.figs.length+" figure"+(f.figs.length>1?"s":"")+" (below the sheet)"):["R","L"].map(k=>f[k].length?(k==="R"?"RH ":"LH ")+esc(f[k].map(x=>x.name||x.cell.chrom).join(" → ")):"").filter(Boolean).join(" · ")):""].filter(Boolean).join("<br>");
-      a.innerHTML=head+`<div class="anSum">${sum||"Nothing read yet."}</div>`+(sh?`<div class="anSheet"><svg></svg></div>`:`<p class="fpNone">The sheet needs a few beats of steady playing to be drawn.</p>`)+
-        `<div class="anInfo">Tap a box under the sheet for everything the app read there.</div>`+(f&&f.figs&&f.figs.length?`<h3 class="anFigH">Figures</h3>${figTree(f)}<div class="anFigs">${f.figs.map(x=>figCard(x,f)).join("")}</div>`:"")+`${piecesList(p)}<div class="anKey">Chords: blue = main chord, yellow = passing chord, green = movement within the chord. Orange (BACHI) = what a trained chord model reads, for comparing (trial). Purple = right-hand pattern, teal = left-hand pattern. A pattern box spans every note of it.</div>`+
+      a.innerHTML=head+`<div class="anSum">${sum||"Nothing read yet."}</div>`+(sh?`<div class="anWrap">${figList(p)}<div class="anSheet"><svg></svg></div></div>`:`<p class="fpNone">The sheet needs a few beats of steady playing to be drawn.</p>`)+
+        `<div class="anSel"></div><div class="anInfo">Tap a box under the sheet for everything the app read there.</div>`+(f&&f.figs&&f.figs.length?`<h3 class="anFigH">Figures</h3>${figTree(f)}<div class="anFigs">${f.figs.map(x=>figCard(x,f)).join("")}</div>`:"")+`${piecesList(p)}<div class="anKey">Chords: blue = main chord, yellow = passing chord, green = movement within the chord. Orange (BACHI) = what a trained chord model reads, for comparing (trial). Purple = right-hand pattern, teal = left-hand pattern. A pattern box spans every note of it.</div>`+
         (h&&h.chords&&h.chords.length?`<details><summary>Every chord in a list</summary>${h.chords.map(c=>`<div style="margin:2px 0">${chordInfo(c)}</div>`).join("")}</details>`:"")+
         (f&&(f.R.length||f.L.length)?`<details><summary>Every pattern in a list</summary>${["R","L","B"].flatMap(k=>(f[k]||[]).map(x=>`<div style="margin:2px 0">${figInfo(k,x)}</div>`)).join("")}</details>`:"");
       wire(a);if(!sh)return;const svg=a.querySelector(".anSheet svg");sh.svg=svg;sh.view=a.querySelector(".anSheet");
       lastP=p;lastFigs=f;if(f&&f.figs)f.figs.forEach(x=>{const c=a.querySelector("#anFig"+x.id+" .anMini");if(c)try{mini(c,p,x)}catch(e){console.warn("figure notation",e);c.textContent=""}});
       try{sheetRender(sh);const info=lanes(sh,p,svg),box=a.querySelector(".anInfo");
-        svg.querySelectorAll(".anBox").forEach(g=>g.onclick=()=>{svg.querySelectorAll(".anBox.on").forEach(x=>x.classList.remove("on"));g.classList.add("on");box.innerHTML=info[+g.dataset.k]})}
+        svg.querySelectorAll(".anBox").forEach(g=>g.onclick=()=>{svg.querySelectorAll(".anBox.on").forEach(x=>x.classList.remove("on"));g.classList.add("on");box.innerHTML=info[+g.dataset.k];
+          const sp=info.spans[+g.dataset.k];if(sp)pickSel=sp.fig!=null?"f"+sp.fig:"t"+sp.a+":"+sp.b+":"+sp.label;hilite(a,p,sh,svg)});
+        a.querySelectorAll(".anRow,.anChip").forEach(b=>b.onclick=()=>{pickSel=b.dataset.sel==="all"||b.dataset.sel===pickSel?null:b.dataset.sel;hilite(a,p,sh,svg)});
+        if(pickP!==p.id){pickP=p.id;pickSel=null}hilite(a,p,sh,svg)}
       catch(e){console.warn("piece analysis",e);a.querySelector(".anSheet").textContent="The sheet couldn't be drawn."}}
+    /* the figure list beside the sheet (Carter, 2026-12-16, from the nested figures mockup): two-hand figures with the one-hand
+       figures inside them under each, then the rest; each place a figure was played is a chip named by its chord. Click a row,
+       a chip, a chord box or a pattern box: the sheet keeps those notes in colour (right hand orange, left hand blue), fades
+       the rest, and tints each place. It stays selected until something else is clicked (or the same thing again). */
+    let pickSel=null,pickP=null;
+    const figName=(x,f)=>x.hand==="B"&&x.parts&&x.parts.length?x.parts.map(q=>{const y=f.figs.find(z=>z.id===q.fig);return y&&window.figures&&figures.nameWords?figures.nameWords(y):q.label}).join(" + "):(window.figures&&figures.nameWords?figures.nameWords(x):x.form||"");
+    /* each place the figure was played: its stretches cut into cycles */
+    function placesOf(p,x){const f=p.figures,out=[];for(const s of(f&&f[x.hand]||[]).filter(s=>s.fig===x.id)){const n=Math.max(1,s.repeats||1),len=(s.to-s.from)/n;
+        for(let k=0;k<n;k++)out.push({a:s.from+k*len,b:s.from+(k+1)*len})}return out}
+    function chordAt(p,t){const c=(p.harmony&&p.harmony.chords||[]).find(c=>c.t<=t+40&&t+40<c.e);return c?(c.rn||c.name):"?"}
+    function figList(p){const f=p.figures;if(!f||!f.figs||!f.figs.length)return"";
+      const inB=new Set(f.figs.filter(x=>x.hand==="B").flatMap(x=>(x.parts||[]).map(q=>q.fig)));
+      const kind={B:"Two-hand figure",R:"Right-hand figure",L:"Left-hand figure"};
+      const row=(x,d)=>{const pl=placesOf(p,x);return`<button type="button" class="anRow" data-sel="f${x.id}" style="margin-left:${d*16}px;width:calc(100% - ${d*16}px)"><span class="anRk anR${x.hand}">${kind[x.hand]||"Figure"}</span><b>${esc(figName(x,f))}</b><span class="anRm">Figure ${x.id+1} · played ${x.repeats}×${x.known?" · known: "+esc(x.known.name):""}</span></button>`+
+        (pl.length>1&&pl.length<=24?`<div class="anChips" style="margin-left:${d*16+8}px">Each time: ${pl.map((q,k)=>`<button type="button" class="anChip" data-sel="i${x.id}:${k}" title="Time ${k+1}, over ${esc(chordAt(p,q.a))}">${esc(chordAt(p,q.a))}</button>`).join("")}</div>`:"")};
+      let o=`<button type="button" class="anRow" data-sel="all"><span class="anRk">Whole piece</span><b>Show every note</b></button>`;
+      for(const x of f.figs.filter(x=>x.hand==="B")){o+=row(x,0);for(const q of x.parts||[]){const y=f.figs.find(z=>z.id===q.fig);if(y)o+=row(y,1)}}
+      for(const x of f.figs.filter(x=>x.hand!=="B"&&!inB.has(x.id)))o+=row(x,0);
+      return`<div class="anList"><h3>Figures found here</h3><p class="anHint">Click one to see its notes on the sheet. It stays selected until you click something else.</p>${o}</div>`}
+    /* the notes and places a selection covers */
+    function selOf(p,id){const f=p.figures;if(!id)return null;let m;
+      if((m=/^f(\d+)$/.exec(id))||(m=/^i(\d+):(\d+)$/.exec(id))){const x=f&&f.figs.find(z=>z.id===+m[1]);if(!x)return null;let pl=placesOf(p,x);if(m[2]!=null)pl=pl.slice(+m[2],+m[2]+1);
+        return{hand:x.hand,places:pl,what:(m[2]!=null?"time "+(+m[2]+1)+" of ":"")+"Figure "+(x.id+1)+" · "+figName(x,f)}}
+      if((m=/^t([\d.]+):([\d.]+):(.*)$/.exec(id)))return{hand:"B",places:[{a:+m[1],b:+m[2]}],what:m[3]};return null}
+    function hilite(a,p,sh,svg){a.querySelectorAll(".anRow,.anChip").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sel===pickSel||(!pickSel&&b.dataset.sel==="all"))));
+      svg.querySelectorAll(".anHi").forEach(e=>e.remove());svg.querySelectorAll("ellipse.anIn").forEach(e=>{e.classList.remove("anIn");e.style.stroke=e.style.fill=""});
+      const s=selOf(p,pickSel);svg.classList.toggle("anDim",!!s);const lab=a.querySelector(".anSel");if(lab)lab.textContent=s?"Showing: "+s.what:"";if(!s)return;
+      const ns=passNotes(p).filter(n=>(s.hand==="B"||(n.left?"L":"R")===s.hand)&&s.places.some(q=>n.t>=q.a-30&&n.t<q.b-30));
+      const heads=[...svg.querySelectorAll("ellipse[data-n]")].map(e=>({e,x:+e.getAttribute("cx"),n:+e.dataset.n}));
+      for(const n of ns){const x=sh.at(sh.T(n.t));let best=null;for(const h of heads)if(h.n===n.midi&&Math.abs(h.x-x)<=18&&(!best||Math.abs(h.x-x)<Math.abs(best.x-x)))best=h;
+        if(best){const c=n.left?"#4f7ee0":"#d0662a";best.e.classList.add("anIn");best.e.style.stroke=c;if(best.e.getAttribute("fill")!=="#fff")best.e.style.fill=c}}
+      let o="";for(const q of s.places){const x1=sh.at(sh.T(q.a))-10,x2=sh.at(sh.T(q.b))-12;o+=`<rect x="${x1}" y="62" width="${Math.max(8,x2-x1)}" height="136" rx="4" fill="#7393ff" fill-opacity=".13" stroke="#7393ff" stroke-opacity=".6"/>`}
+      const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.setAttribute("class","anHi");g.innerHTML=o;svg.insertBefore(g,svg.firstChild)}
     /* the pieces each hand was cut into (figures as slots, part 1): a list to check the cuts against the sheet */
     function piecesList(p){const k=p&&p.pieces;if(!k||!window.pieces||!(k.R.length||k.L.length))return"";
       const row=x=>`<tr><td>${esc(pieces.where(x.pos,p.time))}</td><td>${esc(x.chord||"")}</td><td><b>${esc(x.words)}</b></td><td>${esc(pieces.rhythmWords(x.rhythm))}</td></tr>`;
