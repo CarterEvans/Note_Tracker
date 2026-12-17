@@ -16,7 +16,7 @@
    Records are kept in this browser: localStorage "mxPlayed" (chords and lines) and "mxLinks" (links), both in backups.
    Their field names and values are stable, like the matrix tag, so they can be pooled with other players later. */
 const matrixTag=(()=>{
-  const VERSION=1,PL=window.patternLib;
+  const VERSION=2,PL=window.patternLib;/* 2: bar lines on the metronome/score grid start at the first note, no rolls in written music (2026-12-17) */
   const PCN=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
   const KEYPC=f=>((f*7)%12+12)%12;   /* a major key's tonic from its fifths */
   const MAJ=[0,2,4,5,7,9,11];
@@ -634,7 +634,7 @@ const matrixTag=(()=>{
     if(passage)fix(passage.notes,x=>({midi:x[1],dur:x[2],t:x[0]+passage.t0}),(x,d)=>{x[2]=Math.max(0,Math.round(d))});
     fix(buf,x=>x,(x,d)=>{x.dur=d})}
   function pedal(v,t){pedNow=v?1:0;if(passage){const last=passage.ped[passage.ped.length-1];if(!last||last[1]!==pedNow)passage.ped.push([Math.max(0,Math.round(t-passage.t0)),pedNow])}}
-  const passNotes=p=>p.notes.map(([t,midi,dur,v,left,ped])=>({t,midi,dur,v:v||null,left,ped:!!ped}));
+  const passNotes=p=>p.notes.map(([t,midi,dur,v,left,ped])=>p.s==="xml"?{t,midi,dur,v:v||null,left,ped:!!ped,written:true}:{t,midi,dur,v:v||null,left,ped:!!ped});
   const anyFormOf=f=>f&&(f.motifs.length||f.ostinato.length||f.progression||f.between&&(f.between.texture||f.between.imitation||f.between.motion));
   /* read a kept passage again with the current rules and the whole passage in view; its old records are replaced */
   function reread(id){const p=passes().find(x=>x.id===id);if(!p||p.notes.length<3)return null;

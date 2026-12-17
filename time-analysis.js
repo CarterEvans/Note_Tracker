@@ -73,7 +73,7 @@ const timeRead=(()=>{
     if(!P0){const b=window.matrixTag&&matrixTag.detectBpm?matrixTag.detectBpm(on):null;P0=b?60000/b:Math.max(250,Math.min(1500,median(on.slice(1).map((t,i)=>t-on[i]).filter(g=>g>80))*2||600))}
     /* the metronome was on: its tempo and time signature as they are, beats on its grid (Carter, 2026-12-06) */
     const force=opt.meter||(opt.metro&&opt.beats?(opt.beats===6?"6/8":opt.beats):null);
-    let beats;if(opt.metro&&opt.bpm&&opt.t0!=null){const Pm=60000/opt.bpm*(force==="6/8"?1.5:1);beats=[];for(let b=opt.t0;b<=endT+Pm;b+=Pm)if(b>=on[0]-Pm)beats.push(b);if(beats.length<2)beats=beatsOf(on,P0,endT)}
+    let beats;if(opt.metro&&opt.bpm&&opt.t0!=null){const Pm=60000/opt.bpm*(force==="6/8"?1.5:1);beats=[];for(let b=opt.t0;b<=endT+Pm;b+=Pm)if(b>on[0]-Pm/2)beats.push(b);/* from the beat nearest the first note: one a whole beat before it made bar 1 start a beat early (Carter, 2026-12-17, Bennie and the Jets) */if(beats.length<2)beats=beatsOf(on,P0,endT)}
     else beats=beatsOf(on,P0,endT);
     /* compound time (6/8): presses between beats fall on thirds rather than halves */
     const thirds=bs=>{const ps=posOf(bs);let t3=0,t2=0;for(const t of on){const f=ps(t)%1;if(Math.abs(f-1/3)<.07||Math.abs(f-2/3)<.07)t3++;else if(Math.abs(f-.5)<.07)t2++}return{t3,t2}};

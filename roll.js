@@ -44,6 +44,8 @@
     return{t:gs[0].t,last:gs[gs.length-1].t,n:ns.length,dir,spread:Math.round(spread),usual:Math.round(U)}}
   function mark(notes){if(!notes||!notes.length)return notes;
     const ns=notes.filter(n=>n&&n.midi!=null&&isFinite(n.t)).sort((a,b)=>a.t-b.t||a.midi-b.midi);for(const n of ns)n.roll=null;
+    /* written music (a library score) has its rolls written as arpeggio signs, not timed: fast written notes are never a roll (Carter, 2026-12-17) */
+    if(ns.some(n=>n.written))return notes;
     const U=usualGap(ns);if(!U)return notes;
     const G=[];for(const n of ns){const g=G[G.length-1];if(g&&n.t-g.last<ROLL.SAME&&n.t-g.t<=ROLL.SAME_SPAN){g.ns.push(n);g.last=n.t}else G.push({t:n.t,last:n.t,ns:[n]})}
     for(let i=0;i<G.length;){let hit=null,j=i+1;
