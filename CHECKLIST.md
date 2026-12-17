@@ -651,3 +651,12 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] That figure's card says "both hands", its mini staff shows both hands' notes, and its parts name the right-hand and left-hand figures.
 - [ ] Play one hand only: no "Both hands" lane.
 - [ ] Older pieces re-read once when opened (figures version 4).
+
+## 84. Figure list beside the Analysis sheet (2026-12-16)
+- [ ] Play a piece with a repeated pattern in both hands, pause, open ⛶ Analysis: "Figures found here" sits left of the sheet.
+- [ ] A two-hand figure comes first, with its right-hand and left-hand figures indented under it; other figures follow.
+- [ ] Click a figure: its notes stay coloured (right hand orange, left hand blue), every other note fades, and each place it was played is tinted. It stays selected when you move the mouse away.
+- [ ] Click a chord chip under a figure (I, IV, V…): only that one time lights up. Click it again to clear.
+- [ ] Click a box in the Chords lane or a hand lane under the sheet: those notes light up the same way.
+- [ ] "Show every note" clears the selection.
+- Test: node tests/figure-list.js

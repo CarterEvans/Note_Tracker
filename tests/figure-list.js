@@ -1,0 +1,39 @@
+/* The figure list beside the Analysis sheet (Carter, 2026-12-16: "app works like the mockup"). Carter's example: RH block
+   chord (whole note), LH octave on beat 1 then an arpeggio from the 5th, over I IV V I twice. The list nests the one-hand
+   figures under the two-hand one, each place it was played is a chip, and clicking keeps those notes in colour and fades
+   the rest until something else is clicked. Run with: node tests/figure-list.js */
+const {chromium}=require('playwright');const path=require('path');const ROOT=path.join(__dirname,'..');
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1280,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.route('https://cdn.jsdelivr.net/**',rt=>rt.fulfill({status:404,body:''}));
+await p.route('**/*supabase*/**',rt=>rt.fulfill({status:404,body:''}));
+await p.route('http://app.test/**',async rt=>{const f=path.join(ROOT,decodeURIComponent(new URL(rt.request().url()).pathname));try{await rt.fulfill({path:f})}catch(e){await rt.fulfill({status:404,body:''})}});
+await p.goto('http://app.test/note-tracker.html');await p.waitForTimeout(1500);
+const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,i)=>{if(!c)fails.push(n+(i!==undefined?" ("+JSON.stringify(i)+")":""))};
+  const T=matrixTag;T.reset();localStorage.removeItem("mxPassages");const Q=500,B=5e7,bars=[[36,[60,64,67]],[41,[60,65,69]],[43,[62,67,71]],[36,[60,64,67]]],ns=[];let t=0;
+  for(let rep=0;rep<2;rep++)for(const[b,rh]of bars){rh.forEach(m=>ns.push({t:B+t,midi:m,dur:4*Q-20,v:64,left:0}));ns.push({t:B+t,midi:b,dur:Q-20,v:64,left:1},{t:B+t+3,midi:b+12,dur:Q-20,v:64,left:1});
+    [b+7,b+12,b+16].forEach((m,k)=>ns.push({t:B+t+Q*(k+1),midi:m,dur:Q-20,v:64,left:1}));t+=4*Q}
+  ns.sort((a,b)=>a.t-b.t);T.hear(ns,{src:"free",bpm:120});T.end();document.getElementById("anaTab").click();
+  const a=document.getElementById("fpAna"),list=a.querySelector(".anList");ok("list beside the sheet",list&&a.querySelector(".anWrap .anSheet svg"));
+  const rows=[...a.querySelectorAll(".anRow")],kinds=rows.map(r=>r.querySelector(".anRk").textContent);
+  ok("two-hand figure first, its one-hand figures nested under it",kinds.join("|")==="Whole piece|Two-hand figure|Right-hand figure|Left-hand figure",kinds);
+  ok("nested rows indented",rows[2].style.marginLeft==="16px"&&rows[1].style.marginLeft==="0px");
+  ok("two-hand name joins its parts",/\+/.test(rows[1].querySelector("b").textContent),rows[1].textContent);
+  const chips=[...rows[1].nextElementSibling.querySelectorAll(".anChip")].map(c=>c.textContent);ok("one chip per time, named by chord",chips.join(" ")==="I IV V I I IV V I",chips);
+  ok("nothing faded at first",!a.querySelector(".anSheet svg.anDim")&&rows[0].getAttribute("aria-pressed")==="true");
+  const svg=a.querySelector(".anSheet svg"),all=svg.querySelectorAll("ellipse[data-n]").length;
+  rows[2].click();const inR=[...svg.querySelectorAll("ellipse.anIn")];
+  ok("right-hand figure: every RH note lit, others faded",svg.classList.contains("anDim")&&inR.length===24,[inR.length,all]);
+  ok("…the row stays selected",rows[2].getAttribute("aria-pressed")==="true"&&rows[0].getAttribute("aria-pressed")==="false");
+  ok("…a tint for each place",svg.querySelectorAll("g.anHi rect").length===8);
+  rows[1].click();ok("two-hand figure: every note lit",svg.querySelectorAll("ellipse.anIn").length===all,[svg.querySelectorAll("ellipse.anIn").length,all]);
+  rows[1].nextElementSibling.querySelectorAll(".anChip")[1].click();const one=[...svg.querySelectorAll("ellipse.anIn")];
+  ok("one chip: only that bar (3 RH + 5 LH notes)",one.length===8&&svg.querySelectorAll("g.anHi rect").length===1,one.length);
+  ok("…shown under the sheet",/time 2 of Figure/.test(a.querySelector(".anSel").textContent),a.querySelector(".anSel").textContent);
+  rows[1].nextElementSibling.querySelectorAll(".anChip")[1].click();ok("same chip again clears",!svg.classList.contains("anDim"));
+  const box=[...svg.querySelectorAll(".anBox")].find(g=>g.querySelector("text").textContent==="F");box.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+  ok("chord box: its notes lit",svg.classList.contains("anDim")&&svg.querySelectorAll("ellipse.anIn").length>=8,svg.querySelectorAll("ellipse.anIn").length);
+  const fb=[...svg.querySelectorAll(".anBox")].find(g=>/Figure 2/.test(g.textContent));fb.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+  ok("pattern box selects its figure in the list",a.querySelector('.anRow[data-sel="f1"]').getAttribute("aria-pressed")==="true");
+  rows[0].click();ok("Show every note clears",!svg.classList.contains("anDim"));
+  return fails});
+console.log(JSON.stringify({fails:r,errs}));await b.close();process.exit(r.length||errs.length?1:0)})();
