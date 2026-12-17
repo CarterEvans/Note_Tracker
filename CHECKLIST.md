@@ -663,3 +663,4 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Click one chip (or one chord box): "Swap the chord here" lists the key's chords plus iv, ♭VI, ♭VII. Pick one: that bar's notes move to the new chord, each to the nearest key that does the same job (root, 3rd, 5th), and the sheet's chord name changes. Other bars stay as played.
 - [ ] "Changed on this page only" lists your swaps; "Undo all" puts the piece back. Nothing is saved.
 - [ ] ▶ Listen plays the selected notes (with your swaps) on the built-in piano sound.
+- [ ] With one place selected, "Put a figure here": pick Right hand or Left hand, search (e.g. "Alberti"), choose a figure from this piece or from Known figures. It replaces that hand's notes there, written over that bar's chord at the hand's usual height. A figure from this piece keeps its rhythm; a Known figure is spread evenly over the place. "Rest" empties that hand there. Undo all resets.

@@ -45,5 +45,15 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,i)=>{if(!c)fails.push(
   ok("other bars untouched",[...sv2.querySelectorAll("ellipse[data-n]")].filter(e=>+e.dataset.n===69).length===1,[...sv2.querySelectorAll("ellipse[data-n]")].filter(e=>+e.dataset.n===69).length);
   a.querySelector(".anUndo").click();const lit2=[...a.querySelectorAll(".anSheet svg ellipse.anIn")].map(e=>+e.dataset.n).sort((x,y)=>x-y);
   ok("Undo all puts it back",lit2.join(" ")==="41 48 53 53 57 60 65 69",lit2);
+  /* put a Known figure there: left hand, Alberti, over F at the left hand's register */
+  ok("put row: hands, search, figures from this piece and Known figures",a.querySelector(".anPS")&&a.querySelector('.anPS optgroup[label="In this piece"]')&&[...a.querySelectorAll(".anPS optgroup")].some(g=>/^Known figures/.test(g.label)));
+  a.querySelector('.anPH[data-h="L"]').click();const PQ=a.querySelector(".anPQ");PQ.value="alberti bass";PQ.dispatchEvent(new Event("input"));
+  const opt=[...a.querySelectorAll(".anPS option")].find(o=>o.value&&!o.hidden&&/Alberti Bass/.test(o.textContent));ok("search finds Alberti",!!opt);
+  if(opt){const S=a.querySelector(".anPS");S.value=opt.value;S.dispatchEvent(new Event("change"));
+    const lit3=[...a.querySelectorAll(".anSheet svg ellipse.anIn")].map(e=>+e.dataset.n).sort((x,y)=>x-y);ok("Alberti over F replaces the left hand: F C A C",lit3.join(" ")==="41 45 48 48 60 65 69",lit3);
+    ok("listed as a change",/left hand at IV → .*Alberti/.test(a.querySelector(".anSel").textContent))}
+  const S2=a.querySelector(".anPS"),o2=[...S2.options].find(o=>o.value==="rest");a.querySelector('.anPH[data-h="R"]').click();S2.value="rest";S2.dispatchEvent(new Event("change"));
+  ok("rest empties the right hand there",![...a.querySelectorAll(".anSheet svg ellipse.anIn")].some(e=>+e.dataset.n>=60));
+  a.querySelector(".anUndo").click();
   return fails});
 console.log(JSON.stringify({fails:r,errs}));await b.close();process.exit(r.length||errs.length?1:0)})();
