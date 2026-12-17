@@ -849,10 +849,16 @@ const matrixTag=(()=>{
       svg.querySelectorAll(".anHi").forEach(e=>e.remove());svg.querySelectorAll("ellipse.anIn").forEach(e=>{e.classList.remove("anIn");e.style.stroke=e.style.fill=""});
       const s=selOf(p,pickSel);svg.classList.toggle("anDim",!!s);const lab=a.querySelector(".anSel");
       if(lab){const ed=editP===p.id&&edits.length?`<div class="anEdits">Changed on this page only: ${edits.map(e=>esc(e.was)+" → "+esc(e.to.name)).join(", ")} <button type="button" class="anUndo">Undo all</button></div>`:"";
-        lab.innerHTML=(s?`<span>Showing: ${esc(s.what)}</span> ${(typeof pianoSound!=="undefined")?`<button type="button" class="anListen">▶ Listen</button>`:""}`:"")+editBar(p,s)+ed;
+        lab.innerHTML=(s?`<span>Showing: ${esc(s.what)}</span> ${(typeof pianoSound!=="undefined")?`<button type="button" class="anListen">▶ Listen</button>`:""}`:"")+editBar(p,s)+putBar(p,s)+ed;
         const L=lab.querySelector(".anListen");if(L)L.onclick=()=>listen(p,s);const U=lab.querySelector(".anUndo");if(U)U.onclick=()=>{edits=[];render()};
         lab.querySelectorAll(".anSw").forEach(b=>b.onclick=()=>{const q=s.places[0],c=chordObjAt(p,q.a),from=chordOf(c&&c.name),to=swapChoices(p)[+b.dataset.i];if(!from)return;
-          if(editP!==p.id){editP=p.id;edits=[]}edits=edits.filter(e=>Math.abs(e.a-q.a)>=40);if(!(to.r===from.r&&to.q===from.q))edits.push({a:q.a,b:q.b,from,to,was:c.name});render()})}
+          if(editP!==p.id){editP=p.id;edits=[]}edits=edits.filter(e=>e.put||Math.abs(e.a-q.a)>=40);if(!(to.r===from.r&&to.q===from.q))edits.push({a:q.a,b:q.b,from,to,was:c.name});render()});
+        lab.querySelectorAll(".anPH").forEach(b=>b.onclick=()=>{putHand=b.dataset.h;lab.querySelectorAll(".anPH").forEach(y=>y.setAttribute("aria-pressed",String(y===b)))});
+        const PQ=lab.querySelector(".anPQ"),PS=lab.querySelector(".anPS");
+        if(PQ)PQ.oninput=()=>{const w=PQ.value.trim().toLowerCase();PS.querySelectorAll("option").forEach(o=>{if(o.value)o.hidden=!!w&&!(o.textContent+" "+o.parentNode.label).toLowerCase().includes(w)});PS.querySelectorAll("optgroup").forEach(g=>g.hidden=![...g.children].some(o=>!o.hidden))};
+        if(PS)PS.onchange=()=>{if(!PS.value)return;const q=s.places[0],r=placeNotes(p,PS.value,q,putHand);if(!r)return;if(editP!==p.id){editP=p.id;edits=[]}
+          const lab2=PS.options[PS.selectedIndex].textContent;edits=edits.filter(e=>!(e.put&&Math.abs(e.a-q.a)<40&&e.put.hands.some(h=>r.hands.includes(h))));
+          edits.push({a:q.a,b:q.b,put:r,was:(r.hands.length>1?"both hands":r.hands[0]==="L"?"left hand":"right hand")+" at "+chordAt(p,q.a),to:{name:lab2}});render()}}
       if(!s)return;
       const ns=editedNotes(p).filter(n=>(s.hand==="B"||(n.left?"L":"R")===s.hand)&&s.places.some(q=>n.t>=q.a-30&&n.t<q.b-30));
       const heads=[...svg.querySelectorAll("ellipse[data-n]")].map(e=>({e,x:+e.getAttribute("cx"),n:+e.dataset.n}));
@@ -878,16 +884,44 @@ const matrixTag=(()=>{
       if(j<0&&(d===3||d===4))j=1;if(j<0&&d>=6&&d<=8)j=2;
       const want=j>=0?(to.r+T1[j])%12:((m+(((to.r-from.r)%12+18)%12-6))%12+12)%12;
       let best=null;for(let o=-6;o<=6;o++)if(((m+o)%12+12)%12===want&&(best===null||Math.abs(o)<Math.abs(best-m)))best=m+o;return best}
-    function editedNotes(p){const ns=passNotes(p);if(editP!==p.id||!edits.length)return ns;
-      return ns.map(n=>{const e=edits.find(e=>n.t>=e.a-30&&n.t<e.b-30);return e?{...n,midi:moveNote(n.midi,e.from,e.to)}:n})}
+    function editedNotes(p){let ns=passNotes(p);if(editP!==p.id||!edits.length)return ns;
+      for(const e of edits.filter(e=>e.put)){const inP=n=>n.t>=e.a-30&&n.t<e.b-30;ns=ns.filter(n=>!(inP(n)&&e.put.hands.includes(n.left?"L":"R"))).concat(e.put.ns)}ns.sort((x,y)=>x.t-y.t);
+      return ns.map(n=>{const e=edits.find(e=>!e.put&&n.t>=e.a-30&&n.t<e.b-30);return e?{...n,midi:moveNote(n.midi,e.from,e.to)}:n})}
     function editBar(p,s){if(!s||s.places.length!==1)return"";const q=s.places[0],c=chordObjAt(p,q.a),from=c&&chordOf(c.name);if(!from)return"";
-      const cur=(editP===p.id&&edits.find(e=>Math.abs(e.a-q.a)<40))||null;
+      const cur=(editP===p.id&&edits.find(e=>!e.put&&Math.abs(e.a-q.a)<40))||null;
       return`<div class="anEdit"><span>Swap the chord here (${esc(cur?cur.to.name:c.name)}):</span> ${swapChoices(p).map((o,i)=>`<button type="button" class="anSw" data-i="${i}" aria-pressed="${cur?cur.to.r===o.r&&cur.to.q===o.q:from.r===o.r&&from.q===o.q}">${esc(o.rn)} <small>${esc(o.name)}</small></button>`).join("")}</div>`}
     function chordObjAt(p,t){return(p.harmony&&p.harmony.chords||[]).find(c=>c.t<=t+40&&t+40<c.e)||null}
     let lisAc=null,lisSyn=null;
     function listen(p,s){if(!(typeof pianoSound!=="undefined"))return;const ns=editedNotes(p).filter(n=>(s.hand==="B"||(n.left?"L":"R")===s.hand)&&s.places.some(q=>n.t>=q.a-30&&n.t<q.b-30));if(!ns.length)return;
       try{if(!lisAc){lisAc=new(window.AudioContext||window.webkitAudioContext)();lisSyn=pianoSound.voice(lisAc)}lisAc.resume();const t0=ns[0].t,now=lisAc.currentTime+.05;
         for(const n of ns)lisSyn.on(n.midi,now+(n.t-t0)/1000,Math.max(.12,(n.dur||300)/1000),Math.min(100,n.v||64))}catch(e){console.warn("listen",e)}}
+    /* put a figure at one place (Carter, 2026-12-16: "a way to select any figure and move it around the staff"): pick a hand
+       and a figure (one from this piece, or any Known figure); it replaces that hand's notes there, written over the chord
+       of that place (each note keeps its chord job, nearest key) at the hand's register. A figure from this piece keeps its
+       own rhythm (stretched to the place); a Known figure's notes are spread evenly over the place. "Rest" empties it.
+       Like the chord swap, this edits a copy on this page only. */
+    let putHand="R";
+    function libItems(p){const f=p.figures,out=[];
+      for(const x of(f&&f.figs||[]))out.push({k:"f"+x.id,g:"In this piece",label:"Figure "+(x.id+1)+" · "+figName(x,f)+(x.hand==="B"?" (both hands)":"")});
+      const PL=window.patternLib;if(PL&&PL.NOTES)PL.NOTES.forEach((n,i)=>/\b(I|ii) (IV|V|ii|vi)\b/.test((n.path||[]).join(" "))||out.push({k:"k"+i,g:n.mine?"Your known figures":"Known figures · "+((n.path||[])[0]||"other"),label:(n.path||[]).slice(1).join(" › ")||n.code}));
+      out.push({k:"rest",g:"Other",label:"Rest (empty this hand here)"});return out}
+    function placeNotes(p,k,q0,hand){const C0={r:0,q:"M"},c=chordObjAt(p,q0.a),to=chordOf(c&&c.name)||C0;
+      /* start on the first key played at that place (a place's edge is worked out from the figure's length, so it can sit a
+         few ms off the beat; the sheet writes notes on the grid) */
+      const first=passNotes(p).filter(n=>n.t>=q0.a-30&&n.t<q0.b-30),q={a:first.length?Math.min(...first.map(n=>n.t)):q0.a,b:q0.b},len=q.b-q.a;
+      const own=passNotes(p).filter(n=>(n.left?"L":"R")===hand&&n.t>=q.a-30&&n.t<q.b-30),lowNow=own.length?Math.min(...own.map(n=>n.midi)):hand==="L"?43:60;
+      const fit=(ns,lo)=>{if(!ns.length)return ns;const m=Math.min(...ns.map(n=>n.midi));let s=Math.round((lo-m)/12)*12;return ns.map(n=>({...n,midi:n.midi+s}))};
+      if(k==="rest")return{hands:[hand],ns:[]};
+      if(k[0]==="f"){const f=p.figures,x=f&&f.figs.find(z=>z.id===+k.slice(1));if(!x)return null;const pl=placesOf(p,x)[0]||{a:x.cyc.from,b:x.cyc.to},cl=pl.b-pl.a,fc=chordOf((chordObjAt(p,pl.a)||{}).name)||C0;
+        const hs=x.hand==="B"?["R","L"]:[hand],src=passNotes(p).filter(n=>(x.hand==="B"||(n.left?"L":"R")===x.hand)&&n.t>=pl.a-30&&n.t<pl.b-30);
+        const moved=src.map(n=>({...n,t:q.a+(n.t-pl.a)*len/cl,dur:Math.max(60,(n.dur||200)*len/cl),midi:moveNote(n.midi,fc,to),left:x.hand==="B"?n.left:hand==="L"?1:0}));
+        return{hands:hs,ns:x.hand==="B"?moved:fit(moved,lowNow)}}
+      const PL=window.patternLib,it=PL&&PL.NOTES[+k.slice(1)];if(!it)return null;let G;try{G=PL.midisOf(it.code,60,0,!!it.exact)}catch(e){return null}
+      const dt=len/G.length,ns=[];G.forEach((g,i)=>g.forEach(m=>ns.push({t:q.a+i*dt,midi:moveNote(m,C0,to),dur:Math.max(60,dt-20),v:64,left:hand==="L"?1:0})));
+      return{hands:[hand],ns:fit(ns,lowNow)}}
+    function putBar(p,s){if(!s||s.places.length!==1)return"";const groups={};for(const it of libItems(p))(groups[it.g]=groups[it.g]||[]).push(it);
+      return`<div class="anEdit anPut"><span>Put a figure here:</span> <button type="button" class="anPH" data-h="R" aria-pressed="${putHand==="R"}">Right hand</button><button type="button" class="anPH" data-h="L" aria-pressed="${putHand==="L"}">Left hand</button>
+        <input type="text" class="anPQ" placeholder="Search figures (e.g. Alberti)" style="width:190px"> <select class="anPS"><option value="">Choose a figure…</option>${Object.entries(groups).map(([g,xs])=>`<optgroup label="${esc(g)}">${xs.map(x=>`<option value="${x.k}">${esc(x.label)}</option>`).join("")}</optgroup>`).join("")}</select></div>`}
     /* the pieces each hand was cut into (figures as slots, part 1): a list to check the cuts against the sheet */
     function piecesList(p){const k=p&&p.pieces;if(!k||!window.pieces||!(k.R.length||k.L.length))return"";
       const row=x=>`<tr><td>${esc(pieces.where(x.pos,p.time))}</td><td>${esc(x.chord||"")}</td><td><b>${esc(x.words)}</b></td><td>${esc(pieces.rhythmWords(x.rhythm))}</td></tr>`;
