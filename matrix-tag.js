@@ -806,7 +806,7 @@ const matrixTag=(()=>{
       const head=`<div class="anHead"><h2>Piece analysis</h2>${list.length?`<select class="anPick">${list.slice(-20).reverse().map(x=>`<option value="${x.id}"${p&&x.id===p.id?" selected":""}>${new Date(x.d).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} · ${x.notes.length} notes${x.s==="mypat"?" · Known figures":x.s==="xml"?" · 📄 "+esc(x.name||"written music")+(x.cut?" (first 3000 of "+x.cut+")":""):""}</option>`).join("")}</select>`:""}<button type="button" class="anClose" title="Back to Home">✕ Close</button></div>`;
       if(!p){a.innerHTML=head+`<p class="fpNone">Play something on Home, then pause for 8 seconds: the piece shows up here with its chords and patterns of play under the sheet.</p>`;wire(a);return}
       sel=p.id;if(!p.time||!p.harmony||!p.figures||(window.texture&&!p.texture)||p.v!==VERSION||(window.figures&&(p.figures.v!==2||figures.FV&&p.figures.fv!==figures.FV))||(window.pieces&&(!p.pieces||p.pieces.v!==pieces.V))||(window.chordRead&&p.harmony.v!==2)){reread(p.id);p=passes().find(x=>x.id===sel)||p}
-      bachiRun(p);const t=p.time,sh=t&&window.timeRead&&window.sheetRender?timeRead.sheet(passNotes(p),p.ped||[],t):null,h=p.harmony,f=p.figures;
+      bachiRun(p);const t=p.time,sh=t&&window.timeRead&&window.sheetRender?timeRead.sheet(editedNotes(p),p.ped||[],t):null,h=p.harmony,f=p.figures;
       const sum=[t&&window.timeRead?"<b>Time:</b> "+esc(timeRead.text(t)):"",h&&h.chords&&h.chords.length?"<b>Lead sheet:</b> "+esc(h.lead)+(h.prog?"<br><b>Progression:</b> "+esc(h.prog):""):"",
         f&&(f.R.length||f.L.length)?"<b>Patterns of play:</b> "+(f.figs?esc(f.figs.length+" figure"+(f.figs.length>1?"s":"")+" (below the sheet)"):["R","L"].map(k=>f[k].length?(k==="R"?"RH ":"LH ")+esc(f[k].map(x=>x.name||x.cell.chrom).join(" → ")):"").filter(Boolean).join(" · ")):""].filter(Boolean).join("<br>");
       a.innerHTML=head+`<div class="anSum">${sum||"Nothing read yet."}</div>`+(sh?`<div class="anWrap">${figList(p)}<div class="anSheet"><svg></svg></div></div>`:`<p class="fpNone">The sheet needs a few beats of steady playing to be drawn.</p>`)+
@@ -847,13 +847,47 @@ const matrixTag=(()=>{
       if((m=/^t([\d.]+):([\d.]+):(.*)$/.exec(id)))return{hand:"B",places:[{a:+m[1],b:+m[2]}],what:m[3]};return null}
     function hilite(a,p,sh,svg){a.querySelectorAll(".anRow,.anChip").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sel===pickSel||(!pickSel&&b.dataset.sel==="all"))));
       svg.querySelectorAll(".anHi").forEach(e=>e.remove());svg.querySelectorAll("ellipse.anIn").forEach(e=>{e.classList.remove("anIn");e.style.stroke=e.style.fill=""});
-      const s=selOf(p,pickSel);svg.classList.toggle("anDim",!!s);const lab=a.querySelector(".anSel");if(lab)lab.textContent=s?"Showing: "+s.what:"";if(!s)return;
-      const ns=passNotes(p).filter(n=>(s.hand==="B"||(n.left?"L":"R")===s.hand)&&s.places.some(q=>n.t>=q.a-30&&n.t<q.b-30));
+      const s=selOf(p,pickSel);svg.classList.toggle("anDim",!!s);const lab=a.querySelector(".anSel");
+      if(lab){const ed=editP===p.id&&edits.length?`<div class="anEdits">Changed on this page only: ${edits.map(e=>esc(e.was)+" → "+esc(e.to.name)).join(", ")} <button type="button" class="anUndo">Undo all</button></div>`:"";
+        lab.innerHTML=(s?`<span>Showing: ${esc(s.what)}</span> ${(typeof pianoSound!=="undefined")?`<button type="button" class="anListen">▶ Listen</button>`:""}`:"")+editBar(p,s)+ed;
+        const L=lab.querySelector(".anListen");if(L)L.onclick=()=>listen(p,s);const U=lab.querySelector(".anUndo");if(U)U.onclick=()=>{edits=[];render()};
+        lab.querySelectorAll(".anSw").forEach(b=>b.onclick=()=>{const q=s.places[0],c=chordObjAt(p,q.a),from=chordOf(c&&c.name),to=swapChoices(p)[+b.dataset.i];if(!from)return;
+          if(editP!==p.id){editP=p.id;edits=[]}edits=edits.filter(e=>Math.abs(e.a-q.a)>=40);if(!(to.r===from.r&&to.q===from.q))edits.push({a:q.a,b:q.b,from,to,was:c.name});render()})}
+      if(!s)return;
+      const ns=editedNotes(p).filter(n=>(s.hand==="B"||(n.left?"L":"R")===s.hand)&&s.places.some(q=>n.t>=q.a-30&&n.t<q.b-30));
       const heads=[...svg.querySelectorAll("ellipse[data-n]")].map(e=>({e,x:+e.getAttribute("cx"),n:+e.dataset.n}));
       for(const n of ns){const x=sh.at(sh.T(n.t));let best=null;for(const h of heads)if(h.n===n.midi&&Math.abs(h.x-x)<=18&&(!best||Math.abs(h.x-x)<Math.abs(best.x-x)))best=h;
         if(best){const c=n.left?"#4f7ee0":"#d0662a";best.e.classList.add("anIn");best.e.style.stroke=c;if(best.e.getAttribute("fill")!=="#fff")best.e.style.fill=c}}
       let o="";for(const q of s.places){const x1=sh.at(sh.T(q.a))-10,x2=sh.at(sh.T(q.b))-12;o+=`<rect x="${x1}" y="62" width="${Math.max(8,x2-x1)}" height="136" rx="4" fill="#7393ff" fill-opacity=".13" stroke="#7393ff" stroke-opacity=".6"/>`}
       const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.setAttribute("class","anHi");g.innerHTML=o;svg.insertBefore(g,svg.firstChild)}
+    /* chord swap (Carter, 2026-12-16, from the mockup): pick one place (a chip or a chord box), then a new chord. This edits a
+       copy of the piece on this page only (nothing saved; the reading under the sheet stays what you played). Each note keeps
+       its job in the chord (root, 3rd, 5th, 7th) and moves to the nearest key that does that job in the new chord, so the
+       hand doesn't jump; notes outside the chord move with the root. ▶ Listen plays what is selected, edits included. */
+    let edits=[],editP=null;
+    const NM={C:0,D:2,E:4,F:5,G:7,A:9,B:11},FLAT=["C","D♭","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
+    function chordOf(name){const m=/^([A-G])([#b♯♭]?)(.*)$/.exec(name||"");if(!m)return null;const r=(NM[m[1]]+({"#":1,"♯":1,"b":-1,"♭":-1}[m[2]]||0)+12)%12,x=m[3].split("/")[0];
+      const dim=/^(°|dim|m7♭5|ø)/.test(x),min=dim||/^m(?!aj)/.test(x),aug=/^(\+|aug)/.test(x);return{r,q:dim?"d":min?"m":aug?"a":"M"}}
+    const TONES={M:[0,4,7],m:[0,3,7],d:[0,3,6],a:[0,4,8]};
+    function swapChoices(p){const h=p.harmony||{},k=h.key==null?0:h.key,minor=h.mode==="minor";
+      const L=minor?[[0,"m","i"],[2,"d","ii°"],[3,"M","III"],[5,"m","iv"],[7,"m","v"],[8,"M","VI"],[10,"M","VII"],[7,"M","V"],[5,"M","IV"],[0,"M","I"]]
+        :[[0,"M","I"],[2,"m","ii"],[4,"m","iii"],[5,"M","IV"],[7,"M","V"],[9,"m","vi"],[11,"d","vii°"],[5,"m","iv"],[8,"M","♭VI"],[10,"M","♭VII"]];
+      return L.map(([d,q,rn])=>({r:(k+d)%12,q,rn,name:FLAT[(k+d)%12]+(q==="m"?"m":q==="d"?"°":"")}))}
+    /* one note from the old chord to the new one */
+    function moveNote(m,from,to){const d=((m-from.r)%12+12)%12,T0=TONES[from.q]||TONES.M,T1=TONES[to.q]||TONES.M;let j=T0.indexOf(d);
+      if(j<0&&(d===3||d===4))j=1;if(j<0&&d>=6&&d<=8)j=2;
+      const want=j>=0?(to.r+T1[j])%12:((m+(((to.r-from.r)%12+18)%12-6))%12+12)%12;
+      let best=null;for(let o=-6;o<=6;o++)if(((m+o)%12+12)%12===want&&(best===null||Math.abs(o)<Math.abs(best-m)))best=m+o;return best}
+    function editedNotes(p){const ns=passNotes(p);if(editP!==p.id||!edits.length)return ns;
+      return ns.map(n=>{const e=edits.find(e=>n.t>=e.a-30&&n.t<e.b-30);return e?{...n,midi:moveNote(n.midi,e.from,e.to)}:n})}
+    function editBar(p,s){if(!s||s.places.length!==1)return"";const q=s.places[0],c=chordObjAt(p,q.a),from=c&&chordOf(c.name);if(!from)return"";
+      const cur=(editP===p.id&&edits.find(e=>Math.abs(e.a-q.a)<40))||null;
+      return`<div class="anEdit"><span>Swap the chord here (${esc(cur?cur.to.name:c.name)}):</span> ${swapChoices(p).map((o,i)=>`<button type="button" class="anSw" data-i="${i}" aria-pressed="${cur?cur.to.r===o.r&&cur.to.q===o.q:from.r===o.r&&from.q===o.q}">${esc(o.rn)} <small>${esc(o.name)}</small></button>`).join("")}</div>`}
+    function chordObjAt(p,t){return(p.harmony&&p.harmony.chords||[]).find(c=>c.t<=t+40&&t+40<c.e)||null}
+    let lisAc=null,lisSyn=null;
+    function listen(p,s){if(!(typeof pianoSound!=="undefined"))return;const ns=editedNotes(p).filter(n=>(s.hand==="B"||(n.left?"L":"R")===s.hand)&&s.places.some(q=>n.t>=q.a-30&&n.t<q.b-30));if(!ns.length)return;
+      try{if(!lisAc){lisAc=new(window.AudioContext||window.webkitAudioContext)();lisSyn=pianoSound.voice(lisAc)}lisAc.resume();const t0=ns[0].t,now=lisAc.currentTime+.05;
+        for(const n of ns)lisSyn.on(n.midi,now+(n.t-t0)/1000,Math.max(.12,(n.dur||300)/1000),Math.min(100,n.v||64))}catch(e){console.warn("listen",e)}}
     /* the pieces each hand was cut into (figures as slots, part 1): a list to check the cuts against the sheet */
     function piecesList(p){const k=p&&p.pieces;if(!k||!window.pieces||!(k.R.length||k.L.length))return"";
       const row=x=>`<tr><td>${esc(pieces.where(x.pos,p.time))}</td><td>${esc(x.chord||"")}</td><td><b>${esc(x.words)}</b></td><td>${esc(pieces.rhythmWords(x.rhythm))}</td></tr>`;

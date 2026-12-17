@@ -35,5 +35,15 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,i)=>{if(!c)fails.push(
   const fb=[...svg.querySelectorAll(".anBox")].find(g=>/Figure 2/.test(g.textContent));fb.dispatchEvent(new MouseEvent("click",{bubbles:true}));
   ok("pattern box selects its figure in the list",a.querySelector('.anRow[data-sel="f1"]').getAttribute("aria-pressed")==="true");
   rows[0].click();ok("Show every note clears",!svg.classList.contains("anDim"));
+  /* chord swap on one place: IV (F) → iv (Fm), each note to the nearest key with the same job */
+  rows[1].nextElementSibling.querySelectorAll(".anChip")[1].click();
+  ok("one place: a chord swap row and Listen",a.querySelectorAll(".anSw").length===10&&a.querySelector(".anListen"),a.querySelector(".anSel").textContent);
+  [...a.querySelectorAll(".anSw")].find(b=>/^iv/.test(b.textContent)).click();
+  const sv2=a.querySelector(".anSheet svg"),lit=[...sv2.querySelectorAll("ellipse.anIn")].map(e=>+e.dataset.n).sort((x,y)=>x-y);
+  ok("F → Fm: A becomes A♭, everything else stays",lit.join(" ")==="41 48 53 53 56 60 65 68",lit);
+  ok("still selected after the swap",sv2.classList.contains("anDim")&&/F → Fm/.test(a.querySelector(".anSel").textContent));
+  ok("other bars untouched",[...sv2.querySelectorAll("ellipse[data-n]")].filter(e=>+e.dataset.n===69).length===1,[...sv2.querySelectorAll("ellipse[data-n]")].filter(e=>+e.dataset.n===69).length);
+  a.querySelector(".anUndo").click();const lit2=[...a.querySelectorAll(".anSheet svg ellipse.anIn")].map(e=>+e.dataset.n).sort((x,y)=>x-y);
+  ok("Undo all puts it back",lit2.join(" ")==="41 48 53 53 57 60 65 69",lit2);
   return fails});
 console.log(JSON.stringify({fails:r,errs}));await b.close();process.exit(r.length||errs.length?1:0)})();
