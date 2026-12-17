@@ -815,12 +815,44 @@ const matrixTag=(()=>{
         (f&&(f.R.length||f.L.length)?`<details><summary>Every pattern in a list</summary>${["R","L","B"].flatMap(k=>(f[k]||[]).map(x=>`<div style="margin:2px 0">${figInfo(k,x)}</div>`)).join("")}</details>`:"");
       wire(a);if(!sh)return;const svg=a.querySelector(".anSheet svg");sh.svg=svg;sh.view=a.querySelector(".anSheet");
       lastP=p;lastFigs=f;if(f&&f.figs)f.figs.forEach(x=>{const c=a.querySelector("#anFig"+x.id+" .anMini");if(c)try{mini(c,p,x)}catch(e){console.warn("figure notation",e);c.textContent=""}});
-      try{sheetRender(sh);const info=lanes(sh,p,svg),box=a.querySelector(".anInfo");
+      const wireSheet=()=>{const info=lanes(sh,p,svg),box=a.querySelector(".anInfo");
         svg.querySelectorAll(".anBox").forEach(g=>g.onclick=()=>{svg.querySelectorAll(".anBox.on").forEach(x=>x.classList.remove("on"));g.classList.add("on");box.innerHTML=info[+g.dataset.k];
           const sp=info.spans[+g.dataset.k];if(sp)pickSel=sp.fig!=null?"f"+sp.fig:"t"+sp.a+":"+sp.b+":"+sp.label;hilite(a,p,sh,svg)});
         a.querySelectorAll(".anRow,.anChip").forEach(b=>b.onclick=()=>{pickSel=b.dataset.sel==="all"||b.dataset.sel===pickSel?null:b.dataset.sel;hilite(a,p,sh,svg)});
-        if(pickP!==p.id){pickP=p.id;pickSel=null}hilite(a,p,sh,svg)}
-      catch(e){console.warn("piece analysis",e);a.querySelector(".anSheet").textContent="The sheet couldn't be drawn."}}
+        hilite(a,p,sh,svg)};
+      try{sheetRender(sh);if(pickP!==p.id){pickP=p.id;pickSel=null}wireSheet()}
+      catch(e){console.warn("piece analysis",e);a.querySelector(".anSheet").textContent="The sheet couldn't be drawn.";return}
+      wsTok++;if(p.s==="xml"&&!(editP===p.id&&edits.length))writtenSheet(p,sh,svg,wireSheet)}
+    /* a Music library piece shows its written score (Carter, 2026-12-17: the same sheet music as Music practice), drawn by the
+       same engine (OpenSheetMusicDisplay) on one long line, with the lanes lined up under it by measure and beat. The drawn
+       sheet stays while it loads, when it can't load (offline), and while a chord swap or put figure is shown (the written
+       score can't show those edits). Note heads get data-n (the key) and data-x (where the lanes put that time) for hilite. */
+    let wsTok=0;
+    const scoreOf=p=>{try{return typeof library!=="undefined"&&library.list().find(x=>"xml:"+x.id===p.id&&x.xml)||null}catch(e){return null}};
+    async function writtenSheet(p,sh,svg,done){const tok=wsTok;
+      if(typeof loadOSMD!=="function"||typeof sheetX!=="function"||typeof library==="undefined")return;
+      try{await library.ready()}catch(e){}const lib=scoreOf(p);if(!lib||tok!==wsTok)return;
+      try{await loadOSMD()}catch(e){return}if(tok!==wsTok||!svg.isConnected)return;
+      const holder=document.createElement("div");holder.style.cssText="position:absolute;left:-99999px;top:0;width:2000px";document.body.appendChild(holder);
+      try{const osmd=new window.opensheetmusicdisplay.OpenSheetMusicDisplay(holder,{autoResize:false,backend:"svg",drawTitle:false,drawSubtitle:false,drawComposer:false,drawLyricist:false,drawCredits:false,drawPartNames:false,drawingParameters:"compacttight",renderSingleHorizontalStaffline:true});
+        await osmd.load(lib.xml);if(tok!==wsTok||!svg.isConnected){holder.remove();return}
+        osmd.zoom=1;osmd.render();
+        const score=parseScore(lib.xml),view={osmd,score,holder},u=10*osmd.zoom,bars=buildTimeline(score,{repeats:false}).bars,q=60000/p.bpm,osvg=holder.querySelector("svg");
+        if(!osvg||!bars.length)throw Error("no score drawn");
+        const raw=at=>{let b=bars[0];for(const x of bars){if(x.at<=at+1e-6)b=x;else break}const x=sheetX(view,b.i,Math.min(at-b.at,b.written));return x==null?null:x*u};
+        /* room on the left for the lane names */
+        const off=Math.max(0,110-(raw(0)||0)),xAt=ms=>{const v=raw(ms/q);return v==null?0:v+off};
+        const ML=osmd.GraphicSheet.MeasureList;
+        ML.forEach((staves,m)=>{for(const gm of staves||[])if(gm)for(const se of gm.staffEntries||[]){if(!se.relInMeasureTimestamp)continue;const x=sheetX(view,m,se.relInMeasureTimestamp.RealValue*4);if(x==null)continue;
+          for(const ve of se.graphicalVoiceEntries||[])for(const g of ve.notes||[]){const sn=g.sourceNote;if(!sn||(sn.isRest&&sn.isRest())||sn.halfTone==null)continue;
+            const el=g.getSVGGElement&&g.getSVGGElement();if(!el)continue;const hs=el.querySelectorAll(".vf-notehead"),hd=hs.length>1&&g.vfnoteIndex!=null?hs[g.vfnoteIndex]:hs[0];
+            const pa=hd&&(hd.querySelector("path")||hd);if(!pa)continue;pa.setAttribute("data-n",sn.halfTone+12);pa.setAttribute("data-x",(x*u+off).toFixed(1))}}});
+        const st=(ML[0]||[]).filter(Boolean),yTop=st.length?st[0].PositionAndShape.AbsolutePosition.y*u:62,yBot=st.length?st[st.length-1].PositionAndShape.AbsolutePosition.y*u+4*u:198;
+        const W=Math.ceil(parseFloat(osvg.getAttribute("width"))+off+10),H=Math.ceil(parseFloat(osvg.getAttribute("height")));
+        svg.innerHTML="";osvg.setAttribute("x",off);osvg.setAttribute("y",0);osvg.classList.add("anOs");svg.appendChild(osvg);holder.remove();
+        svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.setAttribute("width",W);svg.setAttribute("height",H);
+        sh.at=xAt;sh.T=t=>t;sh.yTop=yTop-8;sh.yBot=yBot+8;sh.written=true;done()}
+      catch(e){console.warn("written score",e);holder.remove()}}
     /* the figure list beside the sheet (Carter, 2026-12-16, from the nested figures mockup): two-hand figures with the one-hand
        figures inside them under each, then the rest; each place a figure was played is a chip named by its chord. Click a row,
        a chip, a chord box or a pattern box: the sheet keeps those notes in colour (right hand orange, left hand blue), fades
@@ -846,7 +878,7 @@ const matrixTag=(()=>{
         return{hand:x.hand,places:pl,what:(m[2]!=null?"time "+(+m[2]+1)+" of ":"")+"Figure "+(x.id+1)+" · "+figName(x,f)}}
       if((m=/^t([\d.]+):([\d.]+):(.*)$/.exec(id)))return{hand:"B",places:[{a:+m[1],b:+m[2]}],what:m[3]};return null}
     function hilite(a,p,sh,svg){a.querySelectorAll(".anRow,.anChip").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.sel===pickSel||(!pickSel&&b.dataset.sel==="all"))));
-      svg.querySelectorAll(".anHi").forEach(e=>e.remove());svg.querySelectorAll("ellipse.anIn").forEach(e=>{e.classList.remove("anIn");e.style.stroke=e.style.fill=""});
+      svg.querySelectorAll(".anHi").forEach(e=>e.remove());svg.querySelectorAll(".anIn").forEach(e=>{e.classList.remove("anIn");e.style.stroke=e.style.fill=""});
       const s=selOf(p,pickSel);svg.classList.toggle("anDim",!!s);const lab=a.querySelector(".anSel");
       if(lab){const ed=editP===p.id&&edits.length?`<div class="anEdits">Changed on this page only: ${edits.map(e=>esc(e.was)+" → "+esc(e.to.name)).join(", ")} <button type="button" class="anUndo">Undo all</button></div>`:"";
         lab.innerHTML=(s?`<span>Showing: ${esc(s.what)}</span> ${(typeof pianoSound!=="undefined")?`<button type="button" class="anListen">▶ Listen</button>`:""}`:"")+editBar(p,s)+putBar(p,s)+ed;
@@ -861,10 +893,10 @@ const matrixTag=(()=>{
           edits.push({a:q.a,b:q.b,put:r,was:(r.hands.length>1?"both hands":r.hands[0]==="L"?"left hand":"right hand")+" at "+chordAt(p,q.a),to:{name:lab2}});render()}}
       if(!s)return;
       const ns=editedNotes(p).filter(n=>(s.hand==="B"||(n.left?"L":"R")===s.hand)&&s.places.some(q=>n.t>=q.a-30&&n.t<q.b-30));
-      const heads=[...svg.querySelectorAll("ellipse[data-n]")].map(e=>({e,x:+e.getAttribute("cx"),n:+e.dataset.n}));
+      const heads=[...svg.querySelectorAll("ellipse[data-n],[data-x][data-n]")].map(e=>({e,x:+(e.getAttribute("cx")??e.dataset.x),n:+e.dataset.n}));
       for(const n of ns){const x=sh.at(sh.T(n.t));let best=null;for(const h of heads)if(h.n===n.midi&&Math.abs(h.x-x)<=18&&(!best||Math.abs(h.x-x)<Math.abs(best.x-x)))best=h;
         if(best){const c=n.left?"#4f7ee0":"#d0662a";best.e.classList.add("anIn");best.e.style.stroke=c;if(best.e.getAttribute("fill")!=="#fff")best.e.style.fill=c}}
-      let o="";for(const q of s.places){const x1=sh.at(sh.T(q.a))-10,x2=sh.at(sh.T(q.b))-12;o+=`<rect x="${x1}" y="62" width="${Math.max(8,x2-x1)}" height="136" rx="4" fill="#7393ff" fill-opacity=".13" stroke="#7393ff" stroke-opacity=".6"/>`}
+      let o="";for(const q of s.places){const x1=sh.at(sh.T(q.a))-10,x2=sh.at(sh.T(q.b))-12;o+=`<rect x="${x1}" y="${sh.yTop??62}" width="${Math.max(8,x2-x1)}" height="${(sh.yBot??198)-(sh.yTop??62)}" rx="4" fill="#7393ff" fill-opacity=".13" stroke="#7393ff" stroke-opacity=".6"/>`}
       const g=document.createElementNS("http://www.w3.org/2000/svg","g");g.setAttribute("class","anHi");g.innerHTML=o;svg.insertBefore(g,svg.firstChild)}
     /* chord swap (Carter, 2026-12-16, from the mockup): pick one place (a chip or a chord box), then a new chord. This edits a
        copy of the piece on this page only (nothing saved; the reading under the sheet stays what you played). Each note keeps
