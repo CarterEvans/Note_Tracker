@@ -25,4 +25,15 @@ const bars=(r,beatsPer,n)=>{const out=[];for(let b=0;b<n;b++){const seg=[];for(l
 /* 3: a scale run over a held left-hand note never changes the chord */
 {const ns=[{t:0,midi:43,dur:2000,left:1},...[67,69,71,72,74,76,78,79].map((m,i)=>({t:i*250,midi:m,dur:250,left:0}))];
   const r=R.analyse(ns,{beats:beats(10),bpm:120,sig:"4/4"},null);want("3 one chord under a run",r.chords.map(c=>c.name),["G"])}
+/* 4: Bennie bar 4 (Carter 2026-12-18): the A C E A stab on beat 4 has a left-hand F under it, so it stays Fmaj7 (the bass must be
+   in the chord); the left hand then walks F G up into A = a leading bass line into Am7 */
+{const ns=[{t:0,midi:41,dur:1000,left:1},...[57,60,64,69].flatMap(m=>[0,1500].map(t=>({t,midi:m,dur:250,left:0}))),
+    {t:1500,midi:41,dur:125,left:1},{t:1625,midi:43,dur:375,left:1},{t:2000,midi:45,dur:1000,left:1},...[67,72,76].map(m=>({t:2000,midi:m,dur:500,left:0}))];
+  const r=R.analyse(ns,{beats:beats(8),bpm:120,sig:"4/4"},null);
+  want("4 names",r.chords.map(c=>[c.name,c.t]),[["Fmaj7",0],["Am7",2000]]);
+  want("4 leading bass",r.chords[0].lead,{notes:[41,43],to:"Am7",dir:"up"});
+  want("4 words",r.chords[0].leadWords,"bass walks up F G → A into Am7");
+  /* BACHI saying Am7 over the stab can't win: Am7 has no F */
+  const bp=[{t:0,e:1500,name:"Fmaj7",rootPc:5,bassPc:5,quality:"M7",words:""},{t:1500,e:3000,name:"Am7",rootPc:9,bassPc:9,quality:"m7",words:""}];
+  const b=R.analyse(ns,{beats:beats(8),bpm:120,sig:"4/4"},bp);want("4 BACHI names",b.chords.map(c=>[c.name,c.t]),[["Fmaj7",0],["Am7",2000]])}
 console.log(JSON.stringify({fails}));if(fails.length)process.exitCode=1;
