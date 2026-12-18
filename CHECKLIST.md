@@ -684,3 +684,9 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Pick one chip of a frame, then a chord in "Swap the chord here": that time round moves to the new chord, each note to the nearest key with the same job.
 - [ ] Pieces list: a fast back-and-forth leap reads "Tremolo"; short chromatic notes just before a chord change join the next chord's piece ("with a lead-in").
 - Test: node tests/frames.js · node tests/pieces.js · node tests/figure-list.js
+
+## 87. Written-music caches moved out of browser storage (2026-12-18)
+localStorage was full again (5.06 MB). The two written-music caches, rebuilt from the Music library, now live in IndexedDB ("pianoBig") via `bigStore` in storage-guard.js; they're moved over on first load.
+- [ ] Open the app, play something, pause 8 s: Time & sheet and Analysis show it (saves work again)
+- [ ] Music library pieces still show their figures in Known figures → Discovered
+- [ ] Statistics → Backup now includes the timing log

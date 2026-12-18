@@ -23,7 +23,7 @@ const music=(()=>{
   /* every piece is read for its figures in the background (Carter, 2026-12-08): on load, when a piece is added or removed */
   function autoFigures(){if(!window.matrixTag||!matrixTag.scoreScan)return;matrixTag.scoreScan(library.list(),(d,t)=>{const el=document.getElementById("libFigs");
     if(el)el.textContent=t?(d<t?"🔍 Reading figures in your pieces… "+d+" of "+t:"🔍 Figures read in all "+t+" pieces (see Known figures → Discovered)"):""})}
-  library.ready().then(()=>setTimeout(autoFigures,3000)).catch(()=>{});
+  Promise.all([library.ready(),window.bigStore?bigStore.ready:null]).then(()=>setTimeout(autoFigures,3000)).catch(()=>{});
   $("toLib").onclick=showList;
   $("prFs").onclick=toggleFull;
   let resizeTimer;
