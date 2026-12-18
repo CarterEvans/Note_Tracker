@@ -716,3 +716,7 @@ localStorage was full again (5.06 MB). The two written-music caches, rebuilt fro
 ## 91. Movement inside a chord (2026-12-18)
 - [ ] Bennie bar 11, "Your rule" lane: one G for the whole bar; the card says "Movement inside the chord: bar 11 beat 2: G → Em → G; bar 11 beat 3: G → Em → G".
 - [ ] Hold a G bass, right hand G chord → E minor for one beat → G chord: stays G with the movement listed. Stay on E minor two beats: it changes.
+
+## 92. Line figures (2026-12-18)
+- [ ] ⛶ Analysis on Bennie: "Figures found here" has a **Lines** part (scale runs, melody lines, trills, tremolos, repeated notes, walking bass), each with chips of the chords under it; "RH lines" / "LH lines" lanes under the sheet.
+- [ ] Play C D E F in C, then G A B C: one scale run figure, played 2×. Walk the left hand A B C into a C chord: a "Walking bass" figure.
