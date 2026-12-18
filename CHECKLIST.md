@@ -708,3 +708,7 @@ localStorage was full again (5.06 MB). The two written-music caches, rebuilt fro
 - [ ] Bennie and the Jets, ⛶ Analysis, "Your rule" lane: bar 4 stays Fmaj7 up to bar 5 (the A C E A stab on beat 4 has the left-hand F under it).
 - [ ] Tap that Fmaj7: the card says "bass F" and "Leading bass line: bass walks up F G → A into Am7".
 - [ ] Play C chord with a left-hand C, then walk the bass C D E into an E minor chord: the C chord shows "bass walks up → Em".
+
+## 90. Walking bass doesn't change the chord (2026-12-18)
+- [ ] Bennie bar 12, "Your rule" lane: one Am under the A C E stabs right up to the C in bar 13 (no short Cmaj7 on the B), with "bass walks up → C".
+- [ ] Hold a C chord in the right hand and walk the left hand C D E quickly: stays C. Play C, then B, A, G a bar each: each still counts.

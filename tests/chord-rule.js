@@ -36,4 +36,12 @@ const bars=(r,beatsPer,n)=>{const out=[];for(let b=0;b<n;b++){const seg=[];for(l
   /* BACHI saying Am7 over the stab can't win: Am7 has no F */
   const bp=[{t:0,e:1500,name:"Fmaj7",rootPc:5,bassPc:5,quality:"M7",words:""},{t:1500,e:3000,name:"Am7",rootPc:9,bassPc:9,quality:"m7",words:""}];
   const b=R.analyse(ns,{beats:beats(8),bpm:120,sig:"4/4"},bp);want("4 BACHI names",b.chords.map(c=>[c.name,c.t]),[["Fmaj7",0],["Am7",2000]])}
+/* 5: Bennie bar 12 (Carter 2026-12-18, real notes from the written score): A C E stabs over a left hand walking A B → C.
+   The B is a passing step into the C chord, so the stabs over it stay Am (it used to make a short Cmaj7) */
+{const S="37714:45:429:1 37929:64:214:0 37929:69:214:0 37929:72:214:0 38143:64:214:0 38143:69:214:0 38143:72:214:0 38357:69:429:0 38357:72:429:0 38357:76:429:0 38571:45:429:1 38786:60:429:0 38786:64:429:0 38786:71:429:0 39214:40:214:1 39214:60:857:0 39214:64:857:0 39214:69:857:0 39429:45:429:1 40071:60:214:0 40071:64:214:0 40071:69:214:0 40286:45:214:1 40286:60:214:0 40286:64:214:0 40286:69:214:0 40500:47:643:1 40500:60:214:0 40500:64:214:0 40500:69:214:0 40714:60:214:0 40714:64:214:0 40714:69:214:0 40929:60:214:0 40929:64:214:0 40929:69:214:0 41143:48:429:1 41143:60:214:0 41143:64:214:0 41143:69:214:0 41357:60:214:0 41357:64:214:0 41357:69:214:0 41571:60:214:0 41571:64:214:0 41571:69:214:0 41786:60:214:0 41786:64:214:0 41786:71:214:0 42000:36:429:1 42000:48:429:1 42000:55:857:0 42000:60:857:0 42000:64:857:0";
+  const ns=S.split(" ").map(x=>{const[t,m,d,l]=x.split(":").map(Number);return{t,midi:m,dur:d,left:l}});
+  const time={beats:Array.from({length:12},(_,i)=>36857+i*857),bpm:70,sig:"4/4"};
+  const bp=[{t:36857,e:41143,name:"Am",rootPc:9,bassPc:9,quality:"m",words:""},{t:41143,e:44143,name:"C",rootPc:0,bassPc:0,quality:"M",words:""}];
+  const r=R.analyse(ns,time,bp);want("5 names",r.chords.map(c=>[c.name,c.t]),[["Am",37714],["C",41143]]);
+  want("5 walking bass into C",r.chords[0].leadWords,"bass walks up A B → C into C")}
 console.log(JSON.stringify({fails}));if(fails.length)process.exitCode=1;

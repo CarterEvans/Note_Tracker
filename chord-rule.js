@@ -10,7 +10,7 @@
    Trial on 54 DCML Mozart movements (same root as the experts per 8th note): 62.9% (today's chord-read 60.4%);
    Minuet in G bars 1–8: G G C G Am G G G. Script: project files figures/chord-models/. */
 (function(){
-  const V=2;
+  const V=3;
   const O0={held:0.9,minPcs:3,dyad:true,lhHeld:1,arpMin:3,leap:3,wSet:3,wOther:1,miss:1,absent:0.4,sev:0.1};
   const TYPES=[["",[0,4,7]],["m",[0,3,7]],["°",[0,3,6]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["°7",[0,3,6,9]]];
   const SHARP=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
@@ -37,7 +37,10 @@
       for(const e of single){const pv=run[run.length-1];if(pv&&Math.abs(e.ns[0].midi-pv.ns[0].midi)>=O.leap&&e.t-pv.t<=2*Q&&ev.indexOf(e)===ev.indexOf(pv)+1)run.push(e);else{flush();run=[e]}}
       flush()}
     starts.sort((a,b)=>a.t-b.t);
-    const pts=[];for(const s of starts){const p=pts[pts.length-1];if(p&&s.t-p.t<Q/2){p.ns.push(...s.ns);p.kinds.add(s.k)}else pts.push({t:s.t,ns:[...s.ns],kinds:new Set([s.k])})}
+    /* starts within an 8th join the one before only when struck together or when they're another kind of start (a held bass
+       note just before an arpeggio); 16th-note stabs each start their own stretch (2026-12-18: the chord after a run of stabs
+       used to start a 16th early) */
+    const pts=[];for(const s of starts){const p=pts[pts.length-1];if(p&&(s.t-p.t<40||s.t-p.t<Q/2&&!p.kinds.has(s.k))){p.ns.push(...s.ns);p.kinds.add(s.k)}else pts.push({t:s.t,ns:[...s.ns],kinds:new Set([s.k])})}
     if(!ns.length)return[];if(!pts.length||pts[0].t>ns[0].t)pts.unshift({t:ns[0].t,ns:[],kinds:new Set()});
     const end=Math.max(...ns.map(n=>n.t+n.dur));
     /* 2026-12-18 (Carter, Bennie bar 4): notes either hand strikes with the chord-setting notes join them, and the lowest is the bass */
@@ -61,10 +64,19 @@
       const dir=st(bl[bl.length-1].midi,to);if(!dir)continue;let k=bl.length-1;while(k>0&&st(bl[k-1].midi,bl[k].midi)===dir)k--;
       const run=bl.slice(k);if(run.length<2)continue;
       c.lead={notes:run.map(x=>x.midi),to:nx.name,dir:dir>0?"up":"down"};c.leadWords="bass walks "+c.lead.dir+" "+run.map(x=>NAME[x.midi%12]).join(" ")+" → "+NAME[to%12]+" into "+nx.name}}
+  /* Walking bass (Carter 2026-12-18, Bennie bar 12: A B → C under the same A C E stabs): inside a stepwise bass run
+     (3+ bass notes, each 1-2 semitones on in one direction, each within a beat of the next), the notes between the first and
+     the last are passing steps: they aren't the bass, don't name the chord and don't start one. Only short ones (under a
+     beat), so a slow stepwise bass line of real chord changes still counts. */
+  function markPassing(ns){const L=ns.filter(n=>n.left===1),src=L.length?L:ns,on=[];
+    for(const n of src){const o=on[on.length-1];if(o&&n.t-o.t<40){if(n.midi<o.n.midi)o.n=n}else on.push({t:n.t,n})}
+    const st=(x,y)=>{const d=y.n.midi-x.n.midi;return Math.abs(d)>=1&&Math.abs(d)<=2&&y.t-x.t<=500?Math.sign(d):0};
+    for(let i=1;i+1<on.length;i++){const a=st(on[i-1],on[i]),b=st(on[i],on[i+1]);if(a&&a===b&&on[i].n.dur<500)on[i].n.pass=1}}
   /* notes: [{t,midi,dur,left}] in ms; time: the time analysis; bachiChords: BACHI's chords (ms) or null */
   function analyse(notes,time,bachiChords,opt){const O={...O0,...(opt||{})},c=clock(time),sig=(time&&time.sig)||"4/4",[nu,de]=sig.split("/").map(Number),barQ=nu*4/(de||4)||4;
-    const ns=(notes||[]).filter(n=>n&&n.midi!=null&&n.dur>0).map(n=>{const a=c.toQ(n.t)*500,b=c.toQ(n.t+n.dur)*500;return{t:a,dur:Math.max(1,b-a),midi:n.midi,left:n.left===1||n.left===true?1:0,src:n}}).sort((a,b)=>a.t-b.t||a.midi-b.midi);
-    if(ns.length<2)return{v:V,chords:[],named:"none"};
+    const ns0=(notes||[]).filter(n=>n&&n.midi!=null&&n.dur>0).map(n=>{const a=c.toQ(n.t)*500,b=c.toQ(n.t+n.dur)*500;return{t:a,dur:Math.max(1,b-a),midi:n.midi,left:n.left===1||n.left===true?1:0,src:n}}).sort((a,b)=>a.t-b.t||a.midi-b.midi);
+    if(ns0.length<2)return{v:V,chords:[],named:"none"};
+    markPassing(ns0);const all=ns0,ns=ns0.filter(n=>!n.pass);
     const bq=bachiChords&&bachiChords.length?bachiChords.map(x=>({...x,a:c.toQ(x.t)*500,b:c.toQ(x.e)*500})):null,out=[];
     for(const s of stretches(ns,barQ,O)){let nm=null;
       /* BACHI's chord covering most of the stretch; G and G/B count as one chord (the bigger part gives the name);
@@ -78,6 +90,6 @@
       const last=out[out.length-1],t=Math.round(c.toMs(s.t/500)),e=Math.round(c.toMs(s.e/500));
       if(last&&last.name===nm.name){last.e=e;last.qb=s.e;continue}
       out.push({t,e,qa:s.t,qb:s.e,name:nm.name,rootPc:nm.rootPc,words:nm.words||"",src:nm.src,why:s.kind,setBy:s.set.map(n=>n.midi),bass:s.bass?s.bass.midi:null})}
-    leads(ns,out);for(const x of out){delete x.qa;delete x.qb}
+    leads(all,out);for(const x of out){delete x.qa;delete x.qb}
     return{v:V,chords:out.filter(x=>x.e>x.t),named:bq?"bachi":"template"}}
   window.chordRule={V,analyse,stretches,O:O0,QIV}})();
