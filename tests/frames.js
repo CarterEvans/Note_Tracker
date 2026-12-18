@@ -45,4 +45,17 @@ function carter(upper){const ns=[];let t=0;
   const blk=frameFind.build(f,0,{slots:[null,{kind:"block",set:{bottom:"3",size:3}}]},env).ns;ok("block chord, 1st inversion",blk.length===5&&blk.slice(2).every(n=>n.t===blk[2].t)&&blk[2].midi%12===4,blk.map(n=>n.midi));
   const sw=frameFind.build(f,0,{chords:{0:"Am"}},env).ns;ok("swap to Am: nearest keys",sw.map(n=>n.midi).join()==="45,57,64,69,72",sw.map(n=>n.midi));
   const none=frameFind.build(f,0,{slots:[null,{kind:"none"}]},env).ns;ok("rest empties the slot",none.length===2,none.map(n=>n.midi))}
+/* BAR FRAMES (Carter 2026-12-18): Bennie's right hand, 6 stabs + octave fill, then 8 stabs, twice: one 2-bar frame ×4;
+   beats 7–8 hold the fill in bars 1–2 and stabs in bars 3–4 (two fillings of the same slots) */
+{const ns=[],G=[59,62,66,71],F=[57,60,64,69],Q=500,st=(b,ch)=>{ch.forEach(m=>ns.push(N(b*Q,m,Q*.45,0)))};
+  for(const o of[0,16]){[0,1,2,3,4,5].forEach(b=>st(o+b,G));[[6,76],[6.5,74],[7,71],[7.5,72]].forEach(([b,m])=>ns.push(N((o+b)*Q,m,200,0),N((o+b)*Q,m+12,200,0)));
+    [8,9,10,11,12,13,14,15].forEach(b=>st(o+b,F));for(let b=0;b<16;b++)ns.push(N((o+b)*Q,b<8?43:41,Q*.45,1))}
+  const{pc,tm,h}=run(ns),B=frameFind.analyseBars(pc,tm),R=B.list.filter(f=>f.hand==="R");
+  ok("one 2-bar frame ×4",R.length===1&&R[0].bars===2&&R[0].cycles.length===4,R.map(f=>f.name+" ×"+f.cycles.length));
+  const f=R[0];ok("beat 7 holds the octave fill twice and a stab twice",f&&f.slots[6].fill.length===2&&f.slots[6].fill.every(x=>x.n===2),f&&f.slots[6].fill);
+  const env={pieces:pc.R.slice().sort((a,b)=>a.t-b.t),notes:ns,time:tm,chords:h.chords};
+  const sw=frameFind.buildBars(f,1,{slots:Object.assign(Array(8).fill(null),{6:{swap:{k:0,q:6}},7:{swap:{k:0,q:7}}})},env).ns;
+  const fill=sw.filter(n=>n.t>=(8+6)*500-30&&n.t<(8+8)*500);ok("the fill swapped into bars 3–4, moved onto F",fill.length===8&&fill.every(n=>n.midi%12!==11),fill.map(n=>n.midi));
+  const ee=frameFind.buildBars(f,0,{rhy:["ee"]},env).ns.filter(n=>n.t<500-30);ok("beat 1 as 2 8ths: the chord twice",ee.length===8&&new Set(ee.map(n=>n.t)).size===2&&Math.max(...ee.map(n=>n.t))===250,ee.map(n=>n.t));
+  const rest=frameFind.buildBars(f,0,{slots:[{kind:"none"}]},env).ns;ok("rest empties beat 1",!rest.some(n=>n.t<450),rest.slice(0,3).map(n=>n.t))}
 console.log(JSON.stringify({fails},null,1));process.exit(fails.length?1:0);
