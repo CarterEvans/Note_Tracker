@@ -696,3 +696,10 @@ localStorage was full again (5.06 MB). The two written-music caches, rebuilt fro
 - [ ] Its card has a "rhythms" line listing each rhythm with a count.
 - [ ] Arpeggios, scale runs and melodies still need the same rhythm to be one figure.
 - Test: node tests/figures.js
+
+## 88. Chord figures: everything one hand plays during one chord (2026-12-18)
+- [ ] Open ⛶ Analysis on any piece: "Figures found here" has a "Per chord" part. Each row is what one hand played during one chord of your rule ("Your rule" lane), even if played only once.
+- [ ] The same shape and rhythm over other chords is one row, "played N×", with a chip per chord. A chord struck in any rhythm says "any rhythm".
+- [ ] Under the sheet, "RH per chord" and "LH per chord" lanes show a box per chord.
+- [ ] A run or fill that never repeats is still there, as its chord's figure (played 1×).
+- Test: node tests/figure-list.js

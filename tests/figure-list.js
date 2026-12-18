@@ -14,7 +14,7 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,i)=>{if(!c)fails.push(
     [b+7,b+12,b+16].forEach((m,k)=>ns.push({t:B+t+Q*(k+1),midi:m,dur:Q-20,v:64,left:1}));t+=4*Q}
   ns.sort((a,b)=>a.t-b.t);T.hear(ns,{src:"free",bpm:120});T.end();document.getElementById("anaTab").click();
   const a=document.getElementById("fpAna"),list=a.querySelector(".anList");ok("list beside the sheet",list&&a.querySelector(".anWrap .anSheet svg"));
-  const rows=[...a.querySelectorAll(".anRow")].filter(r=>!/^F\d/.test(r.dataset.sel)),kinds=rows.map(r=>r.querySelector(".anRk").textContent);
+  const rows=[...a.querySelectorAll(".anRow")].filter(r=>!/^[FP]\d/.test(r.dataset.sel)),kinds=rows.map(r=>r.querySelector(".anRk").textContent);
   ok("two-hand figure first, its one-hand figures nested under it",kinds.join("|")==="Whole piece|Two-hand figure|Right-hand figure|Left-hand figure",kinds);
   ok("nested rows indented",rows[2].style.marginLeft==="16px"&&rows[1].style.marginLeft==="0px");
   ok("two-hand name joins its parts",/\+/.test(rows[1].querySelector("b").textContent),rows[1].textContent);
@@ -55,6 +55,12 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,i)=>{if(!c)fails.push(
   const S2=a.querySelector(".anPS"),o2=[...S2.options].find(o=>o.value==="rest");a.querySelector('.anPH[data-h="R"]').click();S2.value="rest";S2.dispatchEvent(new Event("change"));
   ok("rest empties the right hand there",![...a.querySelectorAll(".anSheet svg ellipse.anIn")].some(e=>+e.dataset.n>=60));
   a.querySelector(".anUndo").click();
+  /* chord figures (recognition order step 3, 2026-12-18): per chord, each hand's notes are a figure, even once */
+  {const rows=[...a.querySelectorAll('.anRow')].filter(r=>/^P\d/.test(r.dataset.sel)),lhr=rows.find(r=>/left hand/.test(r.textContent));
+    ok("Per chord list with a left-hand chord figure (6×; the two C bars in a row are one chord)",lhr&&/played 6×/.test(lhr.textContent)&&/Octave/.test(lhr.textContent),rows.map(r=>r.textContent));
+    ok("right-hand chord figures listed too",rows.some(r=>/right hand/.test(r.textContent)));
+    ok("lanes per chord under the sheet",/LH per chord/.test(a.querySelector(".anSheet svg").textContent));
+    if(lhr){lhr.click();const sv=a.querySelector(".anSheet svg");ok("click lights the left hand's notes",sv.classList.contains("anDim")&&sv.querySelectorAll("ellipse.anIn").length>=30,sv.querySelectorAll("ellipse.anIn").length);a.querySelector('.anRow[data-sel="all"]').click()}}
   /* frames (Carter 2026-12-18): a whole repeating figure of 1+ bars; each beat is a slot; any part can be swapped in and
      each beat can take another rhythm, every time round, on this page only */
   const fr=[...a.querySelectorAll(".anRow")].find(r=>/^F\d/.test(r.dataset.sel)&&/left hand/.test(r.textContent));
