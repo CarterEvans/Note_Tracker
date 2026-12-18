@@ -850,7 +850,8 @@ const matrixTag=(()=>{
         osmd.zoom=1;osmd.render();
         const score=parseScore(lib.xml),view={osmd,score,holder},u=10*osmd.zoom,bars=buildTimeline(score,{repeats:false}).bars,q=60000/p.bpm,osvg=holder.querySelector("svg");
         if(!osvg||!bars.length)throw Error("no score drawn");
-        const raw=at=>{let b=bars[0];for(const x of bars){if(x.at<=at+1e-6)b=x;else break}const x=sheetX(view,b.i,Math.min(at-b.at,b.written));return x==null?null:x*u};
+        /* times arrive in whole ms, so beat 1 of a bar can come out a hair early (7.99996) and land at the end of the bar before; snap to a 96th of a beat */
+        const raw=at=>{at=Math.round(at*96)/96;let b=bars[0];for(const x of bars){if(x.at<=at+1e-6)b=x;else break}const x=sheetX(view,b.i,Math.min(at-b.at,b.written));return x==null?null:x*u};
         /* room on the left for the lane names */
         const off=Math.max(0,110-(raw(0)||0)),xAt=ms=>{const v=raw(ms/q);return v==null?0:v+off};
         const ML=osmd.GraphicSheet.MeasureList;
