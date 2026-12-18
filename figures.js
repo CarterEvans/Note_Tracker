@@ -24,9 +24,12 @@ const figures=(()=>{
      hand are one event), so figures that the hand split breaks up are still found. It runs beside the per-hand search, which
      is unchanged; only figures that use notes from both hands are kept ("B"); the one-hand figures inside them stay listed
      and become its parts. 0 = off. */
-  const P_READ=["semi","step","slot","deg","contour"],R_READ=["dur","place","lss"];
-  const SPEC={semi:5,step:4,slot:3,deg:2,contour:1,dur:3,place:2,lss:1};
-  const P_NAME={semi:"semitones",step:"scale steps",slot:"chord slots",deg:"scale degrees",contour:"contour"},R_NAME={dur:"note values",place:"place in the beat",lss:"longer/shorter"};
+  const P_READ=["semi","step","slot","deg","contour"],R_READ=["dur","place","lss","any"];
+  /* "any" (Carter, 2026-12-18): the same chord struck again and again in different rhythms is ONE figure; its rhythms are kept
+     as a list under it. Only keys struck together take part (a single note is no symbol in this reading), so arpeggios, runs
+     and melody still need their rhythm to match. */
+  const SPEC={semi:5,step:4,slot:3,deg:2,contour:1,dur:3,place:2,lss:1,any:0};
+  const P_NAME={semi:"semitones",step:"scale steps",slot:"chord slots",deg:"scale degrees",contour:"contour"},R_NAME={dur:"note values",place:"place in the beat",lss:"longer/shorter",any:"any rhythm (chords)"};
   const VALS=[[4,"w"],[3,"h."],[2,"h"],[1.5,"q."],[1,"q"],[.75,"e."],[2/3,"q3"],[.5,"e"],[1/3,"e3"],[.25,"s"]];
   const valOf=b=>{const[v,n]=VALS.reduce((a,x)=>Math.abs(x[0]-b)<Math.abs(a[0]-b)?x:a);return Math.abs(v-b)<=Math.max(.08,v*.2)?n:"~"};
   const SIX=[[0,"1"],[.25,"e"],[.5,"&"],[.75,"a"]],TRI=[[0,"1"],[1/3,"la"],[2/3,"li"]];
@@ -75,7 +78,7 @@ const figures=(()=>{
     return E}
   /* the symbols the search runs on: one pitch reading + one rhythm reading + notes struck together */
   const combos=()=>P_READ.flatMap(p=>R_READ.map(r=>p+"|"+r));
-  const tokens=(E,combo)=>{const[p,r]=combo.split("|");return E.map(e=>e.read.P[p]==null?null:e.read.P[p]+"|"+e.read.R[r]+"|"+e.size)};
+  const tokens=(E,combo)=>{const[p,r]=combo.split("|");return E.map(e=>e.read.P[p]==null||r==="any"&&e.size<2?null:e.read.P[p]+"|"+(r==="any"?"*":e.read.R[r])+"|"+e.size)};
   /* every hand's symbols for every combo (also used offline to build the background tables) */
   function tokensOf(input,opt={}){const notes=(input||[]).filter(n=>n&&n.midi!=null);if(!notes.length)return null;const ctx=context(notes,opt),out={};
     const ev={};for(const h of[0,1]){const E=eventsOf(notes,h,ctx);ev[h?"L":"R"]=E;out[h?"L":"R"]=Object.fromEntries(combos().map(c=>[c,tokens(E,c)]))}
@@ -141,7 +144,8 @@ const figures=(()=>{
           const cover=runs.reduce((s,r)=>s+r.e-r.s+1,0);
           /* is it a known figure (the cell's notes, either the exact intervals or the chord slots around its cycle)? */
           const r0=runs[0],ev=E.slice(r0.s,r0.s+cell.length);const known=KF&&KF.matchCell?KF.matchCell(cellOf(ev),h):null;
-          let chance=null;if(!known){const N=Math.max(1,n-cell.length+1),q=chanceOf(cell,T,BG&&BG.t&&BG.t[h+":"+combo]),exp=N*q;
+          /* a chord struck again in any rhythm is plain repetition, not a chance pattern: no chance test */
+          let chance=null;if(!known&&rr!=="any"){const N=Math.max(1,n-cell.length+1),q=chanceOf(cell,T,BG&&BG.t&&BG.t[h+":"+combo]),exp=N*q;
             chance={expected:Math.round(exp*1000)/1000,p:tail(N,q,cycles)};if(!(cycles>=SET.CHANCE_X*exp&&chance.p<SET.CHANCE_P))continue}
           C.push({h,combo,pr,rr,cell,runs,cycles,cover,known,chance,T})}}
       /* labelling: the figure covering more notes wins overlapping notes; then a known figure; then the most specific reading */
@@ -197,6 +201,9 @@ const figures=(()=>{
     f.cellCode=cellOf(ev);f.from=E[f.runs[0].s].t;const lastR=f.runs[f.runs.length-1];f.to=E[lastR.e].t+Math.max(E[lastR.e].dur,1);
     f.cyc={from:ev[0].t,to:(E[j+p]||ev[ev.length-1]).t+(E[j+p]?0:Math.max(ev[ev.length-1].dur,1))};
     f.repeats=Math.round(f.runs.reduce((s,r)=>s+(r.e-r.s+1)/p,0)*10)/10;
+    /* chords in any rhythm: each cycle's rhythm, counted */
+    if(f.rr==="any"){const m=new Map();for(const r of f.runs)for(let i=r.s;i+p-1<=r.e;i+=p){const k=E.slice(i,i+p).map(e=>e.val).join(" ");m.set(k,(m.get(k)||0)+1)}
+      f.rhythms=[...m].map(([r,n])=>({r,n,words:rhythmWords(r)})).sort((a,b)=>b.n-a.n)}
     const segE=f.runs.flatMap(r=>E.slice(r.s,r.e+1));f.odd=f.runs.flatMap(r=>r.odd.map(i=>E[i].t));
     f.span=Math.max(...segE.flatMap(e=>e.ms))-Math.min(...segE.flatMap(e=>e.ms));
     f.form=formOf(ev);f.name=nameOf(ev,segE);
@@ -362,7 +369,7 @@ const figures=(()=>{
   /* one run of a figure, in the shape the older lists read (from, to, cell, repeats, view) */
   function stretchOf(f,r,E){return{from:E[r.s].t,to:E[r.e].t+Math.max(E[r.e].dur,1),fig:f.id,name:f.name||undefined,family:familyOf({name:f.name,form:f.form,cell:f.cellCode,known:f.known}).label,cell:{chrom:f.cellCode.chrom,start:f.cellCode.start,slots:f.cellCode.slots,rhythm:f.cellCode.rhythm,rootOff:f.cellCode.rootOff},
     repeats:Math.round((r.e-r.s+1)/f.cell.length*10)/10,span:f.span,view:f.pr,rhythmView:f.rr,form:f.form,odd:r.odd.map(i=>E[i].t),known:f.known?f.known.id:undefined,tex:{layer:"",motion:[]}}}
-  const slimFig=f=>({id:f.id,hand:f.h,read:f.pr+"|"+f.rr,cell:f.cellCode,form:f.form,name:f.name||undefined,family:familyOf({name:f.name,form:f.form,cell:f.cellCode,known:f.known}).label,repeats:f.repeats,cycles:f.cycles,span:f.span,from:f.from,to:f.to,cyc:f.cyc,
+  const slimFig=f=>({rhythms:f.rhythms||undefined,id:f.id,hand:f.h,read:f.pr+"|"+f.rr,cell:f.cellCode,form:f.form,name:f.name||undefined,family:familyOf({name:f.name,form:f.form,cell:f.cellCode,known:f.known}).label,repeats:f.repeats,cycles:f.cycles,span:f.span,from:f.from,to:f.to,cyc:f.cyc,
     runs:f.runs.map(r=>[r.s,r.e]),odd:f.odd,parts:f.parts,layers:f.layers,over:f.over,chordsUnder:f.chordsUnder,changesUnder:f.changesUnder,known:f.known?{id:f.known.id,name:f.known.name}:null,chance:f.chance});
   /* ---------------- words ---------------- */
   const figText=x=>familyOf(x).label+" · "+x.form+" · "+(x.cell.rhythm||"").replace(/\/\d+/g,"")+" · ×"+x.repeats;
@@ -371,7 +378,7 @@ const figures=(()=>{
   const text=f=>{if(!f)return"";const F=f.figures||[];return["R","L","B"].map(h=>{const s=F.filter(x=>x.hand===h);return s.length?(h==="R"?"RH":h==="L"?"LH":"Both hands")+": "+s.slice(0,3).map(x=>x.form+" ×"+x.repeats).join(" → ")+(s.length>3?" …":""):""}).filter(Boolean).join(" · ")};
   /* what is kept with the piece */
   /* FV: how figures are worded; a piece kept with older words is read again when opened (1 = inversion versions, 2 = rolled chords + chords under the sustain pedal, 2026-12-09) */
-  const FV=4;/* 3: new roll rule (2026-12-15); 4: both-hands search (2026-12-16) */
+  const FV=5;/* 5: chords in any rhythm (2026-12-18) */ /* 3: new roll rule (2026-12-15); 4: both-hands search (2026-12-16) */
   const store=f=>f?{v:2,fv:FV,figs:f.figures,links:f.links,bg:f.background,R:(f.hands.R.stretches||[]),L:(f.hands.L.stretches||[]),B:(f.hands.B&&f.hands.B.stretches||[])}:null;
   return{FV,analyse,familyOf,nameWords,shapeWords,NAMES,tree,treePaths,deliveryOf,rhythmWords,voicingWords,arpWords,versionsOf,typeWords,tokensOf,text,figText,stretchText,layerText,store,SET,slotOf,repeats,periodOf,runsOf,tail,chanceOf,LAYERS,P_NAME,R_NAME};
 })();

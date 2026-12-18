@@ -51,5 +51,10 @@ const r=await p.evaluate(carter=>{const fails=[],want=(n,got,exp)=>{if(JSON.stri
     for(let bar=0;bar<4;bar++){const c=bar%2?[47,55,50,55]:[48,55,52,55];const ns=[];for(let k=0;k<8;k++)ns.push({t:B+t+k*250,midi:c[k%4],left:1,dur:240,v:60});T.hear(ns,{src:"free",bpm:120});t+=2000}
     T.end();ok("Figures line",/Figures \(whole piece\)/.test(document.querySelector("#mxRead .fg")?.textContent||""),document.querySelector("#mxRead .fg")?.textContent);
     const ps=T.passages()[0];ok("kept with the piece",ps.figures&&ps.figures.v===2&&ps.figures.figs.length>=1&&ps.figures.L.length>=1,ps.figures);T.reset()}
+  /* Carter 2026-12-18: the same Em chord in the left hand in many rhythms is ONE figure, its rhythms listed */
+  {const ns=[],on=[0,375,500,750,1000,1500,1625,1750,2000,2250,2500,3000,3375,3500,3750];on.forEach((t,i)=>[40,43,47].forEach(m=>ns.push(N(t,m,(on[i+1]||4000)-t-20,1))));
+    ns.push(N(0,76,3900,0));const{f}=go(ns.sort((a,b)=>a.t-b.t),tm(16),4);const L=f.hands.L.figures;
+    const any=L.find(x=>x.rr==="any");ok("same chord, any rhythm: one figure over every strike",any&&any.runs.reduce((s,r)=>s+r.e-r.s+1,0)===on.length,L.map(x=>x.combo+" "+x.runs.map(r=>r.s+"-"+r.e)));
+    ok("its rhythms are listed",any&&any.rhythms&&any.rhythms.length>=2,any&&any.rhythms)}
   return{fails}},carter);
 console.log(JSON.stringify(r,null,1));if(errs.length)console.log("page errors:",errs);await b.close();process.exit(r.fails.length||errs.length?1:0)})();

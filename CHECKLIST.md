@@ -690,3 +690,9 @@ localStorage was full again (5.06 MB). The two written-music caches, rebuilt fro
 - [ ] Open the app, play something, pause 8 s: Time & sheet and Analysis show it (saves work again)
 - [ ] Music library pieces still show their figures in Known figures → Discovered
 - [ ] Statistics → Backup now includes the timing log
+
+## 87. Same chord in any rhythm = one figure (2026-12-18)
+- [ ] Play one chord in the left hand many times in different rhythms (dotted, tied, 16ths, 8ths). Pause, open ⛶ Analysis: the left-hand lane shows ONE figure over all of it, not many ×1 boxes.
+- [ ] Its card has a "rhythms" line listing each rhythm with a count.
+- [ ] Arpeggios, scale runs and melodies still need the same rhythm to be one figure.
+- Test: node tests/figures.js
