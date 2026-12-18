@@ -10,7 +10,7 @@
    Trial on 54 DCML Mozart movements (same root as the experts per 8th note): 62.9% (today's chord-read 60.4%);
    Minuet in G bars 1–8: G G C G Am G G G. Script: project files figures/chord-models/. */
 (function(){
-  const V=3;
+  const V=4;
   const O0={held:0.9,minPcs:3,dyad:true,lhHeld:1,arpMin:3,leap:3,wSet:3,wOther:1,miss:1,absent:0.4,sev:0.1};
   const TYPES=[["",[0,4,7]],["m",[0,3,7]],["°",[0,3,6]],["7",[0,4,7,10]],["maj7",[0,4,7,11]],["m7",[0,3,7,10]],["m7♭5",[0,3,6,10]],["°7",[0,3,6,9]]];
   const SHARP=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
@@ -44,9 +44,10 @@
     if(!ns.length)return[];if(!pts.length||pts[0].t>ns[0].t)pts.unshift({t:ns[0].t,ns:[],kinds:new Set()});
     const end=Math.max(...ns.map(n=>n.t+n.dur));
     /* passing bass steps (markPassing) sit in the event list so they still break an arpeggio, but never start or set a chord */
-    /* 2026-12-18 (Carter, Bennie bar 4): notes either hand strikes with the chord-setting notes join them, and the lowest is the bass */
+    /* 2026-12-18 (Carter, Bennie bar 4): notes either hand strikes with the chord-setting notes join them, and the lowest struck
+       at the start is the bass (an arpeggio's later notes aren't; Bennie bar 11's left hand G E A used to give an E bass) */
     for(const p of pts)if(p.ns.length){const t0=Math.min(...p.ns.map(n=>n.t));for(const n of ns)if(!n.pass&&Math.abs(n.t-t0)<40&&!p.ns.includes(n))p.ns.push(n)}
-    return pts.map((p,i)=>({t:p.t,e:i+1<pts.length?pts[i+1].t:end,set:p.ns,bass:p.ns.length?p.ns.reduce((m,n)=>n.midi<m.midi?n:m):null,kind:[...p.kinds].map(k=>KIND[k]).join(" + ")||"start"}))}
+    return pts.map((p,i)=>({t:p.t,e:i+1<pts.length?pts[i+1].t:end,set:p.ns,bass:p.ns.length?(t0=>p.ns.filter(n=>n.t-t0<40).reduce((m,n)=>n.midi<m.midi?n:m))(Math.min(...p.ns.map(n=>n.t))):null,kind:[...p.kinds].map(k=>KIND[k]).join(" + ")||"start"}))}
   /* template name for one stretch (used until BACHI has run) */
   function template(ns,s,O){const w=new Array(12).fill(0),set=new Set(s.set);
     for(const n of ns){const ov=Math.min(s.e,n.t+n.dur)-Math.max(s.t,n.t);if(ov>0)w[n.midi%12]+=ov*(set.has(n)?O.wSet:O.wOther)}
@@ -54,7 +55,7 @@
     const bpc=s.bass?s.bass.midi%12:null;
     for(let r=0;r<12;r++)TYPES.forEach(([nm,iv],ti)=>{const T=new Set(iv.map(x=>(r+x)%12));if(bpc!=null&&!T.has(bpc))return;let sc=0;for(let pc=0;pc<12;pc++)sc+=T.has(pc)?w[pc]:-O.miss*w[pc];
       for(const x of iv)if(!w[(r+x)%12])sc-=O.absent*mx;if(!w[r])sc-=mx;if(low&&low.midi%12===r)sc+=0.05*mx;if(ti>=3)sc-=O.sev*mx;if(!best||sc>best.sc)best={sc,r,nm}});
-    return{rootPc:best.r,name:SHARP[best.r]+best.nm,src:"template"}}
+    return{rootPc:best.r,name:SHARP[best.r]+best.nm,src:"template",pcs:TYPES.find(x=>x[0]===best.nm)[1].map(x=>(best.r+x)%12)}}
   /* Leading bass line (Carter 2026-12-18, Bennie bar 4: F G → A): at the end of a chord the bass moves by steps
      (1-2 semitones, one direction, 2+ bass notes) and the next step lands on the next chord's bass → chord.lead */
   const NAME=["C","C♯","D","E♭","E","F","F♯","G","A♭","A","B♭","B"];
@@ -78,19 +79,42 @@
     const ns0=(notes||[]).filter(n=>n&&n.midi!=null&&n.dur>0).map(n=>{const a=c.toQ(n.t)*500,b=c.toQ(n.t+n.dur)*500;return{t:a,dur:Math.max(1,b-a),midi:n.midi,left:n.left===1||n.left===true?1:0,src:n}}).sort((a,b)=>a.t-b.t||a.midi-b.midi);
     if(ns0.length<2)return{v:V,chords:[],named:"none"};
     markPassing(ns0);const all=ns0,ns=ns0.filter(n=>!n.pass);
-    const bq=bachiChords&&bachiChords.length?bachiChords.map(x=>({...x,a:c.toQ(x.t)*500,b:c.toQ(x.e)*500})):null,out=[];
+    const bq=bachiChords&&bachiChords.length?bachiChords.map(x=>({...x,a:c.toQ(x.t)*500,b:c.toQ(x.e)*500})):null,out=[],raw=[];
     for(const s of stretches(all,barQ,O)){let nm=null;
       /* BACHI's chord covering most of the stretch; G and G/B count as one chord (the bigger part gives the name);
          a tie keeps the chord that was already sounding (the rule: the chord carries on) */
-      if(bq){const ov={},prev=out[out.length-1],key=d=>d.rootPc;
+      if(bq){const ov={},prev=raw.length?raw[raw.length-1].nm:null,key=d=>d.rootPc;
         const bpc=s.bass?s.bass.midi%12:null;
         for(const d of bq){if(bpc!=null&&!hasPc(d,bpc))continue;const o=Math.min(s.e,d.b)-Math.max(s.t,d.a);if(o<=0)continue;const g=ov[key(d)]=ov[key(d)]||{o:0,by:{}};g.o+=o;(g.by[d.name]=g.by[d.name]||{o:0,d}).o+=o}
         const top=Object.values(ov).sort((x,y)=>y.o-x.o||(prev&&Object.keys(y.by).includes(prev.name))-(prev&&Object.keys(x.by).includes(prev.name)))[0];
-        if(top){const d=(prev&&top.by[prev.name]||Object.values(top.by).sort((x,y)=>y.o-x.o)[0]).d;nm={rootPc:d.rootPc,name:d.name,words:d.words,src:"bachi"}}}
+        if(top){const d=(prev&&top.by[prev.name]||Object.values(top.by).sort((x,y)=>y.o-x.o)[0]).d;nm={rootPc:d.rootPc,name:d.name,words:d.words,src:"bachi",pcs:QIV[d.quality]?QIV[d.quality].map(x=>(d.rootPc+x)%12):null}}}
       if(!nm)nm=template(ns,s,O);
-      const last=out[out.length-1],t=Math.round(c.toMs(s.t/500)),e=Math.round(c.toMs(s.e/500));
-      if(last&&last.name===nm.name){last.e=e;last.qb=s.e;continue}
-      out.push({t,e,qa:s.t,qb:s.e,name:nm.name,rootPc:nm.rootPc,words:nm.words||"",src:nm.src,why:s.kind,setBy:s.set.map(n=>n.midi),bass:s.bass?s.bass.midi:null})}
+      /* what the chord-setting notes on their own sound like (for movement inside a chord) */
+      const heard=s.set.length>=2?template(s.set,s,O):null;
+      raw.push({s,nm,heard:heard&&heard.name})}
+    /* Harmonic movement inside a chord (Carter 2026-12-18, Bennie bar 11: the right hand goes G → Em → G over a G-chord bass):
+       a chord lasting a beat or less, with the same chord on both sides and its bass (if any) a note of that chord, doesn't
+       change the chord; it is kept as movement on that chord. Same when the name already carries on but the struck notes
+       on their own sound like another chord for a beat or less and then go back. */
+    const okBass=(r,x)=>!r.s.bass||!x.pcs||x.pcs.includes(r.s.bass.midi%12);
+    const base=n=>n.replace(/maj7|m7♭5|m7|°7|7/,"");
+    const runs=key=>{const R=[];for(let i=0;i<raw.length;){let j=i;while(j+1<raw.length&&key(raw[j+1])===key(raw[i]))j++;R.push([i,j]);i=j+1}return R};
+    /* a short run of stretches named Y between stretches named X → X, with movement Y */
+    for(const[i,j]of runs(r=>r.nm.name)){if(i===0||j+1>=raw.length)continue;const a=raw[i-1],b=raw[j+1],Y=raw[i].nm.name;
+      if(a.nm.name!==b.nm.name||raw[j].s.e-raw[i].s.t>500||!raw.slice(i,j+1).every(r=>okBass(r,a.nm)))continue;
+      for(let k=i;k<=j;k++){raw[k].move=Y;raw[k].nm=a.nm}}
+    /* the name carries on but the struck notes sound like another chord for a beat or less, then go back */
+    for(const[i,j]of runs(r=>r.heard||"")){if(i===0||j+1>=raw.length)continue;const Y=raw[i].heard,a=raw[i-1],b=raw[j+1],X=raw[i].nm.name;
+      if(!Y||raw[i].move||base(Y)===base(X)||raw[j].s.e-raw[i].s.t>500)continue;
+      if(!raw.slice(i,j+1).every(r=>r.nm.name===X)||a.nm.name!==X||b.nm.name!==X)continue;
+      for(let k=i;k<=j;k++)raw[k].move=Y}
+    const where=q=>{const k=Math.floor(q/500+1e-6);return{bar:Math.floor(k/barQ)+1,beat:k%barQ+1}};
+    for(const{s,nm,move}of raw){const last=out[out.length-1],t=Math.round(c.toMs(s.t/500)),e=Math.round(c.toMs(s.e/500));
+      let x=last&&last.name===nm.name?last:null;
+      if(x){x.e=e;x.qb=s.e}else{x={t,e,qa:s.t,qb:s.e,name:nm.name,rootPc:nm.rootPc,words:nm.words||"",src:nm.src,why:s.kind,setBy:s.set.map(n=>n.midi),bass:s.bass?s.bass.midi:null};out.push(x)}
+      if(move){const w=where(s.t),pm=x.moves&&x.moves[x.moves.length-1];
+        if(pm&&pm.chord===move&&pm.e===s.t)pm.e=s.e;else(x.moves=x.moves||[]).push({t,bar:w.bar,beat:w.beat,chord:move,e:s.e})}}
+    for(const x of out)if(x.moves){for(const m of x.moves)delete m.e;x.moveWords=x.moves.map(m=>"bar "+m.bar+" beat "+m.beat+": "+x.name+" → "+m.chord+" → "+x.name).join("; ")}
     leads(all,out);for(const x of out){delete x.qa;delete x.qb}
     return{v:V,chords:out.filter(x=>x.e>x.t),named:bq?"bachi":"template"}}
   window.chordRule={V,analyse,stretches,O:O0,QIV}})();
