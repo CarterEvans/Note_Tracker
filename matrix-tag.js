@@ -660,7 +660,7 @@ const matrixTag=(()=>{
     let pcs=null;try{if(window.pieces)pcs=pieces.analyse(passNotes(p),{time,harmony,bpm:r.bpm,keyPc:harmony?harmony.key:null})}catch(e){console.warn("pieces",e)}
     r.pieces=pcs;p.pieces=window.pieces?pieces.store(pcs):null;
     /* frames: repeating orders of those pieces, with what filled each slot (frames.js, figures-as-slots parts 2–4, 2026-12-18) */
-    let frs=null;try{if(window.frameFind&&p.pieces)frs=frameFind.analyse(p.pieces,time)}catch(e){console.warn("frames",e)}
+    let frs=null;try{if(window.frameFind&&p.pieces)frs=frameFind.analyseBars(p.pieces,time)}catch(e){console.warn("frames",e)}
     r.frames=frs;p.frames=frs;
     p.chords=passSummary(r);p.v=VERSION;p.re=Date.now();savePass(p);if(passage&&passage.id===id){passage.chords=p.chords;passage.time=time;passage.harmony=p.harmony;passage.texture=p.texture}
     try{dispatchEvent(new CustomEvent("matrix-reread",{detail:{id,...r}}))}catch(e){}return r}
@@ -884,13 +884,10 @@ const matrixTag=(()=>{
        ones inside them; a chip for each time round, named by its chord */
     const frOf=(p,id)=>p.frames&&p.frames.list?p.frames.list.find(x=>x.id===id):null;
     function frameList(p){const F=p.frames&&p.frames.list;if(!F||!F.length||!window.frameFind)return"";frReset(p);const H={R:"right hand",L:"left hand"};
-      const row=(x,d)=>`<button type="button" class="anRow" data-sel="F${x.id}" style="margin-left:${d*16}px;width:calc(100% - ${d*16}px)"><span class="anRk anR${x.hand}">${x.loose?"Loose frame":"Frame"} · ${H[x.hand]}</span><b>${esc(x.name)}</b><span class="anRm">Frame ${x.id+1} · ×${x.cycles.length}${x.odd&&x.odd.length?" · "+x.odd.length+" odd":""}${frEd[x.id]?" · <i>edited</i>":""}</span></button>`+
-        (x.cycles.length<=24?`<div class="anChips" style="margin-left:${d*16+8}px">Each time: ${x.cycles.map((c,k)=>`<button type="button" class="anChip" data-sel="c${x.id}:${k}" title="Time ${k+1}, over ${esc(c.chord||"?")}">${esc(c.chord||"?")}</button>`).join("")}</div>`:"");
-      const inside=new Set(F.filter(x=>x.loose).flatMap(x=>x.inside||[]));let o="";const fams=new Map();
-      for(const x of F)if(!inside.has(x.id)){const k=x.family?x.family.id:"x"+x.id;if(!fams.has(k))fams.set(k,[]);fams.get(k).push(x)}
-      for(const xs of fams.values()){const d=xs.length>1?1:0;if(d)o+=`<div class="anRk" style="margin:8px 0 2px">Family: ${esc(xs[0].family.name)} (${xs.length} frames within ${frameFind.SET.FAMILY_EDITS} edits)</div>`;
-        for(const x of xs){o+=row(x,d);for(const i of x.inside||[]){const y=F.find(z=>z.id===i);if(y)o+=row(y,d+1)}}}
-      return`<h3 style="margin-top:12px">Frames</h3><p class="anHint">A frame is an order of pieces that repeats (octave → arpeggio…). Click one to see what filled each slot and to change it.</p>${o}`}
+      const row=(x,d)=>`<button type="button" class="anRow" data-sel="F${x.id}" style="margin-left:${d*16}px;width:calc(100% - ${d*16}px)"><span class="anRk anR${x.hand}">Frame · ${H[x.hand]}</span><b>${esc(x.name)}</b><span class="anRm">Frame ${x.id+1} · ×${x.cycles.length}${frEd[x.id]?" · <i>edited</i>":""}</span></button>`+
+        (x.cycles.length<=24?`<div class="anChips" style="margin-left:${d*16+8}px">Each time: ${x.cycles.map((c,k)=>{const l=(c.chords||[]).join(" ")||c.chord||"?";return`<button type="button" class="anChip" data-sel="c${x.id}:${k}" title="Time ${k+1} (bar ${c.bar+1}), over ${esc(l)}">${esc(l)}</button>`}).join("")}</div>`:"");
+      const o=F.map(x=>row(x,0)).join("");
+      return`<h3 style="margin-top:12px">Frames</h3><p class="anHint">A frame is a whole figure that repeats (one or more bars). Each beat is a slot; what you played there is its part, and any part can be swapped in. Click one to see and change its slots.</p>${o}`}
     /* the notes and places a selection covers */
     function selOf(p,id){const f=p.figures;if(!id)return null;let m;
       if((m=/^f(\d+)$/.exec(id))||(m=/^i(\d+):(\d+)$/.exec(id))){const x=f&&f.figs.find(z=>z.id===+m[1]);if(!x)return null;let pl=placesOf(p,x);if(m[2]!=null)pl=pl.slice(+m[2],+m[2]+1);
@@ -946,40 +943,39 @@ const matrixTag=(()=>{
        this edits a copy on this page only: the sheet and ▶ Listen show it, nothing is saved. A swapped chord at one time
        (pick a chip, then a chord) still works on top, each note moving to the nearest key with the same job. */
     let frEd={},frEdP=null;const frReset=p=>{if(frEdP!==p.id){frEd={};frEdP=p.id}};
-    function frameCard(p,s){if(!s||!s.frame||!window.frameFind)return"";frReset(p);const x=s.frame,E=frEd[x.id]||{},FF=frameFind;
-      const fills=x.slots.map((k,q)=>`<div class="anFigC"><b>${esc(FF.slotName(x,q))}</b> (${esc(FF.KW[k]||k)}): ${x.fill[q].map(f=>esc(f.label)+" <b>×"+f.n+"</b>").join(" · ")}</div>`).join("");
-      const rh=`<div class="anFigC"><b>rhythm</b>: ${x.rhythms.map(r=>esc(r.words)+" <b>×"+r.n+"</b>").join(" · ")}</div>`;
-      const ch=`<div class="anFigC"><b>chords</b>: ${esc(x.prog)}</div>`;
-      const ins=x.inside&&x.inside.length?`<div class="anFigC">inside it: ${x.inside.map(i=>{const y=frOf(p,i);return y?`<button type="button" class="anChip anFrGo" data-sel="F${i}">Frame ${i+1} · ${esc(y.name)}</button>`:""}).join(" ")}</div>`:"";
-      const sel=(cls,q,k,opts,cur,word)=>`<select class="${cls}" data-q="${q}" data-k="${k||""}">${opts.map(o=>`<option value="${esc(o[0])}"${String(o[0])===String(cur)?" selected":""}>${esc(o[1])}</option>`).join("")}</select>`;
-      const slotEd=x.slots.map((k,q)=>{const e=E.slots&&E.slots[q],kind=e?e.kind:"played",o=FF.OPTS[kind];
-        const kinds=FF.KINDS.map(K=>[K,K==="played"?"as played ("+(x.fill[q][0]?x.fill[q][0].label:FF.KW[k]||k)+")":K==="none"?"rest (empty)":FF.KW[K]]);
-        return`<div class="anFrSlot"><b>${esc(FF.slotName(x,q))}:</b> ${sel("anFK",q,"",kinds,kind)}${o?Object.keys(o).map(K=>` <label>${esc(FF.OPTW[K]||K)} ${sel("anFO",q,K,o[K].map(v=>[v,FF.optWord(K,v)]),e.set[K])}</label>`).join(""):""}</div>`}).join("");
+    function frameCard(p,s){if(!s||!s.frame||!window.frameFind)return"";frReset(p);const x=s.frame,E=frEd[x.id]||{},FF=frameFind,k0=s.k||0;
+      const sel=(cls,q,k,opts,cur)=>`<select class="${cls}" data-q="${q}" data-k="${k||""}">${opts.map(o=>o.g?`<optgroup label="${esc(o.g)}">${o.xs.map(y=>`<option value="${esc(y[0])}"${String(y[0])===String(cur)?" selected":""}>${esc(y[1])}</option>`).join("")}</optgroup>`:`<option value="${esc(o[0])}"${String(o[0])===String(cur)?" selected":""}>${esc(o[1])}</option>`).join("")}</select>`;
+      /* every part played anywhere in this frame can go into any slot */
+      const seen=[],had=new Set();x.cycles.forEach((c,k)=>c.slots.forEach((sl,q)=>{if(!sl.ps.length||had.has(sl.label))return;had.add(sl.label);seen.push(["s:"+k+":"+q,sl.label+" (time "+(k+1)+", "+FF.slotWord(x,q)+")"])}));
+      const pk=FF.KINDS.filter(K=>K!=="played"&&K!=="none").map(K=>["p:"+K,FF.KW[K]]);
+      const rows=x.slots.map((sl,q)=>{if(sl.fill.every(f=>f.label==="rest"||f.label==="held over")&&!(E.slots&&E.slots[q])&&!(E.rhy&&E.rhy[q]))return"";const e=E.slots&&E.slots[q];
+        const cur=!e?"played":e.kind==="none"?"none":e.swap?"s:"+e.swap.k+":"+e.swap.q:"p:"+e.kind,o=e&&e.kind&&FF.OPTS[e.kind];
+        return`<tr><td style="white-space:nowrap;color:#9ab">${esc(FF.slotWord(x,q))}</td><td>${sl.fill.map(f=>esc(f.label)+" <b>×"+f.n+"</b>").join("<br>")}</td><td>${sel("anFK",q,"",[["played","as played"],{g:"Parts played in this frame",xs:seen},{g:"Write a new part over the chord",xs:pk},["none","rest (empty)"]],cur)}${o?Object.keys(o).map(K=>` <label>${esc(FF.OPTW[K]||K)} ${sel("anFO",q,K,o[K].map(v=>[v,FF.optWord(K,v)]),e.set[K])}</label>`).join(""):""} <label>rhythm ${sel("anFRb",q,"",[["played","as played"],...Object.entries(FF.BEAT_RHY).map(([k,v])=>[k,v.w])],(E.rhy&&E.rhy[q])||"played")}</label></td></tr>`}).join("");
       const keys=[];for(let d=-6;d<=6;d++)keys.push([d,d?(d>0?"+":"−")+Math.abs(d)+" semitone"+(Math.abs(d)>1?"s":""):"as played"]);
-      return`<div class="anFrame" style="margin:8px 0;padding:8px;background:#1e222d;border-radius:8px"><div><b>Frame ${x.id+1}</b> · <b>${esc(x.name)}</b> · ${x.hand==="L"?"left hand":"right hand"} · ×${x.cycles.length}${x.loose?" · loose (a slot takes any piece)":""}${x.family&&x.family.size>1?" · family: "+esc(x.family.name):""}${x.odd&&x.odd.length?` · ${x.odd.length} odd piece${x.odd.length>1?"s":""} (didn't break it)`:""}</div>
-        ${fills}${rh}${ch}${ins}<div class="anFrMini anMini"></div>
-        <div class="anEdit" style="display:block"><div style="margin:4px 0"><b>Change it every time round</b> (this page only):</div>${slotEd}
-        <div class="anFrSlot"><b>rhythm:</b> ${sel("anFR",0,"",FF.RHY,E.rhythm||"played")} <b>key:</b> ${sel("anFS",0,"",keys,E.shift||0)} <button type="button" class="anFReset">Back to as played</button></div></div></div>`}
+      return`<div class="anFrame" style="margin:8px 0;padding:8px;background:#1e222d;border-radius:8px"><div><b>Frame ${x.id+1}</b> · <b>${esc(x.name)}</b> · ${x.hand==="L"?"left hand":"right hand"} · played ×${x.cycles.length}</div>
+        <div class="anFigC"><b>chords each time</b>: ${esc(x.prog)}</div><div class="anFrMini anMini"></div>
+        <div style="margin:6px 0 2px"><b>Slots</b> (each beat; what was played there each time; pick a part to put there every time round, on this page only):</div>
+        <table class="anFrT" style="border-collapse:collapse;font-size:13px;width:100%">${rows}</table>
+        <div class="anFrSlot" style="margin-top:6px"><b>key:</b> ${sel("anFS",0,"",keys,E.shift||0)} <button type="button" class="anFReset">Back to as played</button></div></div>`}
     function frameEnv(p,x){const h=p.harmony||{},k=h.key,sc=h.scale||(k!=null?(h.mode==="minor"?[0,2,3,5,7,8,10]:[0,2,4,5,7,9,11]).map(d=>(k+d)%12):null);
-      return{pieces:(p.pieces&&p.pieces[x.hand]||[]).slice().sort((a,b)=>a.t-b.t),notes:passNotes(p),time:p.time,scale:sc}}
-    function applyFrame(p,x){if(editP!==p.id){editP=p.id;edits=[]}edits=edits.filter(e=>e.fe!==x.id);const E=frEd[x.id];if(!E)return;const env=frameEnv(p,x);
-      const words=[...(E.slots||[]).map((e,q)=>e?frameFind.slotName(x,q)+" "+(e.kind==="none"?"rest":frameFind.KW[e.kind]+(e.set?" ("+Object.entries(e.set).map(([k,v])=>frameFind.optWord(k,v)).join(", ")+")":"")):null).filter(Boolean),E.rhythm&&E.rhythm!=="played"?"rhythm "+frameFind.RHY.find(r=>r[0]===E.rhythm)[1]:null,E.shift?"key "+(E.shift>0?"+":"−")+Math.abs(E.shift):null].filter(Boolean).join(", ");
-      x.cycles.forEach((c,k)=>{let r=null;try{r=frameFind.build(x,k,E,env)}catch(e){console.warn("frame build",e)}if(r)edits.push({a:c.a,b:Math.max(c.b,r.b),put:{hands:[x.hand],ns:r.ns},fe:x.id,quiet:k>0,was:"Frame "+(x.id+1),to:{name:words||"as played"}})})}
+      return{pieces:(p.pieces&&p.pieces[x.hand]||[]).slice().sort((a,b)=>a.t-b.t),notes:passNotes(p),time:p.time,scale:sc,chords:h.chords||[]}}
+    function applyFrame(p,x){if(editP!==p.id){editP=p.id;edits=[]}edits=edits.filter(e=>e.fe!==x.id);const E=frEd[x.id];if(!E)return;const env=frameEnv(p,x),FF=frameFind;
+      const words=[...(E.rhy||[]).map((r,q)=>r?FF.slotWord(x,q)+" in "+FF.BEAT_RHY[r].w:null).filter(Boolean),...(E.slots||[]).map((e,q)=>e?FF.slotWord(x,q)+" → "+(e.kind==="none"?"rest":e.swap?x.cycles[e.swap.k].slots[e.swap.q].label:FF.KW[e.kind]+(e.set?" ("+Object.entries(e.set).map(([k,v])=>FF.optWord(k,v)).join(", ")+")":"")):null).filter(Boolean),E.shift?"key "+(E.shift>0?"+":"−")+Math.abs(E.shift):null].filter(Boolean).join("; ");
+      x.cycles.forEach((c,k)=>{let r=null;try{r=FF.buildBars(x,k,E,env)}catch(e){console.warn("frame build",e)}if(r)edits.push({a:c.a,b:r.b,put:{hands:[x.hand],ns:r.ns},fe:x.id,quiet:k>0,was:"Frame "+(x.id+1),to:{name:words||"as played"}})})}
     function wireFrame(lab,p,s){if(!s||!s.frame)return;const x=s.frame,box=lab.querySelector(".anFrame");if(!box)return;
-      const st=()=>frEd[x.id]||(frEd[x.id]={slots:x.slots.map(()=>null),rhythm:"played",shift:0});
-      const done=()=>{const E=frEd[x.id];if(E&&!E.slots.some(Boolean)&&E.rhythm==="played"&&!E.shift)delete frEd[x.id];applyFrame(p,x);render()};
-      box.querySelectorAll(".anFK").forEach(m=>m.onchange=()=>{const E=st(),q=+m.dataset.q,env=frameEnv(p,x),src=env.pieces[x.cycles[s.k||0].ps[q]];
-        E.slots[q]=m.value==="played"?null:{kind:m.value,set:frameFind.OPTS[m.value]?frameFind.defaults(m.value,src):null};done()});
-      box.querySelectorAll(".anFO").forEach(m=>m.onchange=()=>{const E=st(),q=+m.dataset.q,e=E.slots[q];if(!e)return;const o=frameFind.OPTS[e.kind][m.dataset.k];e.set[m.dataset.k]=o.find(v=>String(v)===m.value);done()});
-      const R=box.querySelector(".anFR");if(R)R.onchange=()=>{st().rhythm=R.value;done()};
+      const st=()=>frEd[x.id]||(frEd[x.id]={slots:x.slots.map(()=>null),rhy:x.slots.map(()=>null),shift:0});
+      const done=()=>{const E=frEd[x.id];if(E&&!E.slots.some(Boolean)&&!E.rhy.some(Boolean)&&!E.shift)delete frEd[x.id];applyFrame(p,x);render()};
+      box.querySelectorAll(".anFRb").forEach(m=>m.onchange=()=>{st().rhy[+m.dataset.q]=m.value==="played"?null:m.value;done()});
+      box.querySelectorAll(".anFK").forEach(m=>m.onchange=()=>{const E=st(),q=+m.dataset.q,v=m.value,env=frameEnv(p,x);
+        if(v==="played")E.slots[q]=null;else if(v==="none")E.slots[q]={kind:"none"};
+        else if(v[0]==="s"){const[,k,qq]=v.split(":");E.slots[q]={swap:{k:+k,q:+qq}}}
+        else{const K=v.slice(2),src=env.pieces[(x.cycles[s.k||0].slots[q].ps||[])[0]];E.slots[q]={kind:K,set:frameFind.OPTS[K]?frameFind.defaults(K,src):null}}done()});
+      box.querySelectorAll(".anFO").forEach(m=>m.onchange=()=>{const E=st(),q=+m.dataset.q,e=E.slots[q];if(!e||!e.set)return;const o=frameFind.OPTS[e.kind][m.dataset.k];e.set[m.dataset.k]=o.find(v=>String(v)===m.value);done()});
       const S=box.querySelector(".anFS");if(S)S.onchange=()=>{st().shift=+S.value;done()};
       const Z=box.querySelector(".anFReset");if(Z)Z.onclick=()=>{delete frEd[x.id];done()};
-      box.querySelectorAll(".anFrGo").forEach(b=>b.onclick=()=>{pickSel=b.dataset.sel;render()});
-      /* one time round on a small staff, edits included, slots as brackets */
-      const c=x.cycles[s.k||0],mc=box.querySelector(".anFrMini"),env=frameEnv(p,x),ps=c.ps.map(i=>env.pieces[i]).filter(Boolean);
-      const hasEd=editP===p.id&&edits.some(e=>e.fe===x.id),end=hasEd?Math.max(...edits.filter(e=>e.fe===x.id&&Math.abs(e.a-c.a)<40).map(e=>e.b),c.b):c.b;
-      const parts=ps.map((q,i)=>({from:q.t,to:i+1<ps.length?ps[i+1].t:end,label:frameFind.slotName(x,i)}));
-      try{mini(mc,p,{hand:x.hand,cyc:{from:c.a,to:end},parts},null,editedNotes(p))}catch(e){console.warn("frame notation",e);mc.textContent=""}}
+      /* one time round on a small staff, edits included, each bar's beats as brackets for the slots that hold something */
+      const c=x.cycles[s.k||0],mc=box.querySelector(".anFrMini");
+      try{mini(mc,p,{hand:x.hand,cyc:{from:c.a,to:c.b},parts:[]},null,editedNotes(p))}catch(e){console.warn("frame notation",e);mc.textContent=""}}
     function editBar(p,s){if(!s||s.places.length!==1)return"";const q=s.places[0],c=chordObjAt(p,q.a),from=c&&chordOf(c.name);if(!from)return"";
       const cur=(editP===p.id&&edits.find(e=>!e.put&&Math.abs(e.a-q.a)<40))||null;
       return`<div class="anEdit"><span>Swap the chord here (${esc(cur?cur.to.name:c.name)}):</span> ${swapChoices(p).map((o,i)=>`<button type="button" class="anSw" data-i="${i}" aria-pressed="${cur?cur.to.r===o.r&&cur.to.q===o.q:from.r===o.r&&from.q===o.q}">${esc(o.rn)} <small>${esc(o.name)}</small></button>`).join("")}</div>`}

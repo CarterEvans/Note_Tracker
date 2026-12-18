@@ -17,7 +17,7 @@
            another key. The chord of each place stays; a swapped chord moves notes to the nearest key with the same job.
    frameFind.analyse(piecesStore, time) -> {v, list:[frame]} ; frameFind.build(frame, k, edit, env) -> notes */
 const frameFind=(()=>{
-  const V=1,SET={MIN_CYCLES:2,MAX_SLOTS:4,ODD:1,LOOSE:true,RHYTHM_SLOT:true,FAMILY_EDITS:2,STRONG_START:true,POS_STEP:0.25};
+  const V=2,SET={MIN_CYCLES:2,MAX_SLOTS:4,ODD:1,LOOSE:true,RHYTHM_SLOT:true,FAMILY_EDITS:2,STRONG_START:true,POS_STEP:0.25};
   const KW={octave:"Octave",bass:"Bass note",block:"Block chord",arpeggio:"Arpeggio",alberti:"Alberti",rocking:"Rocking",broken:"Broken chord",scale:"Scale run",
     repeated:"Repeated note",trill:"Trill",tremolo:"Tremolo",line:"Line",note:"Single note","*":"anything",none:"Rest"};
   const MEL=new Set(["line","note"]);
@@ -176,6 +176,67 @@ const frameFind=(()=>{
     return{ns:out.sort((x,y)=>x.t-y.t||x.midi-y.midi),a:c.a,b:Math.max(c.b,Cl.tOf(pos))}}
   /* the frame in a few words, and its slots with fillings (the frame card) */
   const slotName=(fr,q)=>fr.slots.length===1?"the piece":q===0?"slot 1":"slot "+(q+1);
-  return{V,SET,KW,OPTS,KINDS,OPTW,RHY,DEGW,optWord,defaults,analyse,build,dist,chordTones,moveNote,strikes,slotName};
+
+  /* ---------- BAR FRAMES (Carter, 2026-12-18 after testing Bennie: "use the entire [figure] as the frame, each event an
+     interchangeable part"). A frame is a stretch of BARS bars that repeats (2 bars in Bennie: 6 stabs + octave fill, then 8
+     stabs); its slots are the beats; what was played in each beat is that slot's filling. Two stretches are the same frame
+     when at least MATCH of their beats hold the same kind of thing (stab, octave, arpeggio start, held, rest), so a fill in
+     place of two stabs doesn't break it: it is another filling of those slots. The longest stretch wins a tie. ---------- */
+  const BSET={BARS:[1,2,4],MATCH:0.6,MIN_CYCLES:2};
+  function barGrid(time){const m=time?(time.sig==="6/8"?6:time.meter||4):4,ph=time?time.pickup||0:0,off=ph?m-ph:0;
+    return{m,bar:pos=>Math.floor((pos+off+1e-6)/m),beat:pos=>Math.floor(pos+off+1e-6)-Math.floor((pos+off+1e-6)/m)*m,posOf:(bar,beat)=>bar*m+beat-off}}
+  function analyseBars(pc,time){if(!pc)return null;const C=clock(time),G=barGrid(time),list=[];
+    for(const H of["R","L"]){const ps=(pc[H]||[]).slice().sort((a,b)=>a.t-b.t);if(ps.length<2)continue;ps.forEach(p=>{if(p.pos==null)p.pos=C.posOf(p.t)});
+      const ends=ps.map(p=>C.posOf(p.to));const last=G.bar(Math.max(...ends)-1e-3),first=G.bar(ps[0].pos);
+      /* each beat of each bar: the pieces starting in it, and a signature (their kinds; ~ held over; - silent) */
+      const beatAt=(bar,b)=>{const a=G.posOf(bar,b),idx=[];ps.forEach((p,i)=>{if(p.pos>=a-1e-3&&p.pos<a+1-1e-3)idx.push(i)});
+        const held=!idx.length&&ps.some((p,i)=>p.pos<a&&ends[i]>a+.1);return{idx,sig:idx.length?idx.map(i=>ps[i].kind).join("+"):held?"~":"-"}};
+      const cyc=(bar,L)=>{const out=[];for(let k=0;k<L;k++)for(let b=0;b<G.m;b++)out.push(beatAt(bar+k,b));return out};
+      const sim=(x,y)=>{let n=0,same=0;x.forEach((s,i)=>{if(s.sig==="-"&&y[i].sig==="-")return;n++;if(s.sig===y[i].sig)same++});return n?same/n:0};
+      let bar=first;while(bar<=last){let best=null;
+        for(const L of BSET.BARS){const T=cyc(bar,L);if(!T.some(s=>s.idx.length))continue;const starts=[bar];let j=bar+L;while(j+L-1<=last+0&&sim(cyc(j,L),T)>=BSET.MATCH){starts.push(j);j+=L}
+          if(starts.length>=BSET.MIN_CYCLES&&(!best||starts.length*L>best.n*best.L))best={L,starts,n:starts.length}}
+        if(!best){bar++;continue}
+        const L=best.L,cycles=best.starts.map(b0=>{const sl=cyc(b0,L),idx=sl.flatMap(s=>s.idx);const a=C.tOf(G.posOf(b0,0)),b=C.tOf(G.posOf(b0+L,0));
+          return{bar:b0,a,b,pos:G.posOf(b0,0),end:G.posOf(b0+L,0),ps:idx,slots:sl.map(s=>({ps:s.idx,sig:s.sig,label:s.idx.length?s.idx.map(i=>fillLabel(ps[i])).join(" + "):s.sig==="~"?"held over":"rest"})),
+            chord:idx.map(i=>ps[i].chord).find(Boolean)||null,chords:[...new Set(idx.map(i=>ps[i].chord).filter(Boolean))]}});
+        const nS=L*G.m,slots=Array.from({length:nS},(_,q)=>({bar:Math.floor(q/G.m)+1,beat:q%G.m+1,fill:count(cycles.map(c=>c.slots[q].label))}));
+        /* the frame's name: what its slots mostly hold, in order, repeats folded ("Block chord ×6 → Octave ×4") */
+        const kinds=[];for(const c of[cycles[0]])for(const i of c.ps){const k=KW[ps[i].kind]||ps[i].kind,l=kinds[kinds.length-1];if(l&&l.k===k)l.n++;else kinds.push({k,n:1})}
+        list.push({type:"bars",hand:H,bars:L,meter:G.m,name:L+"-bar figure: "+kinds.map(x=>x.k+(x.n>1?" ×"+x.n:"")).join(" → "),cycles,slots,
+          prog:cycles.map(c=>c.chords.join(" ")||"?").join(" | "),from:best.starts[0],to:best.starts[best.n-1]+L});
+        bar=best.starts[best.n-1]+L}}
+    list.forEach((f,i)=>f.id=i);return{v:2,list}}
+  /* one time round of a bar frame, with slots changed. ed.slots[q] = null (as played) | {swap:{k,q}} (what was played at time k,
+     beat q, moved onto this place's chord, nearest keys) | {kind,set} (a piece written over this chord) | {kind:"none"} (rest);
+     ed.shift = semitones for the whole frame. env: {pieces, notes, time, scale, chords:[{t,e,name}]} */
+  function buildBars(fr,k,ed,env){const c=fr.cycles[k];if(!c)return null;const Cl=clock(env.time),G=barGrid(env.time),left=fr.hand==="L"?1:0;ed=ed||{};
+    const own=(env.notes||[]).filter(n=>(n.left?1:0)===left),chordAt=t=>{const x=(env.chords||[]).find(h=>h.t<=t+40&&t+40<h.e);return x?chordTones(x.name):null};
+    const span=(cy,q)=>{const a=G.posOf(cy.bar+Math.floor(q/G.m),q%G.m);return{a:Cl.tOf(a),b:Cl.tOf(a+1),pa:a}};
+    let ns=own.filter(n=>n.t>=c.a-30&&n.t<c.b-30).map(n=>({...n}));
+    (ed.slots||[]).forEach((e,q)=>{if(!e)return;const S=span(c,q),inS=n=>n.t>=S.a-30&&n.t<S.b-30,was=ns.filter(inS);ns=ns.filter(n=>!inS(n));
+      const to=chordAt(S.a+5);
+      if(e.kind==="none")return;
+      if(e.swap){const c0=fr.cycles[e.swap.k];if(!c0)return;const S0=span(c0,e.swap.q),from=chordAt(S0.a+5);
+        for(const n of own.filter(n=>n.t>=S0.a-30&&n.t<S0.b-30))ns.push({...n,t:Math.round(S.a+(n.t-S0.a)*(S.b-S.a)/(S0.b-S0.a)),dur:n.dur,midi:from&&to?moveNote(n.midi,from,to):n.midi,left});return}
+      if(!to)return;const p=env.pieces[c.slots[q].ps[0]],ms=was.map(n=>n.midi),set0=e.set||defaults(e.kind,p);
+      const anchor=ms.length?(e.kind==="scale"||e.kind==="repeated"?was[0].midi:e.kind==="arpeggio"&&set0.dir==="down"?Math.max(...ms):Math.min(...ms)):(left?48:64);
+      const st=strikes(e.kind,set0,to,anchor,{scale:env.scale})||[];
+      /* the new piece fills this beat and the held-over beats after it */
+      let nb=1;while(q+nb<c.slots.length&&c.slots[q+nb].sig==="~")nb++;const b=Cl.tOf(S.pa+nb),dt=(b-S.a)/Math.max(1,st.length);
+      st.forEach((x,i)=>x.forEach(m=>ns.push({t:Math.round(S.a+i*dt),midi:m,dur:Math.round(Math.max(60,dt*.95)),v:64,left})))});
+    /* a beat's rhythm (Carter, 2026-12-18: "2 eighths instead of a quarter"): the beat's strikes are played again on the new
+       rhythm's hits, in order, starting over when there are more hits than strikes */
+    (ed.rhy||[]).forEach((r,q)=>{if(!r||!BEAT_RHY[r])return;const S=span(c,q),inS=n=>n.t>=S.a-30&&n.t<S.b-30,was=ns.filter(inS).sort((x,y)=>x.t-y.t);ns=ns.filter(n=>!inS(n));
+      const G=[];for(const n of was){const g=G[G.length-1];if(g&&n.t-g[0].t<=60)g.push(n);else G.push([n])}if(!G.length)return;const H=BEAT_RHY[r].hits,len=S.b-S.a;
+      H.forEach(([on,d],i)=>{for(const n of G[i%G.length])ns.push({...n,t:Math.round(S.a+on*len),dur:Math.round(Math.max(60,d*len*.95))})})});
+    if(ed.shift)ns=ns.map(n=>({...n,midi:n.midi+ed.shift}));
+    return{ns:ns.sort((x,y)=>x.t-y.t||x.midi-y.midi),a:c.a,b:c.b}}
+  /* rhythms one beat can take: [onset, length] in beats */
+  const BEAT_RHY={q:{w:"quarter",hits:[[0,1]]},ee:{w:"2 8ths",hits:[[0,.5],[.5,.5]]},e3:{w:"triplet 8ths",hits:[[0,1/3],[1/3,1/3],[2/3,1/3]]},
+    ssss:{w:"four 16ths",hits:[[0,.25],[.25,.25],[.5,.25],[.75,.25]]},eds:{w:"dotted 8th + 16th",hits:[[0,.75],[.75,.25]]},sed:{w:"16th + dotted 8th",hits:[[0,.25],[.25,.75]]},
+    ess:{w:"8th + two 16ths",hits:[[0,.5],[.5,.25],[.75,.25]]},sse:{w:"two 16ths + 8th",hits:[[0,.25],[.25,.25],[.5,.5]]},er:{w:"8th, 8th rest",hits:[[0,.5]]},re:{w:"8th rest, 8th",hits:[[.5,.5]]}};
+  const slotWord=(fr,q)=>"bar "+(Math.floor(q/fr.meter)+1)+", beat "+(q%fr.meter+1);
+  return{BEAT_RHY,V,SET,BSET,KW,OPTS,KINDS,OPTW,RHY,DEGW,optWord,defaults,analyse,analyseBars,build,buildBars,slotWord,dist,chordTones,moveNote,strikes,slotName};
 })();
 window.frameFind=frameFind;
