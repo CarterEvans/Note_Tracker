@@ -30,4 +30,9 @@ const W=a=>a.map(x=>x.words);
 {const ns=[];[60,64,60,64,60,64].forEach((m,i)=>ns.push(N(i*250,m,230,0)));[72,73,72,73,72,73].forEach((m,i)=>ns.push(N(3000+i*120,m,110,0)));
   [67,69,65,71,62,64].forEach((m,i)=>ns.push(N(6000+i*500,m,450,0)));const R=run(ns).R;
   ok("rocking",R.some(x=>x.kind==="rocking"),W(R));ok("trill",R.some(x=>x.kind==="trill"),W(R));ok("melody becomes line pieces",R.some(x=>x.kind==="line"),W(R))}
+/* 2026-12-18 defaults: a fast rocking leap is a tremolo; Bennie's early F♯ G is a lead-in to the F chord's piece */
+{const ns=[];[48,55,48,55,48,55,48,55].forEach((m,i)=>ns.push(N(i*90,m,80,1)));const L=run(ns).L;ok("tremolo",L.some(x=>x.kind==="tremolo"),W(L))}
+{const ns=[];[0,500,1000].forEach(t=>ns.push(N(t,43,450,1)));ns.push(N(1500,42,230,1),N(1750,43,230,1));[2000,2500,3000,3500,4000,4500,5000,5500].forEach(t=>ns.push(N(t,41,450,1)));
+  [67,71,74].forEach(m=>ns.push(N(3,m,1900,0)));for(const b of[2000,4000])[65,69,72].forEach(m=>ns.push(N(b+3,m,1900,0)));
+  const L=run(ns).L;ok("repeated G, then the F piece starts with the lead-in",L.length===2&&L[0].kind==="repeated"&&L[0].notes.length===3&&L[1].lead&&L[1].lead.notes.join()==="42,43",W(L))}
 console.log(JSON.stringify({fails},null,1));process.exit(fails.length?1:0);

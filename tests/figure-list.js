@@ -14,7 +14,7 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,i)=>{if(!c)fails.push(
     [b+7,b+12,b+16].forEach((m,k)=>ns.push({t:B+t+Q*(k+1),midi:m,dur:Q-20,v:64,left:1}));t+=4*Q}
   ns.sort((a,b)=>a.t-b.t);T.hear(ns,{src:"free",bpm:120});T.end();document.getElementById("anaTab").click();
   const a=document.getElementById("fpAna"),list=a.querySelector(".anList");ok("list beside the sheet",list&&a.querySelector(".anWrap .anSheet svg"));
-  const rows=[...a.querySelectorAll(".anRow")],kinds=rows.map(r=>r.querySelector(".anRk").textContent);
+  const rows=[...a.querySelectorAll(".anRow")].filter(r=>!/^F\d/.test(r.dataset.sel)),kinds=rows.map(r=>r.querySelector(".anRk").textContent);
   ok("two-hand figure first, its one-hand figures nested under it",kinds.join("|")==="Whole piece|Two-hand figure|Right-hand figure|Left-hand figure",kinds);
   ok("nested rows indented",rows[2].style.marginLeft==="16px"&&rows[1].style.marginLeft==="0px");
   ok("two-hand name joins its parts",/\+/.test(rows[1].querySelector("b").textContent),rows[1].textContent);
@@ -55,5 +55,17 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,i)=>{if(!c)fails.push(
   const S2=a.querySelector(".anPS"),o2=[...S2.options].find(o=>o.value==="rest");a.querySelector('.anPH[data-h="R"]').click();S2.value="rest";S2.dispatchEvent(new Event("change"));
   ok("rest empties the right hand there",![...a.querySelectorAll(".anSheet svg ellipse.anIn")].some(e=>+e.dataset.n>=60));
   a.querySelector(".anUndo").click();
+  /* frames (figures as slots, 2026-12-18): the left hand is one frame octave → arpeggio ×8; its card lists the fillings and
+     changes every time round on this page only */
+  const fr=[...a.querySelectorAll(".anRow")].find(r=>/^F\d/.test(r.dataset.sel)&&/left hand/.test(r.textContent));
+  ok("a left-hand frame octave → arpeggio ×8",fr&&/Octave → Arpeggio/.test(fr.textContent)&&/×8/.test(fr.textContent),fr&&fr.textContent);
+  if(fr){fr.click();const card=a.querySelector(".anFrame");ok("frame card with fillings, rhythm and chords",card&&/from the 5th/.test(card.textContent)&&/rhythm/.test(card.textContent)&&/chords/.test(card.textContent),card&&card.textContent.slice(0,300));
+    ok("one time round on a small staff",card&&card.querySelector(".anFrMini svg"));
+    const lh=()=>[...a.querySelectorAll(".anSheet svg ellipse[data-n]")].map(e=>+e.dataset.n).filter(n=>n<60).length,before=lh();
+    const K=a.querySelectorAll(".anFrame .anFK")[1];K.value="alberti";K.dispatchEvent(new Event("change"));
+    const after=lh();ok("upper slot → Alberti: every bar changes (4 notes instead of 3)",after===before+8,[before,after]);
+    ok("listed as a change, frame still selected",/Frame \d+ → slot 2 Alberti/.test(a.querySelector(".anSel").textContent)&&a.querySelector(".anFrame .anFO"),a.querySelector(".anSel").textContent.slice(0,400));
+    const R=a.querySelector(".anFrame .anFR");R.value="e";R.dispatchEvent(new Event("change"));ok("8ths picked",/rhythm 8ths/.test(a.querySelector(".anSel").textContent));
+    a.querySelector(".anFReset").click();ok("back to as played",lh()===before,[lh(),before])}
   return fails});
 console.log(JSON.stringify({fails:r,errs}));await b.close();process.exit(r.length||errs.length?1:0)})();
