@@ -44,4 +44,11 @@ const bars=(r,beatsPer,n)=>{const out=[];for(let b=0;b<n;b++){const seg=[];for(l
   const bp=[{t:36857,e:41143,name:"Am",rootPc:9,bassPc:9,quality:"m",words:""},{t:41143,e:44143,name:"C",rootPc:0,bassPc:0,quality:"M",words:""}];
   const r=R.analyse(ns,time,bp);want("5 names",r.chords.map(c=>[c.name,c.t]),[["Am",37714],["C",41143]]);
   want("5 walking bass into C",r.chords[0].leadWords,"bass walks up A B → C into C")}
+/* 6: Bennie bar 4, real notes: the passing G must still break the left hand's "arpeggio" F A E (it used to start an Am7 on the F) */
+{const S="12000:41:429:1 12000:57:429:0 12000:60:429:0 12000:64:429:0 12000:69:429:0 12857:41:214:1 12857:57:429:0 12857:60:429:0 12857:64:429:0 12857:69:429:0 13071:43:643:1 13714:45:1286:1 13714:67:857:0 13714:72:857:0 13714:76:857:0 14571:67:643:0 14571:72:643:0 14571:74:643:0 15000:40:214:1 15214:39:214:1 15214:66:429:0 15214:72:429:0 15214:76:429:0";
+  const ns=S.split(" ").map(x=>{const[t,m,d,l]=x.split(":").map(Number);return{t,midi:m,dur:d,left:l}});
+  const time={beats:Array.from({length:10},(_,i)=>12000+i*857),bpm:70,sig:"4/4"};
+  const bp=[{t:12000,e:12857,name:"Fmaj7",rootPc:5,bassPc:5,quality:"M7",words:""},{t:12857,e:15429,name:"Am7",rootPc:9,bassPc:9,quality:"m7",words:""},{t:15429,e:17143,name:"D",rootPc:2,bassPc:2,quality:"M",words:""}];
+  const r=R.analyse(ns,time,bp);want("6 names",r.chords.slice(0,2).map(c=>[c.name,c.t]),[["Fmaj7",12000],["Am7",13714]]);
+  want("6 lead",r.chords[0].leadWords,"bass walks up F G → A into Am7")}
 console.log(JSON.stringify({fails}));if(fails.length)process.exitCode=1;

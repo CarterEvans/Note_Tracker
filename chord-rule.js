@@ -28,9 +28,9 @@
     for(const n of ns)if(n.dur>=O.held*bar||O.lhHeld!=null&&n.left===1&&n.dur>=O.lhHeld*Q)starts.push({t:n.t,ns:[n],k:"held"});
     for(const h of[0,1]){const hn=ns.filter(n=>(n.left===1?1:0)===h),ev=[];
       for(const n of hn){const e=ev[ev.length-1];if(e&&n.t-e.t<40)e.ns.push(n);else ev.push({t:n.t,ns:[n]})}
-      for(const e of ev){const pcs=new Set(e.ns.map(n=>n.midi%12)),span=Math.max(...e.ns.map(n=>n.midi))-Math.min(...e.ns.map(n=>n.midi));
+      for(const e0 of ev){const e={t:e0.t,ns:e0.ns.filter(n=>!n.pass)};if(!e.ns.length)continue;const pcs=new Set(e.ns.map(n=>n.midi%12)),span=Math.max(...e.ns.map(n=>n.midi))-Math.min(...e.ns.map(n=>n.midi));
         if(pcs.size>=O.minPcs||O.dyad&&pcs.size===2&&e.ns.length>=2&&span%12!==0)starts.push({t:e.t,ns:e.ns,k:"block"})}
-      const single=ev.filter(e=>e.ns.length===1);let run=[];
+      const single=ev.filter(e=>e.ns.length===1&&!e.ns[0].pass);let run=[];
       const flush=()=>{if(run.length>=O.arpMin){let seg=[run[0]],set=new Set([run[0].ns[0].midi%12]);const segs=[];
           for(const e of run.slice(1)){const p=e.ns[0].midi%12,s2=new Set(set).add(p);if(fits(s2)){seg.push(e);set=s2}else{segs.push(seg);seg=[e];set=new Set([p])}}segs.push(seg);
           for(const s of segs)if(s.length>=O.arpMin)starts.push({t:s[0].t,ns:s.map(e=>e.ns[0]),k:"arp"})}run=[]};
@@ -43,8 +43,9 @@
     const pts=[];for(const s of starts){const p=pts[pts.length-1];if(p&&(s.t-p.t<40||s.t-p.t<Q/2&&!p.kinds.has(s.k))){p.ns.push(...s.ns);p.kinds.add(s.k)}else pts.push({t:s.t,ns:[...s.ns],kinds:new Set([s.k])})}
     if(!ns.length)return[];if(!pts.length||pts[0].t>ns[0].t)pts.unshift({t:ns[0].t,ns:[],kinds:new Set()});
     const end=Math.max(...ns.map(n=>n.t+n.dur));
+    /* passing bass steps (markPassing) sit in the event list so they still break an arpeggio, but never start or set a chord */
     /* 2026-12-18 (Carter, Bennie bar 4): notes either hand strikes with the chord-setting notes join them, and the lowest is the bass */
-    for(const p of pts)if(p.ns.length){const t0=Math.min(...p.ns.map(n=>n.t));for(const n of ns)if(Math.abs(n.t-t0)<40&&!p.ns.includes(n))p.ns.push(n)}
+    for(const p of pts)if(p.ns.length){const t0=Math.min(...p.ns.map(n=>n.t));for(const n of ns)if(!n.pass&&Math.abs(n.t-t0)<40&&!p.ns.includes(n))p.ns.push(n)}
     return pts.map((p,i)=>({t:p.t,e:i+1<pts.length?pts[i+1].t:end,set:p.ns,bass:p.ns.length?p.ns.reduce((m,n)=>n.midi<m.midi?n:m):null,kind:[...p.kinds].map(k=>KIND[k]).join(" + ")||"start"}))}
   /* template name for one stretch (used until BACHI has run) */
   function template(ns,s,O){const w=new Array(12).fill(0),set=new Set(s.set);
@@ -78,7 +79,7 @@
     if(ns0.length<2)return{v:V,chords:[],named:"none"};
     markPassing(ns0);const all=ns0,ns=ns0.filter(n=>!n.pass);
     const bq=bachiChords&&bachiChords.length?bachiChords.map(x=>({...x,a:c.toQ(x.t)*500,b:c.toQ(x.e)*500})):null,out=[];
-    for(const s of stretches(ns,barQ,O)){let nm=null;
+    for(const s of stretches(all,barQ,O)){let nm=null;
       /* BACHI's chord covering most of the stretch; G and G/B count as one chord (the bigger part gives the name);
          a tie keeps the chord that was already sounding (the rule: the chord carries on) */
       if(bq){const ov={},prev=out[out.length-1],key=d=>d.rootPc;
