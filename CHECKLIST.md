@@ -672,3 +672,15 @@ After a piece on Home, the Identification tab shows "Figures (whole piece)" with
 - [ ] Hover a box: it says what started the chord (block chord, arpeggio / broken chord, held note).
 - [ ] The BACHI lane now uses the pop model (fine for a paid app). For the old classical model: in the console, localStorage.bachiModel="classical" and reload.
 - Test: node tests/chord-rule.js · node tests/bachi.js (needs onnxruntime-web in /tmp/ortjs)
+
+## 86. Frames: figures as slots, parts 2–4 (2026-12-18)
+- [ ] Play LH octave on beat 1 + arpeggio from the 5th on beats 2–4 under RH block chords, over 4 chords, twice; then the same with the arpeggio from the 3rd. Pause 8 s, open ⛶ Analysis.
+- [ ] "Figures found here" has a Frames part under the figures: a left-hand "Octave → Arpeggio" frame ×16 and a right-hand "Block chord" frame, each with a chord chip per time round.
+- [ ] Click the frame: a card shows slot 1 (octave on the root ×16), slot 2 (arpeggio from the 5th ×8 · from the 3rd ×8), the rhythm, and the chords under it; a small staff shows one time round with slot brackets.
+- [ ] Switch to an Alberti in the second half (octave → Alberti): a "Loose frame · Octave → anything" appears with both tight frames indented under it, and its slot 2 lists arpeggio and Alberti.
+- [ ] Play the arpeggio in quarters, then in 8ths: still one frame; the rhythm line lists both rhythms.
+- [ ] One late or extra note doesn't break a frame ("1 odd piece").
+- [ ] On the card, change slot 2 to Alberti / block chord / rest, or its settings (starts on, direction, notes, adds, top note doubled): every time round on the sheet changes, each over its own chord. Rhythm (quarters, 8ths, triplets, 16ths, halves) and key (± semitones) change every time round too. ▶ Listen plays it. "Back to as played" or "Undo all" resets. Nothing is saved.
+- [ ] Pick one chip of a frame, then a chord in "Swap the chord here": that time round moves to the new chord, each note to the nearest key with the same job.
+- [ ] Pieces list: a fast back-and-forth leap reads "Tremolo"; short chromatic notes just before a chord change join the next chord's piece ("with a lead-in").
+- Test: node tests/frames.js · node tests/pieces.js · node tests/figure-list.js
