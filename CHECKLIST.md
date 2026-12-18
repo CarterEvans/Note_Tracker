@@ -703,3 +703,8 @@ localStorage was full again (5.06 MB). The two written-music caches, rebuilt fro
 - [ ] Under the sheet, "RH per chord" and "LH per chord" lanes show a box per chord.
 - [ ] A run or fill that never repeats is still there, as its chord's figure (played 1×).
 - Test: node tests/figure-list.js
+
+## 89. Bass in the chord + leading bass line (2026-12-18)
+- [ ] Bennie and the Jets, ⛶ Analysis, "Your rule" lane: bar 4 stays Fmaj7 up to bar 5 (the A C E A stab on beat 4 has the left-hand F under it).
+- [ ] Tap that Fmaj7: the card says "bass F" and "Leading bass line: bass walks up F G → A into Am7".
+- [ ] Play C chord with a left-hand C, then walk the bass C D E into an E minor chord: the C chord shows "bass walks up → Em".
