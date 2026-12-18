@@ -14,7 +14,7 @@ const r=await p.evaluate(async()=>{const fails=[],ok=(n,c,i)=>{if(!c)fails.push(
     [b+7,b+12,b+16].forEach((m,k)=>ns.push({t:B+t+Q*(k+1),midi:m,dur:Q-20,v:64,left:1}));t+=4*Q}
   ns.sort((a,b)=>a.t-b.t);T.hear(ns,{src:"free",bpm:120});T.end();document.getElementById("anaTab").click();
   const a=document.getElementById("fpAna"),list=a.querySelector(".anList");ok("list beside the sheet",list&&a.querySelector(".anWrap .anSheet svg"));
-  const rows=[...a.querySelectorAll(".anRow")].filter(r=>!/^[FP]\d/.test(r.dataset.sel)),kinds=rows.map(r=>r.querySelector(".anRk").textContent);
+  const rows=[...a.querySelectorAll(".anRow")].filter(r=>!/^[FPL]\d/.test(r.dataset.sel)),kinds=rows.map(r=>r.querySelector(".anRk").textContent);
   ok("two-hand figure first, its one-hand figures nested under it",kinds.join("|")==="Whole piece|Two-hand figure|Right-hand figure|Left-hand figure",kinds);
   ok("nested rows indented",rows[2].style.marginLeft==="16px"&&rows[1].style.marginLeft==="0px");
   ok("two-hand name joins its parts",/\+/.test(rows[1].querySelector("b").textContent),rows[1].textContent);

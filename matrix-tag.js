@@ -803,6 +803,8 @@ const matrixTag=(()=>{
       /* chord figures per hand (recognition order step 3) */
       {const C=cfOf(p);if(C&&C.groups.length)for(const H of["R","L"]){const items=C.groups.filter(g=>g.hand===H).flatMap(g=>g.places.map(q=>({a:q.a,b:q.b,x:{g,q}})));if(!items.length)continue;
         lane(H==="R"?"RH per chord":"LH per chord",items,H==="R"?"#fdeedd":"#e2ecfb",it=>"Chord figure "+(it.g.id+1),it=>"×"+it.g.places.length+" · "+it.g.label,it=>`<b>Chord figure ${it.g.id+1}</b> over ${esc(it.q.chord)} · ${H==="R"?"right":"left"} hand · played ${it.g.places.length}×<br>${esc(it.g.label)}`)}}
+      {const C=lfOf(p);if(C&&C.groups.length)for(const H of["R","L"]){const items=C.groups.filter(g=>g.hand===H).flatMap(g=>g.places.map(q=>({a:q.a,b:Math.max(q.b,q.a+1),x:{g,q}})));if(!items.length)continue;
+        lane(H==="R"?"RH lines":"LH lines",items,H==="R"?"#f3e8fd":"#e4f6ee",it=>lineFigures.KINDS[it.g.kind],it=>"×"+it.g.places.length+" · "+it.g.label,it=>`<b>Line figure ${it.g.id+1}</b> · ${esc(it.g.label)} · ${H==="R"?"right":"left"} hand · played ${it.g.places.length}×${it.q.chords.length?"<br>Over "+esc(it.q.chords.join(" → ")):""}`)}}
       const figNo=x=>x.fig!=null?"Figure "+(x.fig+1):"";
       /* both hands (the hands-ignored search, 2026-12-16): its own lane under the two hands, only when it found something */
       const HL=f&&f.B&&f.B.length?["R","L","B"]:["R","L"];
@@ -880,12 +882,22 @@ const matrixTag=(()=>{
     function cfOf(p){if(!window.chordFigures||!window.chordRule||!p.time)return null;const bk=window.bachi?bachiKey(p):null,b=p.bachi&&p.bachi.k===bk?p.bachi:null,k=p.id+":"+(b?bk:"t")+":"+p.notes.length+":"+(p.re||0);
       if(cfCache.k===k)return cfCache.v;let v=null;try{const r=chordRule.analyse(passNotes(p),p.time,b&&b.chords);v=chordFigures.analyse(passNotes(p),r.chords,{time:p.time,pieces:p.pieces});v.rule=r}catch(e){console.warn("chord figures",e)}
       cfCache={k,v};return v}
+    /* line figures (Carter 2026-12-18): scale runs, melody lines, trills, tremolos, repeated notes, walking bass */
+    let lfCache={k:null,v:null};
+    function lfOf(p){if(!window.lineFigures||!p.pieces)return null;const C=cfOf(p),k=p.id+":"+p.notes.length+":"+(p.re||0)+":"+(C&&C.rule?C.rule.chords.length:0);if(lfCache.k===k)return lfCache.v;let v=null;
+      try{const h=p.harmony,kp=h&&h.key!=null?(h.mode==="minor"?(h.key+3)%12:h.key):null;v=lineFigures.analyse(passNotes(p),{pieces:p.pieces,time:p.time,keyPc:kp,chords:C&&C.rule?C.rule.chords:[]})}catch(e){console.warn("line figures",e)}
+      lfCache={k,v};return v}
+    function lfList(p){const C=lfOf(p);if(!C||!C.groups.length)return"";const H={R:"right hand",L:"left hand"};
+      const row=x=>`<button type="button" class="anRow" data-sel="L${x.id}"><span class="anRk anR${x.hand}">${esc(lineFigures.KINDS[x.kind])} · ${H[x.hand]}</span><b>${esc(x.label)}</b><span class="anRm">Line figure ${x.id+1} · played ${x.places.length}× · steps ${esc(x.steps.map(v=>(v>0?"+":"")+v).join(" "))}</span></button>`+
+        `<div class="anChips" style="margin-left:8px">${x.places.length>1?"Each time: ":"Over: "}${x.places.slice(0,24).map((q,k)=>`<button type="button" class="anChip" data-sel="l${x.id}:${k}" title="Time ${k+1}${q.chords.length?", over "+esc(q.chords.join(" → ")):""}">${esc(q.chords.join("→")||"·")}</button>`).join("")}</div>`;
+      const g=[...C.groups].sort((a,b)=>(a.hand>b.hand?1:a.hand<b.hand?-1:0)||b.places.length-a.places.length||a.places[0].a-b.places[0].a);
+      return`<h3 style="margin-top:12px">Lines</h3><p class="anHint">Playing shaped by its own line, not the chord: scale runs, melody lines, trills, tremolos, repeated notes and walking bass, cut at their own edges (they can cross chord changes). The same steps in the scale and the same rhythm, starting anywhere, is the same line figure.</p>${g.map(row).join("")}`}
     function cfList(p){const C=cfOf(p);if(!C||!C.groups.length)return"";const H={R:"right hand",L:"left hand"};
       const row=x=>`<button type="button" class="anRow" data-sel="P${x.id}"><span class="anRk anR${x.hand}">Chord figure · ${H[x.hand]}</span><b>${esc(x.label)}</b><span class="anRm">Chord figure ${x.id+1} · played ${x.places.length}×${x.oneShape?" · any rhythm":""}</span></button>`+
         `<div class="anChips" style="margin-left:8px">${x.places.length>1?"Each time: ":"Over: "}${x.places.slice(0,24).map((q,k)=>`<button type="button" class="anChip" data-sel="p${x.id}:${k}" title="Time ${k+1}, over ${esc(q.chord)}">${esc(q.chord)}</button>`).join("")}</div>`;
       const g=[...C.groups].sort((a,b)=>(a.hand>b.hand?1:a.hand<b.hand?-1:0)||b.places.length-a.places.length||a.places[0].a-b.places[0].a);
       return`<h3 style="margin-top:12px">Per chord</h3><p class="anHint">Everything one hand plays while one chord lasts (your rule's chords), even if it's played only once. The same shape and rhythm over another chord is the same chord figure.</p>${g.map(row).join("")}`}
-    function figList(p){const f=p.figures;if(!f||!f.figs||!f.figs.length)return frameList(p)||cfList(p)?`<div class="anList"><h3>Figures found here</h3><p class="anHint">Click one to see its notes on the sheet.</p><button type="button" class="anRow" data-sel="all"><span class="anRk">Whole piece</span><b>Show every note</b></button>${cfList(p)}${frameList(p)}</div>`:"";
+    function figList(p){const f=p.figures;if(!f||!f.figs||!f.figs.length)return frameList(p)||cfList(p)||lfList(p)?`<div class="anList"><h3>Figures found here</h3><p class="anHint">Click one to see its notes on the sheet.</p><button type="button" class="anRow" data-sel="all"><span class="anRk">Whole piece</span><b>Show every note</b></button>${cfList(p)}${lfList(p)}${frameList(p)}</div>`:"";
       const inB=new Set(f.figs.filter(x=>x.hand==="B").flatMap(x=>(x.parts||[]).map(q=>q.fig)));
       const kind={B:"Two-hand figure",R:"Right-hand figure",L:"Left-hand figure"};
       const row=(x,d)=>{const pl=placesOf(p,x);return`<button type="button" class="anRow" data-sel="f${x.id}" style="margin-left:${d*16}px;width:calc(100% - ${d*16}px)"><span class="anRk anR${x.hand}">${kind[x.hand]||"Figure"}</span><b>${esc(figName(x,f))}</b><span class="anRm">Figure ${x.id+1} · played ${x.repeats}×${x.known?" · known: "+esc(x.known.name):""}</span></button>`+
@@ -893,7 +905,7 @@ const matrixTag=(()=>{
       let o=`<button type="button" class="anRow" data-sel="all"><span class="anRk">Whole piece</span><b>Show every note</b></button>`;
       for(const x of f.figs.filter(x=>x.hand==="B")){o+=row(x,0);for(const q of x.parts||[]){const y=f.figs.find(z=>z.id===q.fig);if(y)o+=row(y,1)}}
       for(const x of f.figs.filter(x=>x.hand!=="B"&&!inB.has(x.id)))o+=row(x,0);
-      return`<div class="anList"><h3>Figures found here</h3><p class="anHint">Click one to see its notes on the sheet. It stays selected until you click something else.</p>${o}${cfList(p)}${frameList(p)}</div>`}
+      return`<div class="anList"><h3>Figures found here</h3><p class="anHint">Click one to see its notes on the sheet. It stays selected until you click something else.</p>${o}${cfList(p)}${lfList(p)}${frameList(p)}</div>`}
     /* frames (figures as slots, 2026-12-18): repeating orders of pieces, grouped in families, loose frames with the tight
        ones inside them; a chip for each time round, named by its chord */
     const frOf=(p,id)=>p.frames&&p.frames.list?p.frames.list.find(x=>x.id===id):null;
@@ -908,6 +920,8 @@ const matrixTag=(()=>{
         return{hand:x.hand,places:pl,what:(m[2]!=null?"time "+(+m[2]+1)+" of ":"")+"Figure "+(x.id+1)+" · "+figName(x,f)}}
       if((m=/^P(\d+)$/.exec(id))||(m=/^p(\d+):(\d+)$/.exec(id))){const C=cfOf(p),x=C&&C.groups.find(g=>g.id===+m[1]);if(!x)return null;let pl=x.places.map(q=>({a:q.a,b:q.b}));if(m[2]!=null)pl=pl.slice(+m[2],+m[2]+1);
         return{hand:x.hand,places:pl,what:(m[2]!=null?"time "+(+m[2]+1)+" of ":"")+"Chord figure "+(x.id+1)+" · "+x.label}}
+      if((m=/^L(\d+)$/.exec(id))||(m=/^l(\d+):(\d+)$/.exec(id))){const C=lfOf(p),x=C&&C.groups.find(g=>g.id===+m[1]);if(!x)return null;let pl=x.places.map(q=>({a:q.a,b:q.b}));if(m[2]!=null)pl=pl.slice(+m[2],+m[2]+1);
+        return{hand:x.hand,places:pl,what:(m[2]!=null?"time "+(+m[2]+1)+" of ":"")+"Line figure "+(x.id+1)+" · "+x.label}}
       if((m=/^F(\d+)$/.exec(id))||(m=/^c(\d+):(\d+)$/.exec(id))){const x=frOf(p,+m[1]);if(!x)return null;let pl=x.cycles.map(c=>({a:c.a,b:c.b}));if(m[2]!=null)pl=pl.slice(+m[2],+m[2]+1);
         return{hand:x.hand,places:pl,frame:x,k:m[2]!=null?+m[2]:0,what:(m[2]!=null?"time "+(+m[2]+1)+" of ":"")+"Frame "+(x.id+1)+" · "+x.name}}
       if((m=/^t([\d.]+):([\d.]+):(.*)$/.exec(id)))return{hand:"B",places:[{a:+m[1],b:+m[2]}],what:m[3]};return null}
