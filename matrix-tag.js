@@ -568,7 +568,7 @@ const matrixTag=(()=>{
 
   /* ---------------- keeping records ---------------- */
   const PLAYED="mxPlayed",LINKS="mxLinks";
-  const load=k=>{try{const x=JSON.parse(localStorage.getItem(k));return Array.isArray(x)?x:[]}catch(e){return[]}};
+  const load=k=>{try{const x=JSON.parse(k==="mxScores"&&window.bigStore?bigStore.get(k):localStorage.getItem(k));return Array.isArray(x)?x:[]}catch(e){return[]}};
   const store=(k,list,cap)=>{const all=load(k).concat(list);if(all.length>cap)all.splice(0,all.length-cap);try{localStorage.setItem(k,JSON.stringify(all))}catch(e){}};
   let last={chord:null,line:null,bpm:null};
   /* ---- live playing (Free play, Jazz improv) ----
@@ -588,7 +588,7 @@ const matrixTag=(()=>{
   const SPASS="mxScores";
   const passes=()=>[...load(PASS),...load(SPASS)].sort((a,b)=>a.d-b.d);
   const forStore=p=>{const{plays,...rest}=p;return rest};
-  function savePass(p){const xml=p.s==="xml",K=xml?SPASS:PASS,all=load(K).filter(x=>x.id!==p.id);all.push(forStore(p));while(all.length>(xml?12:40)||all.length>1&&all.reduce((a,x)=>a+x.notes.length,0)>(xml?30000:15000))all.shift();try{localStorage.setItem(K,JSON.stringify(all))}catch(e){}}
+  function savePass(p){const xml=p.s==="xml",K=xml?SPASS:PASS,all=load(K).filter(x=>x.id!==p.id);all.push(forStore(p));while(all.length>(xml?12:40)||all.length>1&&all.reduce((a,x)=>a+x.notes.length,0)>(xml?30000:15000))all.shift();try{if(xml&&window.bigStore)bigStore.set(K,JSON.stringify(all));else localStorage.setItem(K,JSON.stringify(all))}catch(e){}}
   /* a piece of written music (a Music library MusicXML score) read like your playing: each written note becomes a note
      at the score's tempo (left hand = the lower staff), on an exact beat grid, then chords and figures are read over it */
   /* a score as a passage (not saved): notes at the score tempo on an exact beat grid */
@@ -606,7 +606,8 @@ const matrixTag=(()=>{
   /* every piece in the Music library read for its figures in the background (Carter, 2026-12-08). Only the figures are
      kept, per piece, in "mxScoreFigs" {pieceId: {k, v, name, d, key, figures}}, so there's no cap on how many pieces;
      a piece is read again when it changes or the reading rules do, and a piece removed from the library is dropped */
-  const SFIG="mxScoreFigs",sfLoad=()=>{try{return JSON.parse(localStorage.getItem(SFIG)||"{}")||{}}catch(e){return{}}};
+  const SFIG="mxScoreFigs",sfLoad=()=>{try{return JSON.parse((window.bigStore?bigStore.get(SFIG):localStorage.getItem(SFIG))||"{}")||{}}catch(e){return{}}},
+    sfSave=all=>{if(window.bigStore)bigStore.set(SFIG,JSON.stringify(all));else localStorage.setItem(SFIG,JSON.stringify(all))};
   const sfKey=pc=>pc.id+":"+pc.xml.length+":"+VERSION+":"+(window.figures?figures.SET.SAME+"/"+figures.SET.MIN_NOTES:"");
   function scoreFigures(piece){const all=sfLoad(),k=sfKey(piece);if(all[piece.id]&&all[piece.id].k===k)return all[piece.id];
     const p=scorePass(piece);let e={k,v:VERSION,name:piece.name,d:Date.now(),key:null,figures:null};
@@ -615,11 +616,11 @@ const matrixTag=(()=>{
       const harmony=window.chordRead?chordRead.analyse(ns,[],{time,bpm:r.bpm,keyPc:KEYPC(p.fifths??guessFifths(ns))}):null;
       const fig=window.figures?figures.analyse(ns,{time,harmony,bpm:r.bpm,keyPc:harmony?harmony.key:null}):null;
       e.key=harmony?harmony.keyName||null:null;e.figures=window.figures?figures.store(fig):null}catch(x){console.warn("score figures",piece.name,x)}}
-    const cur=sfLoad();cur[piece.id]=e;try{localStorage.setItem(SFIG,JSON.stringify(cur))}catch(x){console.warn("score figures: storage full")}return e}
+    const cur=sfLoad();cur[piece.id]=e;try{sfSave(cur)}catch(x){console.warn("score figures: storage full")}return e}
   let scan=null;
   /* reads the pieces that need it one at a time, in idle moments, so the page stays smooth; onStep(done, total) */
   function scoreScan(pieces,onStep){if(scan)scan.stop=true;const me=scan={stop:false};const ids=new Set(pieces.map(p=>p.id));
-    {const all=sfLoad();let ch=false;for(const id in all)if(!ids.has(id)){delete all[id];ch=true}if(ch)try{localStorage.setItem(SFIG,JSON.stringify(all))}catch(e){}}
+    {const all=sfLoad();let ch=false;for(const id in all)if(!ids.has(id)){delete all[id];ch=true}if(ch)try{sfSave(all)}catch(e){}}
     const todo=pieces.filter(p=>{const e=sfLoad()[p.id];return!e||e.k!==sfKey(p)}),total=pieces.length;let i=0;
     const later=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:1500}):setTimeout(f,60);
     const step=()=>{if(me.stop)return;if(i>=todo.length){if(onStep)onStep(total,total);scan=null;return}try{scoreFigures(todo[i])}catch(e){}i++;if(onStep)onStep(total-todo.length+i,total);later(step)};

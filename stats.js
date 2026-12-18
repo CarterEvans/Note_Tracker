@@ -138,7 +138,7 @@ const stats=(()=>{
   }
 
   /* backup: statistics, library, saved recordings and preferences */
-  const EXTRA=["pianoLearn","pianoSpots","ivPrefs","prPrefs","srPrefs","statViews","myPatterns","myPatternsSync","mxPlayed","mxLinks","mxPassages","mxAutoTempo","srMatrix","mxVel"];
+  const EXTRA=["pianoTimingLog","pianoLearn","pianoSpots","ivPrefs","prPrefs","srPrefs","statViews","myPatterns","myPatternsSync","mxPlayed","mxLinks","mxPassages","mxAutoTempo","srMatrix","mxVel"];
   /* recordings are in their own database (recordings.js) but go into the backup under their old name, so old and new backups match */
   async function backupFile(name){
     const local={};for(const k of EXTRA){try{local[k]=localStorage.getItem(k)}catch(e){}}
@@ -158,7 +158,8 @@ const stats=(()=>{
       await library.restore((b.pieces||[]).filter(p=>p&&p.id&&typeof p.xml==="string"));
       data={songs:[],sight:[],intervals:[],improv:[],...b.stats};save();
       /* a key the backup didn't have is cleared, so the device matches the backup */
-      for(const k of EXTRA)if(b.local&&typeof b.local[k]==="string")localStorage.setItem(k,b.local[k]);else localStorage.removeItem(k);
+      /* the timing log joined the backup on 2026-12-18, so an older backup without it leaves the one here alone */
+      for(const k of EXTRA)if(b.local&&typeof b.local[k]==="string")localStorage.setItem(k,b.local[k]);else if(k!=="pianoTimingLog")localStorage.removeItem(k);
       let tk=null;try{tk=JSON.parse(b.local&&b.local.pianoTakes)}catch(e){}
       await recStore.replace(tk&&Array.isArray(tk.takes)?tk.takes:[],tk&&tk.count);localStorage.removeItem("pianoTakes");
       if(saveFailed)throw Error("full");

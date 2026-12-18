@@ -22,7 +22,7 @@ const r=await p.evaluate(async()=>{const fails=[],want=(n,got,exp)=>{if(JSON.str
   const L=(P.figures.figs||[]).filter(x=>x.hand==="L");ok("LH Alberti found",L.some(x=>/^Broken chord › Alberti/.test(x.family)),L.map(x=>[x.family,x.cell,x.form,x.name]).concat([P.harmony.lead]));
   ok("chords read",P.harmony&&P.harmony.chords&&P.harmony.chords.length>=4,P.harmony);
   want("your own pieces untouched",localStorage.getItem("mxPassages"),before);want("your chord stats untouched",localStorage.getItem("mxPlayed"),playedBefore);
-  ok("kept in its own store",JSON.parse(localStorage.getItem("mxScores")||"[]").some(x=>x.id===id));
+  ok("kept in its own store",JSON.parse(bigStore.get("mxScores")||"[]").some(x=>x.id===id));
   const D=knownFigures.discovered(),a=D.find(d=>d.hand==="L"&&d.scores.includes("Test sonatina"));ok("in Discovered, marked written music",!!a,D);ok("not a habit, not your piece",a&&!a.habit&&a.pieces===0,a);
   ok("same piece again isn't re-read",matrixTag.scorePiece({id:"t1",name:"Test sonatina",xml})===id&&matrixTag.passages().filter(x=>x.id===id).length===1);
   matrixTag.analysis.open(id);const A=document.getElementById("fpAna");ok("Analysis page opens on it",A&&!A.hidden&&/Test sonatina/.test(A.querySelector(".anPick").selectedOptions[0].textContent),A&&A.querySelector(".anPick")&&A.querySelector(".anPick").selectedOptions[0].textContent);
@@ -30,11 +30,11 @@ const r=await p.evaluate(async()=>{const fails=[],want=(n,got,exp)=>{if(JSON.str
   /* every library piece is read in the background: added pieces get read, removed ones dropped, nothing kept but the figures */
   await library.ready();const piece=await library.add(new File([xml.replace("<part-name>Piano","<part-name>Piano")],"Auto test.musicxml"));
   let steps=[];await new Promise(res=>{matrixTag.scoreScan(library.list(),(d,t)=>{steps.push([d,t]);if(d===t)res()})});
-  const SF=JSON.parse(localStorage.getItem("mxScoreFigs")||"{}");ok("read in the background",SF[piece.id]&&SF[piece.id].figures&&SF[piece.id].figures.figs.length>0,SF);
+  const SF=JSON.parse(bigStore.get("mxScoreFigs")||"{}");ok("read in the background",SF[piece.id]&&SF[piece.id].figures&&SF[piece.id].figures.figs.length>0,SF);
   ok("progress reported",steps.length>=2&&steps[steps.length-1][0]===steps[steps.length-1][1],steps);
   ok("Alberti from the background read in Discovered",knownFigures.discovered().some(d=>d.hand==="L"&&d.scores.includes(piece.name)&&/Alberti/.test(d.label)),knownFigures.discovered().map(d=>[d.label,d.scores]));
   ok("not read again when nothing changed",matrixTag.scoreScan(library.list())===0);
-  await library.remove(piece);matrixTag.scoreScan(library.list());ok("removed piece dropped",!JSON.parse(localStorage.getItem("mxScoreFigs")||"{}")[piece.id]);
+  await library.remove(piece);matrixTag.scoreScan(library.list());ok("removed piece dropped",!JSON.parse(bigStore.get("mxScoreFigs")||"{}")[piece.id]);
   go("music");await new Promise(r=>setTimeout(r,100));
   return{fails}});
 console.log(JSON.stringify(r,null,1));if(errs.length)console.log("page errors:",errs);await b.close();process.exit(r.fails.length||errs.length?1:0)})();

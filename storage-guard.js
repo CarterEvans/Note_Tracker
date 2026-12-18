@@ -21,3 +21,24 @@
   const usage=()=>{let n=0;for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||"").length}return n};
   window.storageGuard={usage,trim:k=>trim(k,null),raw:(k,v)=>set.call(localStorage,k,v)};
 })();
+/* Big store (2026-12-18): localStorage filled up again (5.06 MB), mostly with written-music caches that are rebuilt from
+   the Music library: mxScores (library pieces read for Analysis) and mxScoreFigs (figures found in each library piece).
+   Those two now live in IndexedDB ("pianoBig"), which has far more room. Reads stay instant: the values are kept in memory
+   and written to the database in the background. bigStore.ready resolves once the database has been read. A value still
+   in localStorage from before is moved over on the first load and then removed from localStorage. */
+(function(){
+  const KEYS=["mxScores","mxScoreFigs"],mem={},dirty=new Set();let dbp=null,timer=null;
+  const open=()=>dbp||(dbp=new Promise((res,rej)=>{if(!window.indexedDB)return rej(Error("no IndexedDB"));const r=indexedDB.open("pianoBig",1);
+    r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=(mode,fn)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction("kv",mode),r=fn(t.objectStore("kv"));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}));
+  function flush(){timer=null;const ks=[...dirty];dirty.clear();if(!ks.length)return Promise.resolve();
+    return tx("readwrite",s=>{for(const k of ks)mem[k]==null?s.delete(k):s.put(mem[k],k)}).catch(e=>console.warn("big store: couldn't save",e))}
+  const later=()=>{if(!timer)timer=setTimeout(flush,50)};
+  /* what was in localStorage is taken now, so nothing reads an empty value while the database opens */
+  const moved=[];for(const k of KEYS){let v=null;try{v=localStorage.getItem(k)}catch(e){}if(v!=null){mem[k]=v;dirty.add(k);moved.push(k)}}
+  const ready=(async()=>{try{const got=await tx("readonly",s=>{const o={};for(const k of KEYS)o[k]=s.get(k);return{result:o}});
+      for(const k of KEYS)if(!(k in mem)){const v=got[k].result;if(v!=null)mem[k]=v}
+      await flush();for(const k of moved)try{localStorage.removeItem(k)}catch(e){}}catch(e){console.warn("big store: database unavailable",e)}})();
+  window.bigStore={KEYS,ready,has:k=>KEYS.includes(k),get:k=>k in mem?mem[k]:null,set(k,v){mem[k]=v==null?null:String(v);dirty.add(k);later()},
+    remove(k){mem[k]=null;dirty.add(k);later()},flush,size:()=>KEYS.reduce((n,k)=>n+(mem[k]?mem[k].length:0),0)};
+})();
