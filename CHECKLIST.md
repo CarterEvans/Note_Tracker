@@ -712,3 +712,7 @@ localStorage was full again (5.06 MB). The two written-music caches, rebuilt fro
 ## 90. Walking bass doesn't change the chord (2026-12-18)
 - [ ] Bennie bar 12, "Your rule" lane: one Am under the A C E stabs right up to the C in bar 13 (no short Cmaj7 on the B), with "bass walks up → C".
 - [ ] Hold a C chord in the right hand and walk the left hand C D E quickly: stays C. Play C, then B, A, G a bar each: each still counts.
+
+## 91. Movement inside a chord (2026-12-18)
+- [ ] Bennie bar 11, "Your rule" lane: one G for the whole bar; the card says "Movement inside the chord: bar 11 beat 2: G → Em → G; bar 11 beat 3: G → Em → G".
+- [ ] Hold a G bass, right hand G chord → E minor for one beat → G chord: stays G with the movement listed. Stay on E minor two beats: it changes.

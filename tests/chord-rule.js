@@ -51,4 +51,13 @@ const bars=(r,beatsPer,n)=>{const out=[];for(let b=0;b<n;b++){const seg=[];for(l
   const bp=[{t:12000,e:12857,name:"Fmaj7",rootPc:5,bassPc:5,quality:"M7",words:""},{t:12857,e:15429,name:"Am7",rootPc:9,bassPc:9,quality:"m7",words:""},{t:15429,e:17143,name:"D",rootPc:2,bassPc:2,quality:"M",words:""}];
   const r=R.analyse(ns,time,bp);want("6 names",r.chords.slice(0,2).map(c=>[c.name,c.t]),[["Fmaj7",12000],["Am7",13714]]);
   want("6 lead",r.chords[0].leadWords,"bass walks up F G → A into Am7")}
+/* 7: Bennie bar 11 (Carter 2026-12-18, real notes): the right hand goes G → Em → G twice over a G-chord bass (G, D). The chord stays
+   G and the Em is kept as movement inside it; the left hand's G E A into bar 12 isn't an arpeggio bass of E */
+{const S="33429:67:214:0 33429:72:214:0 33429:76:214:0 33643:79:643:0 33857:38:429:1 34286:43:429:1 34286:71:214:0 34286:74:214:0 34286:79:214:0 34500:71:214:0 34500:74:214:0 34500:79:214:0 34714:71:214:0 34714:74:214:0 34714:79:214:0 34929:71:429:0 34929:74:429:0 34929:79:429:0 35143:43:429:1 35357:67:214:0 35357:71:214:0 35357:76:214:0 35571:67:214:0 35571:71:214:0 35571:76:214:0 35786:38:214:1 35786:67:214:0 35786:71:214:0 35786:74:214:0 36000:43:429:1 36000:67:214:0 36000:71:214:0 36000:76:214:0 36214:67:429:0 36214:71:429:0 36214:74:429:0 36643:67:643:0 36643:71:643:0 36643:74:643:0 36857:43:429:1 37286:71:429:0 37286:74:429:0 37286:79:429:0 37500:40:214:1 37714:45:429:1 37929:64:214:0 37929:69:214:0 37929:72:214:0";
+  const ns=S.split(" ").map(x=>{const[t,m,d,l]=x.split(":").map(Number);return{t,midi:m,dur:d,left:l}});
+  const time={beats:Array.from({length:50},(_,i)=>i*857),bpm:70,sig:"4/4"};
+  const bp=[{t:30857,e:34286,name:"C",rootPc:0,bassPc:0,quality:"M",words:""},{t:34286,e:37714,name:"G",rootPc:7,bassPc:7,quality:"M",words:""},{t:37714,e:41143,name:"Am",rootPc:9,bassPc:9,quality:"m",words:""}];
+  const r=R.analyse(ns,time,bp);want("7 names",r.chords.map(c=>c.name),["C","G","Am"]);
+  want("7 movement",r.chords[1].moveWords,"bar 11 beat 2: G → Em → G; bar 11 beat 3: G → Em → G");
+  const t=R.analyse(ns,time,null);want("7 rough names keep G over the Em",t.chords.filter(c=>c.t>=34286&&c.t<37000).map(c=>c.name),["G"])}
 console.log(JSON.stringify({fails}));if(fails.length)process.exitCode=1;
